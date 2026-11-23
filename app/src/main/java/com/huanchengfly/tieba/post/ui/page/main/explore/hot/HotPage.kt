@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,15 +50,17 @@ import com.huanchengfly.tieba.post.core.ui.component.Chip
 import com.huanchengfly.tieba.post.core.ui.component.FeedGridItemSpacing
 import com.huanchengfly.tieba.post.core.ui.component.FeedLazyVerticalStaggeredGrid
 import com.huanchengfly.tieba.post.core.ui.component.defaultGridCells
+import com.huanchengfly.tieba.post.core.ui.component.isList
 import com.huanchengfly.tieba.post.core.ui.component.singleLineItem
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthCompact
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
+import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.ui.models.explore.HotTab
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.explore.LaunchedFabStateEffect
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
-import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemBackground
+import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemModifier
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCardPlaceholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
@@ -104,8 +105,12 @@ fun HotPage(
         onReload = viewModel::onRefresh,
         screenPadding = contentPadding
     ) {
+        val gridColumns = defaultGridCells()
+        val useCardLayout = !gridColumns.isList
         PullToRefreshBox(
-            modifier = Modifier.padding(horizontal = FeedGridItemSpacing),
+            modifier = Modifier.onCase(useCardLayout) {
+                padding(horizontal = FeedGridItemSpacing)
+            },
             isRefreshing = isRefreshing,
             onRefresh = viewModel::onRefresh,
             contentPadding = contentPadding
@@ -114,14 +119,12 @@ fun HotPage(
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val topicList = uiState.topics
             val threadList = uiState.threads
-            val itemPlacementSpec = if (!isWindowWidthCompact()) {
+            val itemPlacementSpec = if (useCardLayout) {
                 MaterialTheme.motionScheme.slowSpatialSpec<IntOffset>()
             } else {
                 null
             }
-            val itemModifier = Modifier
-                .clip(MaterialTheme.shapes.medium)
-                .background(color = exploreFeedItemBackground)
+            val itemModifier = Modifier.exploreFeedItemModifier(useCardLayout)
 
             FeedLazyVerticalStaggeredGrid(
                 columns = defaultGridCells(),
@@ -134,7 +137,13 @@ fun HotPage(
                     singleLineItem(key = HotType.TopicHeader, contentType = HotType.TopicHeader) {
                         Text(
                             text = stringResource(id = R.string.hot_topic_rank),
-                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                            modifier = Modifier.padding(
+                                if (useCardLayout) {
+                                    PaddingValues(top = 4.dp, bottom = 12.dp)
+                                } else {
+                                    PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                                }
+                            ),
                             style = MaterialTheme.typography.titleSmallEmphasized
                         )
                     }
@@ -211,7 +220,13 @@ fun HotPage(
                 if (uiState.tabs.isNotEmpty()) {
                     singleLineItem(key = HotType.ThreadTabs, contentType = HotType.ThreadTabs) {
                         Column(
-                            modifier = Modifier.padding(top = FeedGridItemSpacing, bottom = 8.dp),
+                            modifier = Modifier.padding(
+                                if (useCardLayout) {
+                                    PaddingValues(top = FeedGridItemSpacing, bottom = 8.dp)
+                                } else {
+                                    PaddingValues(start = 16.dp, top = FeedGridItemSpacing, end = 16.dp, bottom = 4.dp)
+                                }
+                            ),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             ThreadTabs(uiState.tabs, uiState.selectedTab, viewModel::onTabSelected)
@@ -239,7 +254,9 @@ fun HotPage(
                     trace(MacrobenchmarkConstant.TRACE_FEED_CARD) {
                         FeedCard(
                             modifier = Modifier
-                                .padding(bottom = FeedGridItemSpacing)
+                                .onCase(useCardLayout) {
+                                    padding(bottom = FeedGridItemSpacing)
+                                }
                                 .onNotNull(itemPlacementSpec) {
                                     animateItem(fadeInSpec = null, placementSpec = it, fadeOutSpec = null)
                                 }

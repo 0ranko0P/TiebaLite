@@ -5,13 +5,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
@@ -28,7 +26,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
@@ -47,11 +44,13 @@ import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.ui.component.FeedGridItemSpacing
 import com.huanchengfly.tieba.post.core.ui.component.FeedLazyVerticalStaggeredGrid
 import com.huanchengfly.tieba.post.core.ui.component.defaultGridCells
+import com.huanchengfly.tieba.post.core.ui.component.isList
+import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.models.explore.Dislike
 import com.huanchengfly.tieba.post.ui.page.main.explore.LaunchedFabStateEffect
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
-import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemBackground
+import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemModifier
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.CardHorizontalSpacing
@@ -125,7 +124,11 @@ fun PersonalizedPage(
         onReload = viewModel::onRefresh,
         screenPadding = contentPadding,
     ) {
+        val gridColumns = defaultGridCells()
         PullToRefreshBox(
+            modifier = Modifier.onCase(!gridColumns.isList) {
+                padding(horizontal = FeedGridItemSpacing)
+            },
             isRefreshing = isRefreshing,
             onRefresh = viewModel::onRefresh,
             contentPadding = contentPadding
@@ -136,15 +139,13 @@ fun PersonalizedPage(
             val data = uiState.data
             val dislikeReasons = remember { mutableStateSetOf<Dislike>() }
             val itemPlacementSpec = MaterialTheme.motionScheme.slowSpatialSpec<IntOffset>()
-            val itemModifier = Modifier
-                .clip(MaterialTheme.shapes.medium)
-                .background(color = exploreFeedItemBackground)
+            val itemModifier = Modifier.exploreFeedItemModifier(!gridColumns.isList)
 
             FeedLazyVerticalStaggeredGrid(
-                columns = defaultGridCells(),
+                columns = gridColumns,
                 state = gridState,
                 modifier = modifier.fillMaxSize().testColumn(),
-                contentPadding = contentPadding + PaddingValues(horizontal = FeedGridItemSpacing),
+                contentPadding = contentPadding,
                 isLoading = { uiState.isLoadingMore },
                 onLazyLoad = viewModel::onLoadMore.takeUnless { isRefreshing },
             ) {

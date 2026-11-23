@@ -1,17 +1,14 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.concern
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
@@ -19,9 +16,11 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.core.ui.component.FeedGridItemSpacing
 import com.huanchengfly.tieba.post.core.ui.component.FeedLazyVerticalStaggeredGrid
 import com.huanchengfly.tieba.post.core.ui.component.defaultGridCells
+import com.huanchengfly.tieba.post.core.ui.component.isList
+import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.ui.page.main.explore.LaunchedFabStateEffect
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
-import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemBackground
+import com.huanchengfly.tieba.post.ui.page.main.explore.exploreFeedItemModifier
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
@@ -60,19 +59,21 @@ fun ConcernPage(
         onReload = viewModel::onRefresh,
         screenPadding = contentPadding,
     ) {
+        val gridColumns = defaultGridCells()
+        val itemModifier = Modifier.exploreFeedItemModifier(!gridColumns.isList)
+
         PullToRefreshBox(
-            modifier = Modifier.padding(horizontal = FeedGridItemSpacing),
+            modifier = Modifier.onCase(!gridColumns.isList) {
+                padding(horizontal = FeedGridItemSpacing)
+            },
             isRefreshing = isRefreshing,
             onRefresh = viewModel::onRefresh,
             contentPadding = contentPadding
         ) {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            val itemModifier = Modifier
-                .clip(MaterialTheme.shapes.medium)
-                .background(color = exploreFeedItemBackground)
 
             FeedLazyVerticalStaggeredGrid(
-                columns = defaultGridCells(),
+                columns = gridColumns,
                 state = gridState,
                 modifier = modifier.fillMaxSize(),
                 contentPadding = contentPadding,

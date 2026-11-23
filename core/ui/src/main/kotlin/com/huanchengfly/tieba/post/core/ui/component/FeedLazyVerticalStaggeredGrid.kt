@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.mediaQuery
@@ -22,15 +24,18 @@ import androidx.window.core.layout.WindowSizeClass
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.WidthSizeClasses
 
 @Composable
+@ReadOnlyComposable
 fun defaultGridCells(): StaggeredGridCells = mediaQuery {
     when {
-        windowWidth <= 460.dp -> StaggeredGridCells.Fixed(1)
+        windowWidth <= 460.dp -> StaggeredGridCellsList
         windowWidth <= WindowSizeClass.WidthSizeClasses.Medium -> StaggeredGridCells.Fixed(2)
         else -> StaggeredGridCells.Adaptive(320.dp)
     }
 }
 
 private const val LoadingIndicatorContentType = "Loading"
+
+private val StaggeredGridCellsList: StaggeredGridCells = StaggeredGridCells.Fixed(1)
 
 val FeedGridItemSpacing = 16.dp
 
@@ -80,3 +85,6 @@ fun LazyStaggeredGridScope.singleLineItem(
     contentType: Any? = null,
     content: @Composable LazyStaggeredGridItemScope.() -> Unit,
 ) = item(key, contentType, StaggeredGridItemSpan.FullLine, content)
+
+val StaggeredGridCells.isList: Boolean
+    @Stable get() = this == StaggeredGridCellsList
