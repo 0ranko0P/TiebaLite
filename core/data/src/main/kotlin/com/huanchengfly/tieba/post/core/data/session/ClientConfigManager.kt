@@ -64,7 +64,7 @@ class ClientConfigManager @Inject constructor(
 
     fun refreshActiveTimestamp() {
         val activeTimestamp = System.currentTimeMillis()
-        if (activeTimestamp - this.activeTimestamp >= 60 * 1000) {
+        if (activeTimestamp - this.activeTimestamp >= 30 * 60 * 1000) {
             this.activeTimestamp = activeTimestamp
         }
     }

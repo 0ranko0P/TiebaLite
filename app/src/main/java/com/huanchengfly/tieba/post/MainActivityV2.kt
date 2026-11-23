@@ -98,7 +98,7 @@ class MainActivityV2 : BaseComposeActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
-    @Inject lateinit var clientConfig: dagger.Lazy<ClientConfigManager>
+    @Inject lateinit var clientConfig: ClientConfigManager
 
     /** Used to control the initial welcome screen state in Macrobenchmark */
     private var welcomeScreen: Boolean? = null
@@ -115,7 +115,6 @@ class MainActivityV2 : BaseComposeActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
-            clientConfig.get().refreshActiveTimestamp()
             delay(2000L)
             runCatching {
                 requestNotificationPermission()
@@ -129,6 +128,11 @@ class MainActivityV2 : BaseComposeActivity() {
             }
             launchDeepLink = handleIntentAction(intent = this)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        clientConfig.refreshActiveTimestamp()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
