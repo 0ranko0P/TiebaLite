@@ -76,6 +76,8 @@
     public void *(android.webkit.WebView, java.lang.String);
 }
 
+-keep class com.huanchengfly.tieba.post.core.network.model.protos.** { *; }
+
 -keepclassmembers class com.huanchengfly.tieba.post.core.network.model.** { *; }
 
 -keep class * implements com.google.gson.JsonDeserializer {
