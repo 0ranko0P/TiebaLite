@@ -8,6 +8,8 @@ import com.huanchengfly.tieba.post.activities.TranslucentThemeViewModel.Companio
 import com.huanchengfly.tieba.post.arch.stateInViewModel
 import com.huanchengfly.tieba.post.components.ClipBoardLinkDetector
 import com.huanchengfly.tieba.post.components.SessionManager
+import com.huanchengfly.tieba.post.core.common.Dispatcher
+import com.huanchengfly.tieba.post.core.common.TbDispatchers.Default
 import com.huanchengfly.tieba.post.core.data.model.settings.HabitSettings
 import com.huanchengfly.tieba.post.core.data.model.settings.PrivacySettings
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
@@ -23,6 +25,7 @@ import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.utils.isIgnoringBatteryOptimizations
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,11 +46,12 @@ data class MainUiState(
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    @ApplicationContext val context: Context,
+    @param:ApplicationContext private val context: Context,
+    @param:Dispatcher(Default) private val dispatcher: CoroutineDispatcher,
     val settingsRepository: SettingsRepository,
     sessionManager: SessionManager,
-    private val forumRepo: ForumRepository,
-    private val threadRepo: PbPageRepository,
+    private val forumRepoProvider: dagger.Lazy<ForumRepository>,
+    private val threadRepoProvider: dagger.Lazy<PbPageRepository>,
 ) : ViewModel() {
 
     val account: SharedFlow<Account?> = sessionManager.currentAccount
@@ -91,10 +95,10 @@ class MainViewModel @Inject constructor(
         get() = _playerPool.value
 
     fun onCheckClipBoard() {
-        viewModelScope.launch {
-            val setupFinished = uiState.value.uiSettings?.setupFinished == true
+        viewModelScope.launch(dispatcher) {
+            val setupFinished = settingsRepository.uiSettings.snapshot().setupFinished
             if (setupFinished && privacySettings.snapshot().readClipBoardLink) {
-                ClipBoardLinkDetector.checkClipBoard(context, forumRepo, threadRepo)
+                ClipBoardLinkDetector.checkClipBoard(context, forumRepoProvider.get(), threadRepoProvider.get())
             }
         }
     }
