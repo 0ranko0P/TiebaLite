@@ -62,7 +62,7 @@ object DateTimeUtils {
                 calendar.format("yyyy-MM-dd HH:mm")
             }
         } else {
-            calendar.format(context.getString(R.string.relative_date_after))
+            calendar.format("yyyy-MM-dd HH:mm")
         }
     }
 

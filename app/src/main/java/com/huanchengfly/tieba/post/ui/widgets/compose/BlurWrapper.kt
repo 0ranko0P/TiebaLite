@@ -77,7 +77,7 @@ class TbHazeState(colorScheme: ExtendedColorScheme) {
     }
 
     companion object {
-        private val DefaultHazeInputScale: HazeInputScale = HazeInputScale.Fixed(0.033f)
+        private val DefaultHazeInputScale: HazeInputScale = HazeInputScale.Fixed(0.04f)
 
         private fun ExtendedColorScheme.buildDefaultHazeStyle() = HazeStyle(
             backgroundColor = colorScheme.surfaceContainer,
