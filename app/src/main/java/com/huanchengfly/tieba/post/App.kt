@@ -24,6 +24,7 @@ import com.huanchengfly.tieba.post.activities.CrashActivity
 import com.huanchengfly.tieba.post.components.coil.TbImageLoaderFactory
 import com.huanchengfly.tieba.post.core.data.di.SettingsEntryPoint
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
+import com.huanchengfly.tieba.post.core.data.session.DefaultOAIDProvider
 import com.huanchengfly.tieba.post.core.ui.util.goToActivity
 import com.huanchengfly.tieba.post.utils.EmoticonManager
 import com.huanchengfly.tieba.post.utils.ImageCacheUtil
@@ -45,6 +46,8 @@ class App : Application(), Configuration.Provider {
     val powerManager: PowerManager by lazy {
         getSystemService(POWER_SERVICE) as PowerManager
     }
+
+    @Inject lateinit var mOAIDProvider: DefaultOAIDProvider
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
@@ -86,6 +89,7 @@ class App : Application(), Configuration.Provider {
         }
         SingletonImageLoader.setSafe(TbImageLoaderFactory())
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        mOAIDProvider.initOAID()
         EmoticonManager.init(this)
         if (BuildConfig.DEBUG) {
             setStrictModePolicy()

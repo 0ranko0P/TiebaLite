@@ -9,6 +9,7 @@ import android.util.Log
 import android.webkit.WebSettings
 import com.github.gzuliyujiang.oaid.DeviceID
 import com.github.gzuliyujiang.oaid.IGetter
+import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.network.session.OAIDProvider
@@ -30,13 +31,9 @@ import javax.inject.Singleton
 @Singleton
 class DefaultOAIDProvider @Inject constructor(
     @param:ApplicationContext val context: Context,
-    private val clientConfigManagerProvider: dagger.Lazy<ClientConfigManager>,
-    private val settingsRepositoryProvider: dagger.Lazy<SettingsRepository>
+    private val clientConfigManager: ClientConfigManager,
+    private val settingsRepository: SettingsRepository
 ): OAIDProvider {
-
-    init {
-        initOAID()
-    }
 
     override var appFirstInstallTime: Long = 0
 
@@ -53,7 +50,9 @@ class DefaultOAIDProvider @Inject constructor(
 
     override var isTrackLimited: Boolean = false
 
-    override var userAgent: String? = null
+    override val userAgent: String? by unsafeLazy {
+        WebSettings.getDefaultUserAgent(context)
+    }
 
     fun initOAID() {
         isOAIDSupported = DeviceID.supportedOAID(context)
@@ -63,8 +62,6 @@ class DefaultOAIDProvider @Inject constructor(
             statusCode = -200
             isTrackLimited = false
         }
-        userAgent = WebSettings.getDefaultUserAgent(context)
-        val clientConfigManager = clientConfigManagerProvider.get()
         var config = clientConfigManager.currentConfig()
         appFirstInstallTime = config.firstInstallTime ?: context.packageInfo.firstInstallTime
         appLastUpdateTime = config.lastUpdateTime ?: context.packageInfo.lastUpdateTime
@@ -72,7 +69,7 @@ class DefaultOAIDProvider @Inject constructor(
         // Make app install time constant, save to settings
         if (config.firstInstallTime == null || config.lastUpdateTime == null) {
             config = config.copy(firstInstallTime = appFirstInstallTime, lastUpdateTime = appLastUpdateTime)
-            val clientSettings = settingsRepositoryProvider.get().clientConfig
+            val clientSettings = settingsRepository.clientConfig
             clientSettings.save { it.copy(firstInstallTime = appFirstInstallTime, lastUpdateTime = appLastUpdateTime) }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
