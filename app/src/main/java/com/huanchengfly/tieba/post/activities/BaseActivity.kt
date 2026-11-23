@@ -7,6 +7,7 @@ import android.util.DisplayMetrics
 import androidx.appcompat.app.AppCompatActivity
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.App.Companion.INSTANCE
+import com.huanchengfly.tieba.post.core.data.di.settingRepository
 import com.huanchengfly.tieba.post.ui.widgets.VoicePlayerView
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -55,7 +56,7 @@ abstract class BaseActivity : AppCompatActivity() {
     }
 
     private fun overrideFontScaleOneShot(baseContext: Context) {
-        val settingsRepo = (baseContext.applicationContext as App).settingRepository
+        val settingsRepo = baseContext.settingRepository
         runCatching {
             // Block the Main thread to avoid IllegalStateException in ContextThemeWrapper
             val fontScale = runBlocking { settingsRepo.fontScale.snapshot() }

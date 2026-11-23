@@ -11,7 +11,6 @@ import android.os.Process
 import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy
 import android.webkit.WebView
-import androidx.annotation.Keep
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.ExperimentalComposeRuntimeApi
@@ -22,13 +21,10 @@ import androidx.work.Configuration
 import coil3.SingletonImageLoader
 import com.huanchengfly.tieba.post.activities.CrashActivity
 import com.huanchengfly.tieba.post.components.coil.TbImageLoaderFactory
-import com.huanchengfly.tieba.post.core.data.di.SettingsEntryPoint
-import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.data.session.DefaultOAIDProvider
 import com.huanchengfly.tieba.post.core.ui.util.goToActivity
 import com.huanchengfly.tieba.post.utils.EmoticonManager
 import com.huanchengfly.tieba.post.utils.ImageCacheUtil
-import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -55,12 +51,6 @@ class App : Application(), Configuration.Provider {
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
             .build()
-
-    // For components that can't work with Hilt inject
-    val settingRepository: SettingsRepository
-        get() = EntryPointAccessors
-            .fromApplication<SettingsEntryPoint>(this)
-            .settingsRepository()
 
     private fun getProcessName(context: Context): String? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return getProcessName()
@@ -105,10 +95,6 @@ class App : Application(), Configuration.Provider {
             ImageCacheUtil.clearGlideDiskCache(this@App)
         }
     }
-
-    //解决魅族 Flyme 系统夜间模式强制反色
-    @Keep
-    fun mzNightModeUseOf(): Int = 2
 
     /**
      * 添加Activity
