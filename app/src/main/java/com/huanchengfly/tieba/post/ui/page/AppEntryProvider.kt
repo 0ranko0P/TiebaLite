@@ -65,11 +65,18 @@ fun EntryProviderScope<NavKey>.appEntry(
         CopyTextDialogPage(text = navKey.text, onBack = onBack)
     }
 
+    val forumListPaneMetadata = ListDetailSceneStrategy.listPane(
+        detailPlaceholder = {
+            PainterDetailPlaceholder(painter = painterResource(R.drawable.online_discussion))
+        }
+    )
     entry<Destination.Forum>(
-        metadata = if (isListDetail && navigator.containsScene<Destination.Forum, Destination.Thread>()) {
-            ListDetailSceneStrategy.listPane()
-        } else {
-            detailPaneMetadata
+        metadata = when {
+            navigator.containsScene<Destination.Forum, Destination.Thread>() -> forumListPaneMetadata
+
+            navigator.containsScene<Destination.Search, Destination.Forum>() -> detailPaneMetadata
+
+            else -> forumListPaneMetadata
         },
     ) { navKey ->
         ForumPage(

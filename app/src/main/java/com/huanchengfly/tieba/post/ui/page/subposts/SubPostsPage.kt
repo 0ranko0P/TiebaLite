@@ -251,8 +251,9 @@ fun SubPostsPage(
                     onScrollToTop = onScrollToTopClicked.takeIf { lazyListState.canScrollBackward && canReply },
                     scrollBehavior = topAppBarScrollBehavior
                 ) {
-                    if (useStickyHeaderWorkaround) {
-                        StickyHeaderOverlay(state = lazyListState) {
+                    if (!useStickyHeaderWorkaround) return@TitleBar
+                    AdaptiveThreadContainer {
+                        StickyHeaderOverlay(lazyListState) {
                             SubPostsHeader(postNum = uiState.page.postCount)
                         }
                     }
