@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.Placeholder
@@ -38,12 +39,13 @@ fun rememberChipInlineContent(
     textStyle: TextStyle = LocalTextStyle.current,
     chipTextStyle: TextStyle = LocalTextStyle.current,
 ): InlineTextContent {
+    val context = LocalContext.current
     val textMeasurer = rememberTextMeasurer()
     val textSize = remember(text, textStyle) { textMeasurer.measure(text, textStyle).size }
     val textHeightPx = textStyle.fontSize.value.spToPxFloat() -
             padding.calculateTopPadding().value.dpToPxFloat() -
             padding.calculateBottomPadding().value.dpToPxFloat()
-    val fontSize = textHeightPx.pxToSpFloat().sp
+    val fontSize = textHeightPx.pxToSpFloat(context).sp
 
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current

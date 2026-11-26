@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.common
 
+import android.content.Context
 import androidx.collection.LruCache
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -44,6 +46,7 @@ enum class PbInlineType {
  * Simple [InlineTextContent] cache holder for [PbContentText].
  * */
 class PbInlineContentCache private constructor(
+    private val context: Context,
     maxCacheSize: Int = 4,
 ) {
 
@@ -54,8 +57,8 @@ class PbInlineContentCache private constructor(
     fun getCachedInlineContent(sizePx: Int): Map<String, InlineTextContent> {
         var inlineContent = cache[sizePx]
         if (inlineContent == null) {
-            inlineContent = buildIconInlineContent(sizePx) +
-                    buildEmoticonInlineContent(sizePx) +
+            inlineContent = buildIconInlineContent(context, sizePx) +
+                    buildEmoticonInlineContent(context, sizePx) +
                     buildLzInlineContent()
             cache.put(sizePx, inlineContent)
         }
@@ -79,8 +82,8 @@ class PbInlineContentCache private constructor(
          * */
         private const val EMOTICON_SIZE_SCALE = 0.9f
 
-        private fun buildEmoticonInlineContent(sizePx: Int): Pair<String, InlineTextContent> {
-            val size = (sizePx * EMOTICON_SIZE_SCALE).pxToSp()
+        private fun buildEmoticonInlineContent(context: Context, sizePx: Int): Pair<String, InlineTextContent> {
+            val size = (sizePx * EMOTICON_SIZE_SCALE).pxToSp(context)
             return PbInlineType.EMOTICON.name to InlineTextContent(
                 placeholder = Placeholder(size.sp, size.sp, PlaceholderVerticalAlign.TextCenter),
                 children = {
@@ -98,8 +101,8 @@ class PbInlineContentCache private constructor(
             )
         }
 
-        private fun buildIconInlineContent(sizePx: Int): Map<String, InlineTextContent> {
-            val sizeSp = (sizePx * 9 / 10).pxToSp().sp
+        private fun buildIconInlineContent(context: Context, sizePx: Int): Map<String, InlineTextContent> {
+            val sizeSp = (sizePx * 9 / 10).pxToSp(context).sp
             val sizeDp = sizePx.pxToDp().dp
             val placeholder = Placeholder(sizeSp, sizeSp, PlaceholderVerticalAlign.TextCenter)
 
@@ -134,7 +137,8 @@ class PbInlineContentCache private constructor(
         /** Create and [remember] a [PbInlineContentCache] */
         @Composable
         fun rememberPbInlineContentCache(maxCacheSize: Int = 4): PbInlineContentCache {
-            val cache = remember { PbInlineContentCache(maxCacheSize) }
+            val context = LocalContext.current
+            val cache = remember { PbInlineContentCache(context, maxCacheSize) }
             val lzInlineContent = rememberChipInlineContent(
                 text = stringResource(id = R.string.tip_lz),
                 textStyle = MaterialTheme.typography.labelMedium
