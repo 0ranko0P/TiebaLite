@@ -5,6 +5,8 @@ import com.huanchengfly.tieba.post.core.network.model.protos.GeneralTabList.Gene
 import com.huanchengfly.tieba.post.core.network.model.protos.addPost.AddPostResponse
 import com.huanchengfly.tieba.post.core.network.model.protos.addPollPost.AddPollPostReponse
 import com.huanchengfly.tieba.post.core.network.model.protos.addThread.AddThreadResponse
+import com.huanchengfly.tieba.post.core.network.model.protos.agreeMe.AgreeMeResponse
+import com.huanchengfly.tieba.post.core.network.model.protos.agreeMe.AgreeMeResponseData
 import com.huanchengfly.tieba.post.core.network.model.protos.forumGuide.ForumGuideResponse
 import com.huanchengfly.tieba.post.core.network.model.protos.forumRecommend.ForumRecommendResponse
 import com.huanchengfly.tieba.post.core.network.model.protos.forumRuleDetail.ForumRuleDetailResponse
@@ -272,9 +274,9 @@ internal interface ITiebaApi {
      *
      * **需登录**
      *
-     * @param page 分页页码（从 1 开始）
+     * @param after the last item's id from the page before; 0 for the first page
      */
-    suspend fun agreeMe(page: Int = 1): MessageListBean
+    suspend fun agreeMe(after: Long): AgreeMeResponse
 
     /**
      * 推荐“不感兴趣”

@@ -42,6 +42,9 @@ import com.huanchengfly.tieba.post.core.network.model.protos.addPost.AddPostResp
 import com.huanchengfly.tieba.post.core.network.model.protos.addThread.AddThreadRequest
 import com.huanchengfly.tieba.post.core.network.model.protos.addThread.AddThreadRequestData
 import com.huanchengfly.tieba.post.core.network.model.protos.addThread.AddThreadResponse
+import com.huanchengfly.tieba.post.core.network.model.protos.agreeMe.AgreeMeRequest
+import com.huanchengfly.tieba.post.core.network.model.protos.agreeMe.AgreeMeRequestData
+import com.huanchengfly.tieba.post.core.network.model.protos.agreeMe.AgreeMeResponse
 import com.huanchengfly.tieba.post.core.network.model.protos.forumGuide.ForumGuideRequest
 import com.huanchengfly.tieba.post.core.network.model.protos.forumGuide.ForumGuideRequestData
 import com.huanchengfly.tieba.post.core.network.model.protos.forumGuide.ForumGuideResponse
@@ -325,8 +328,23 @@ internal class MixedTiebaApiImpl(
     override suspend fun atMe(page: Int): MessageListBean =
         retrofitTiebaApi.NEW_TIEBA_API.atMe(page)
 
-    override suspend fun agreeMe(page: Int): MessageListBean =
-        retrofitTiebaApi.NEW_TIEBA_API.agreeMe(page)
+    override suspend fun agreeMe(after: Long): AgreeMeResponse =
+        retrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.agreeMe(
+            buildProtobufRequestBody(
+                AgreeMeRequest(
+                    AgreeMeRequestData(
+                        common = buildCommonRequest(),
+                        id = after,
+                        rn = 20,
+                        scr_w = deviceInfoProvider.screenWidth,
+                        scr_h = deviceInfoProvider.screenHeight,
+                        scr_dip = deviceInfoProvider.density.toInt(),
+                    )
+                ),
+                clientVersion = ClientVersion.TIEBA_V12,
+                needSToken = true
+            )
+        )
 
     override suspend fun submitDislike(dislikeJson: String): JsonObject =
         retrofitTiebaApi.OFFICIAL_TIEBA_API.submitDislike(

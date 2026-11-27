@@ -8,6 +8,7 @@ import com.huanchengfly.tieba.post.core.network.model.protos.forumRecommend.Foru
 import com.huanchengfly.tieba.post.core.network.model.protos.forumRuleDetail.ForumRuleDetailResponse
 import com.huanchengfly.tieba.post.core.network.model.protos.frsPage.FrsPageResponse
 import com.huanchengfly.tieba.post.core.network.model.protos.GeneralTabList.GeneralTabListResponse
+import com.huanchengfly.tieba.post.core.network.model.protos.agreeMe.AgreeMeResponse
 import com.huanchengfly.tieba.post.core.network.model.protos.getBawuInfo.GetBawuInfoResponse
 import com.huanchengfly.tieba.post.core.network.model.protos.getForumDetail.GetForumDetailResponse
 import com.huanchengfly.tieba.post.core.network.model.protos.getHistoryForum.GetHistoryForumResponse
@@ -37,6 +38,12 @@ import retrofit2.http.POST
  * @since 4.0.0 Dev 12
  */
 internal interface OfficialProtobufTiebaApi {
+
+    @POST("c/u/feed/agreeme?cmd=309593&format=protobuf")
+    suspend fun agreeMe(
+        @Body body: MyMultipartBody,
+    ): AgreeMeResponse
+
     @POST("/c/f/excellent/personalized?cmd=309264")
     fun personalizedFlow(
         @Body body: MyMultipartBody,

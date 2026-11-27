@@ -6,6 +6,7 @@ import com.huanchengfly.tieba.post.core.network.model.MessageListBean
 import com.huanchengfly.tieba.post.core.network.model.UploadPictureResultBean
 import com.huanchengfly.tieba.post.core.network.model.protos.addPost.AddPostResponseData
 import com.huanchengfly.tieba.post.core.network.model.protos.addThread.AddThreadResponseData
+import com.huanchengfly.tieba.post.core.network.model.protos.agreeMe.AgreeMeResponseData
 import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
 import com.huanchengfly.tieba.post.core.network.retrofit.RetrofitTiebaApi
 import com.huanchengfly.tieba.post.core.network.retrofit.firstOrThrow
@@ -66,6 +67,13 @@ interface ReplyNetworkDataSource {
      * @param page 分页页码（从 1 开始）
      */
     suspend fun replyMe(page: Int = 1): MessageListBean
+
+    /**
+     * A page of the likes on the user's posts, newest first, one item per like.
+     *
+     * @param after the last item's id from the page before; 0 for the first page
+     */
+    suspend fun agreeMe(after: Long): AgreeMeResponseData
 
     /**
      * 上传图片
@@ -141,6 +149,13 @@ internal class RetrofitReplyNetworkDataSource @Inject constructor(
 
     override suspend fun replyMe(page: Int): MessageListBean {
         return tiebaApi.replyMe(page)
+    }
+
+    override suspend fun agreeMe(after: Long): AgreeMeResponseData {
+        require(after >= 0)
+
+        val response = tiebaApi.agreeMe(after)
+        return checkNotNull(response.data_)
     }
 
     override suspend fun upload(
