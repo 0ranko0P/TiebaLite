@@ -1,9 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page
 
 import androidx.navigation3.runtime.NavKey
+import com.huanchengfly.tieba.post.core.data.model.NotificationsType
 import com.huanchengfly.tieba.post.ui.models.Author
 import com.huanchengfly.tieba.post.ui.models.UserData
-import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadFrom
 import kotlinx.serialization.Serializable
 

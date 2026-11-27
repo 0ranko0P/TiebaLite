@@ -12,6 +12,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.DialogSceneStrategy
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.core.data.model.NotificationsType
 import com.huanchengfly.tieba.post.core.designsystem.component.PainterDetailPlaceholder
 import com.huanchengfly.tieba.post.core.media.state.LocalVideoPreviewState
 import com.huanchengfly.tieba.post.core.navigation.LocalNavigator
@@ -33,7 +34,6 @@ import com.huanchengfly.tieba.post.ui.page.login.LoginPage
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
 import com.huanchengfly.tieba.post.ui.page.main.explore.createThreadClickListeners
 import com.huanchengfly.tieba.post.ui.page.main.notifications.NotificationsPage
-import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPageBottomSheet
 import com.huanchengfly.tieba.post.ui.page.report.ReportPage
 import com.huanchengfly.tieba.post.ui.page.search.SearchPage

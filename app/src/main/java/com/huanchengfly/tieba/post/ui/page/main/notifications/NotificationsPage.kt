@@ -40,8 +40,9 @@ import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
 import com.huanchengfly.tieba.post.ui.page.main.OnMainNavigationScrollTopEvent
 import com.huanchengfly.tieba.post.ui.page.main.bottomNavigationPlaceholder
+import com.huanchengfly.tieba.post.ui.page.main.notifications.likes.ReceivedLikesListPage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsListPage
-import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
+import com.huanchengfly.tieba.post.core.data.model.NotificationsType
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlurNavigationBarPlaceHolder
 import com.huanchengfly.tieba.post.ui.widgets.compose.FancyAnimatedIndicatorWithModifier
@@ -50,12 +51,11 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarPaged
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPagerListStates
 import kotlinx.coroutines.launch
 
-private val NotificationsType.titleRes: Int
-     @StringRes get() = when (this) {
-        NotificationsType.ReplyMe -> R.string.title_reply_me
-
-        NotificationsType.AtMe -> R.string.title_at_me
-    }
+private enum class Type(@StringRes val titleRes: Int) {
+    ReplyMe(R.string.title_reply_me),
+    AtMe(R.string.title_at_me),
+    LikeMe(R.string.title_reply_me)
+}
 
 @Composable
 fun NotificationsPage(
@@ -64,7 +64,7 @@ fun NotificationsPage(
     onBack: () -> Unit = {},
     onNavigate: (NavKey) -> Unit = {},
 ) {
-    val pages = NotificationsType.entries
+    val pages = Type.entries
     val pagerState = rememberPagerState(initialPage = initialPage.ordinal, pageCount = { pages.size })
     val listStates = rememberPagerListStates(pages.size)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -99,13 +99,24 @@ fun NotificationsPage(
             state = pagerState,
             key = { pages[it] }
         ) {
-            NotificationsListPage(
-                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                type = NotificationsType.entries[it],
-                onNavigate = onNavigate,
-                listState = listStates[pagerState.currentPage],
-                contentPadding = contentPadding
-            )
+            when (pages[it]) {
+                Type.ReplyMe,
+
+                Type.AtMe -> NotificationsListPage(
+                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                    type = NotificationsType.entries[it],
+                    onNavigate = onNavigate,
+                    listState = listStates[pagerState.currentPage],
+                    contentPadding = contentPadding
+                )
+
+                Type.LikeMe -> ReceivedLikesListPage(
+                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                    onNavigate = onNavigate,
+                    listState = listStates[pagerState.currentPage],
+                    contentPadding = contentPadding
+                )
+            }
         }
     }
 }
@@ -126,7 +137,7 @@ private fun MainTabRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        NotificationsType.entries.fastForEachIndexed { index, type ->
+        Type.entries.fastForEachIndexed { index, type ->
             ToggleButton(
                 checked = pagerState.currentPage == index,
                 onCheckedChange = {
@@ -157,7 +168,7 @@ private fun PrimaryTab(
         },
         containerColor = Color.Transparent // Use Toolbar color
     ) {
-        NotificationsType.entries.fastForEachIndexed { index, type ->
+        Type.entries.fastForEachIndexed { index, type ->
             Tab(
                 text = {
                     Text(text = stringResource(type.titleRes), letterSpacing = 0.75.sp)
