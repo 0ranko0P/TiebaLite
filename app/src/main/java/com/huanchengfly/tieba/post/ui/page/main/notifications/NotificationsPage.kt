@@ -52,9 +52,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPagerListStates
 import kotlinx.coroutines.launch
 
 private enum class Type(@StringRes val titleRes: Int) {
-    ReplyMe(R.string.title_reply_me),
-    AtMe(R.string.title_at_me),
-    LikeMe(R.string.title_reply_me)
+    ReplyMe(R.string.messages_tab_replies),
+    AtMe(R.string.messages_tab_mentions),
+    LikeMe(R.string.messages_tab_likes)
 }
 
 @Composable

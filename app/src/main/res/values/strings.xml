@@ -62,9 +62,11 @@
     <string name="tip_jump_page">当前 %1$d/%2$d 页</string>
     <string name="title_default">贴吧 Lite</string>
     <string name="title_my_collect">我的收藏</string>
-    <string name="title_at_me">提到我的</string>
     <string name="text_message_list_item_reply_my_thread">回复我的主题：%1$s</string>
-    <string name="title_reply_me">回复我的</string>
+    <!-- The tabs of Messages -->
+    <string name="messages_tab_replies">回复</string>
+    <string name="messages_tab_mentions">提到</string>
+    <string name="messages_tab_likes">赞</string>
     <plurals name="text_likes_me">
         <item quantity="other">等 %1$d 人赞了你 · %2$s</item>
     </plurals>
