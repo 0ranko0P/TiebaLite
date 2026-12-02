@@ -10,16 +10,15 @@ import com.huanchengfly.tieba.post.arch.UiEvent
 import com.huanchengfly.tieba.post.arch.UiIntent
 import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.stateInViewModel
+import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.network.exception.TiebaException
 import com.huanchengfly.tieba.post.core.network.exception.TiebaNotLoggedInException
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.network.model.MessageListBean
-import com.huanchengfly.tieba.post.core.network.model.MessageListBean.MessageInfoBean
+import com.huanchengfly.tieba.post.core.network.model.MessageListBean.FeedItem
 import com.huanchengfly.tieba.post.core.network.session.CredentialProvider
 import com.huanchengfly.tieba.post.core.network.source.ReplyNetworkDataSource
 import com.huanchengfly.tieba.post.repository.BlockRepository
-import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
-import com.huanchengfly.tieba.post.ui.models.Author
 import com.huanchengfly.tieba.post.ui.models.message.MessageItemData
 import com.huanchengfly.tieba.post.ui.models.message.ReplyUser
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsListViewModel.Companion.NotificationsListVmFactory
@@ -40,12 +39,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapConcat
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 
+// TODO: Refactor
 @HiltViewModel(assistedFactory = NotificationsListVmFactory::class)
 class NotificationsListViewModel @AssistedInject constructor(
     @Assisted private val type: NotificationsType,
@@ -102,13 +103,12 @@ private class NotificationsListPartialChangeProducer(
         if (!credentialProvider.isLoggedIn()) {
             return flowOf(NotificationsListPartialChange.Refresh.Failure(TiebaNotLoggedInException()))
         }
-        return (when (type) {
-            NotificationsType.ReplyMe -> networkDataSource.replyMeFlow()
-            NotificationsType.AtMe -> networkDataSource.atMeFlow()
-        }).map<MessageListBean, NotificationsListPartialChange.Refresh> { messageListBean ->
-            val data =
-                ((if (type == NotificationsType.ReplyMe) messageListBean.replyList else messageListBean.atList)
-                    ?: emptyList()).mapUiModel(context, type, isBlocked)
+        return flow { when (type) {
+            NotificationsType.ReplyMe -> emit(networkDataSource.replyMe())
+            NotificationsType.AtMe -> emit(networkDataSource.atMe())
+        }}.map<MessageListBean, NotificationsListPartialChange.Refresh> { messageListBean ->
+            val list = if (type == NotificationsType.ReplyMe) messageListBean.replyList else messageListBean.atList
+            val data = list.mapUiModel(context, type, isBlocked)
             NewMessageWorker.clearNotification(type)
             NotificationsListPartialChange.Refresh.Success(
                 data = data,
@@ -120,13 +120,12 @@ private class NotificationsListPartialChangeProducer(
     }
 
     private fun NotificationsListUiIntent.LoadMore.produceLoadMorePartialChange() =
-        (when (type) {
-            NotificationsType.ReplyMe -> networkDataSource.replyMeFlow(page = page)
-            NotificationsType.AtMe -> networkDataSource.atMeFlow(page = page)
-        }).map<MessageListBean, NotificationsListPartialChange.LoadMore> { messageListBean ->
-            val data =
-                ((if (type == NotificationsType.ReplyMe) messageListBean.replyList else messageListBean.atList)
-                    ?: emptyList()).mapUiModel(context, type, isBlocked)
+        flow { when (type) {
+            NotificationsType.ReplyMe -> emit(networkDataSource.replyMe(page = page))
+            NotificationsType.AtMe -> emit(networkDataSource.atMe(page = page))
+        }}.map<MessageListBean, NotificationsListPartialChange.LoadMore> { messageListBean ->
+            val list = if (type == NotificationsType.ReplyMe) messageListBean.replyList else messageListBean.atList
+            val data = list.mapUiModel(context, type, isBlocked)
             NewMessageWorker.clearNotification(type)
             NotificationsListPartialChange.LoadMore.Success(
                 currentPage = page,
@@ -211,13 +210,13 @@ sealed interface NotificationsListPartialChange : PartialChange<NotificationsLis
 }
 
 /**
- * Convert MessageInfo to UI Model
+ * Convert FeedItem bean to UI Model
  *
  * @param context application context
  * @param type notifications type
  * @param isBlocked check author, title or content is blocked
  * */
-private suspend fun List<MessageInfoBean>.mapUiModel(
+private suspend fun List<FeedItem>.mapUiModel(
     context: Context,
     type: NotificationsType,
     isBlocked: suspend (uid: Long, content: String) -> Boolean,
@@ -264,17 +263,9 @@ private suspend fun List<MessageInfoBean>.mapUiModel(
                 content = it.content?.emoticonString,
                 time = DateTimeUtils.fixTimestamp(it.time!!.toLong()),
                 quoteContent = quoteContent,
-                quoteUser = it.quoteUser?.run {
-                    Author(
-                        id = id?.toLongOrNull() ?: throw TiebaException("Invalid quote user ID: $id"),
-                        name = nameShow ?: name ?: "",
-                        avatarUrl = StringUtil.getAvatarUrl(portrait)
-                    )
-                },
                 quotePid = it.quotePid?.toLongOrNull(),
                 forumName = it.forumName,
                 threadType = it.threadType,
-                unread = it.unread
             )
         }
     }

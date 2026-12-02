@@ -1,6 +1,6 @@
 package com.huanchengfly.tieba.post.repository.source.network
 
-import com.huanchengfly.tieba.post.core.network.model.LikeForumResultBean
+import com.huanchengfly.tieba.post.core.network.model.LikeForumResponse
 import com.huanchengfly.tieba.post.core.network.model.SignResultBean
 import com.huanchengfly.tieba.post.core.network.model.protos.GeneralTabList.GeneralTabListResponseData
 import com.huanchengfly.tieba.post.core.network.model.protos.RecommendForumInfo
@@ -63,7 +63,7 @@ internal object ForumFakeNetworkDataSource: ForumNetworkDataSource {
         forumId: Long,
         forumName: String,
         tbs: String
-    ): LikeForumResultBean.Info {
+    ): LikeForumResponse.Info {
         TODO("Not yet implemented")
     }
 

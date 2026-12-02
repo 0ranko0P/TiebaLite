@@ -1,7 +1,7 @@
 package com.huanchengfly.tieba.post.repository
 
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
-import com.huanchengfly.tieba.post.core.network.model.ThreadStoreBean.ThreadStoreInfo
+import com.huanchengfly.tieba.post.core.network.model.ThreadStoreResponse.ThreadStoreInfo
 import com.huanchengfly.tieba.post.core.network.session.CredentialProvider
 import com.huanchengfly.tieba.post.core.network.source.ThreadStoreNetworkDataSource
 import com.huanchengfly.tieba.post.ui.models.Author

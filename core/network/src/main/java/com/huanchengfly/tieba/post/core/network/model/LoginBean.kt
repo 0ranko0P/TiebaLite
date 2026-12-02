@@ -1,27 +1,23 @@
 package com.huanchengfly.tieba.post.core.network.model
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
-import androidx.annotation.Keep
-import com.google.gson.annotations.SerializedName
-
-@Keep
+@Serializable
 data class LoginBean(
     val anti: Anti,
-    val ctime: Int,
-    @SerializedName("error_code")
+    @SerialName("error_code")
     val errorCode: String,
     val logid: Long,
-    @SerializedName("server_time")
-    val serverTime: String,
     val time: Long,
     val user: User
 ) {
-    @Keep
+    @Serializable
     data class Anti(
-        val tbs: String
+        val tbs: String = ""
     )
 
-    @Keep
+    @Serializable
     data class User(
         val id: String,
         val name: String,

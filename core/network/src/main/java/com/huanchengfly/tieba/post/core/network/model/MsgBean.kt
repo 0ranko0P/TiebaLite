@@ -1,17 +1,19 @@
 package com.huanchengfly.tieba.post.core.network.model
 
-import com.google.gson.annotations.SerializedName
-import com.huanchengfly.tieba.post.core.network.model.web.BaseBean
-import com.huanchengfly.tieba.post.core.network.model.web.ErrorBean
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
-class MsgBean : ErrorBean() {
+@Serializable
+class MsgBean {
     val message: MessageBean? = null
 
+    @Serializable
     data class MessageBean(
-        @SerializedName("replyme")
+        val agree: Int = 0,
+        @SerialName("replyme")
         val replyMe: Int = 0,
-        @SerializedName("atme")
+        @SerialName("atme")
         val atMe: Int = 0,
         val fans: Int = 0,
-    ) : BaseBean()
+    )
 }

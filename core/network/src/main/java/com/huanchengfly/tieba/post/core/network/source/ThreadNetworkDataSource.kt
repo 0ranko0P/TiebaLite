@@ -2,16 +2,14 @@ package com.huanchengfly.tieba.post.core.network.source
 
 import android.text.TextUtils
 import com.huanchengfly.tieba.post.core.network.Error.ERROR_POST_NOMORE
-import com.huanchengfly.tieba.post.core.network.exception.TiebaApiException
 import com.huanchengfly.tieba.post.core.network.exception.TiebaException
+import com.huanchengfly.tieba.post.core.network.exception.TiebaServerException
 import com.huanchengfly.tieba.post.core.network.exception.TiebaUnknownException
-import com.huanchengfly.tieba.post.core.network.model.CommonResponse
 import com.huanchengfly.tieba.post.core.network.model.protos.SubPost
 import com.huanchengfly.tieba.post.core.network.model.protos.User
 import com.huanchengfly.tieba.post.core.network.model.protos.pbFloor.PbFloorResponseData
 import com.huanchengfly.tieba.post.core.network.model.protos.pbPage.PbPageResponseData
 import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
-import com.huanchengfly.tieba.post.core.network.retrofit.commonResponse
 import com.huanchengfly.tieba.post.core.network.retrofit.firstOrThrow
 import com.huanchengfly.tieba.post.core.network.source.ThreadNetworkDataSource.Companion.ST_TYPE_FROM_STORE
 import com.huanchengfly.tieba.post.core.network.source.ThreadNetworkDataSource.Companion.ST_TYPE_MENTION
@@ -88,16 +86,12 @@ internal class RetrofitThreadNetworkDataSource @Inject constructor(
     private suspend fun requestLike(threadId: Long, postId: Long, like: Boolean, objType: Int) {
         require(threadId > 0) { "Illegal Thread ID $threadId" }
         require(postId > 0) { "Illegal Post ID: $postId" }
-        tiebaApi.opAgreeFlow(
+        tiebaApi.opAgree(
             threadId = threadId.toString(),
             postId = postId.toString(),
             opType = if (like) 0 else 1, // 操作 0 = 点赞, 1 = 取消点赞
             objType = objType
         )
-        .firstOrThrow()
-        .let {
-            if (it.data == null || it.errorCode != "0" ) throw TiebaException(message = it.errorMsg)
-        }
     }
 
     override suspend fun requestLikePost(threadId: Long, postId: Long, like: Boolean) {
@@ -144,7 +138,7 @@ internal class RetrofitThreadNetworkDataSource @Inject constructor(
             )
             .firstOrThrow()
             .run {
-                data_ ?: throw TiebaApiException(commonResponse = this.error.commonResponse)
+                data_ ?: throw TiebaServerException(error)
             }
     }
 
@@ -172,7 +166,7 @@ internal class RetrofitThreadNetworkDataSource @Inject constructor(
         )
 
         if (data.post_list.isEmpty()) {
-            throw TiebaApiException(CommonResponse(errorCode = ERROR_POST_NOMORE))
+            throw TiebaServerException(ERROR_POST_NOMORE, "")
         }
         if (data.page == null || data.forum == null || data.anti == null) throw TiebaUnknownException
 
@@ -218,12 +212,7 @@ internal class RetrofitThreadNetworkDataSource @Inject constructor(
     }
 
     override suspend fun delete(forumId: Long, forumName: String, threadId: Long, tbs: String?, isSelfThread: Boolean) {
-        tiebaApi
-            .delThreadFlow(forumId, forumName, threadId, tbs, isSelfThread, false)
-            .firstOrThrow()
-            .let {
-                if (it.errorCode != 0) throw TiebaApiException(commonResponse = it)
-            }
+        tiebaApi.delThread(forumId, forumName, threadId, tbs, isSelfThread, false)
     }
 
     override suspend fun deletePost(
@@ -237,23 +226,12 @@ internal class RetrofitThreadNetworkDataSource @Inject constructor(
         require(!TextUtils.isEmpty(forumName)) { "Illegal Forum" }
         require(threadId > 0) { "Illegal Thread ID $threadId" }
 
-        tiebaApi
-            .delPostFlow(forumId, forumName, threadId, postId, tbs, isFloor = false, delMyPost)
-            .firstOrThrow()
-            .let {
-                if (it.errorCode != 0) throw TiebaApiException(commonResponse = it)
-            }
+        tiebaApi.delPost(forumId, forumName, threadId, postId, tbs, isFloor = false, delMyPost)
     }
 
     override suspend fun loadReportPostURL(postId: Long): String {
         require(postId > 0) { "Illegal Post ID $postId" }
-        return tiebaApi.checkReportPost(postId.toString())
-            .run {
-                if (errorCode != 0) {
-                    throw TiebaApiException(CommonResponse(errorCode ?: -1, errorMsg.orEmpty()))
-                }
-                data.url
-            }
+        return tiebaApi.checkReportPost(postId.toString()).data.url
     }
 
     override suspend fun pbFloor(threadId: Long, postId: Long, forumId: Long, page: Int, subPostId: Long): PbFloorResponseData {
@@ -264,7 +242,7 @@ internal class RetrofitThreadNetworkDataSource @Inject constructor(
             .pbFloorFlow(threadId, postId, forumId, page, subPostId)
             .firstOrThrow()
             .run {
-                if (data_ == null) throw TiebaApiException(commonResponse = this.error.commonResponse)
+                if (data_ == null) throw TiebaServerException(error)
                 val forum = data_.forum ?: throw TiebaException("Null forum data")
                 val threadInfo = data_.thread ?: throw TiebaException("Null thread data")
                 data_.copy(

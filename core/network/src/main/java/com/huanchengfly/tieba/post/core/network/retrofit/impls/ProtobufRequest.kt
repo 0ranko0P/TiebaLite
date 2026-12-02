@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.core.network.retrofit.impls
 
 import android.os.Build
-import com.huanchengfly.tieba.post.core.common.ktx.toJson
 import com.huanchengfly.tieba.post.core.network.ClientVersion
 import com.huanchengfly.tieba.post.core.network.Param
 import com.huanchengfly.tieba.post.core.network.model.OAID

@@ -1,41 +1,45 @@
 package com.huanchengfly.tieba.post.core.network.model
 
-import com.google.gson.annotations.SerializedName
-import com.huanchengfly.tieba.post.core.network.model.web.BaseBean
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class SignResultBean(
-    @SerializedName("user_info")
+    @SerialName("user_info")
     val userInfo: UserInfo? = null,
-    @SerializedName("error_code")
+    @SerialName("error_code")
     val errorCode: String? = null,
-    @SerializedName("error_msg")
+    @SerialName("error_msg")
     val errorMsg: String? = null,
     val time: Long? = null
-) : BaseBean() {
+) {
+
+    @Serializable
     data class UserInfo(
-        @SerializedName("user_id")
+        @SerialName("user_id")
         val userId: String? = null,
-        @SerializedName("is_sign_in")
+        @SerialName("is_sign_in")
         val isSignIn: Int? = null,
-        @SerializedName("cont_sign_num")
+        @SerialName("cont_sign_num")
         val contSignNum: Int? = null,
-        @SerializedName("user_sign_rank")
+        @SerialName("user_sign_rank")
         val userSignRank: Int? = null,
-        @SerializedName("sign_time")
+        @SerialName("sign_time")
         val signTime: String? = null,
-        @SerializedName("sign_bonus_point")
+        @SerialName("sign_bonus_point")
         val signBonusPoint: Int? = null,
-        @SerializedName("level_name")
+        @SerialName("level_name")
         val levelName: String? = null,
-        @SerializedName("levelup_score")
+        @SerialName("levelup_score")
         val levelUpScore: String? = null,
-        @SerializedName("all_level_info")
-        val allLevelInfo: List<AllLevelInfo> = emptyList()
-    ) : BaseBean() {
-        data class AllLevelInfo(
-            val id: String,
-            val name: String,
-            val score: String
-        )
-    }
+        @SerialName("all_level_info")
+        val allLevelInfo: List<LevelInfo> = emptyList(),
+    )
+
+    @Serializable
+    data class LevelInfo(
+        val id: String,
+        val name: String,
+        val score: String,
+    )
 }

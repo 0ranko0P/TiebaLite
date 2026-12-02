@@ -1,37 +1,25 @@
 package com.huanchengfly.tieba.post.core.network.model
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
-import androidx.annotation.Keep
-import com.google.gson.annotations.SerializedName
-
-@Keep
+@Serializable
 data class InitNickNameBean(
-    val ctime: Int,
-    @SerializedName("error_code")
+    @SerialName("error_code")
     val errorCode: String,
     val logid: Long,
-    @SerializedName("server_time")
-    val serverTime: String,
-    val switch: List<Switch>,
-    val time: Long,
-    @SerializedName("user_info")
+    @SerialName("user_info")
     val userInfo: UserInfo
 ) {
-    @Keep
-    data class Switch(
-        val name: String,
-        val type: String
-    )
-
-    @Keep
+    @Serializable
     data class UserInfo(
-        @SerializedName("name_show")
+        @SerialName("name_show")
         val nameShow: String,
-        @SerializedName("tieba_uid")
+        @SerialName("tieba_uid")
         val tiebaUid: String,
-        @SerializedName("user_name")
+        @SerialName("user_name")
         val userName: String,
-        @SerializedName("user_nickname")
+        @SerialName("user_nickname")
         val userNickname: String
     )
 }

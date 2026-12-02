@@ -2,12 +2,11 @@ package com.huanchengfly.tieba.post.ui.models.message
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.AnnotatedString
-import com.huanchengfly.tieba.post.core.network.model.MessageListBean.MessageInfoBean
-import com.huanchengfly.tieba.post.ui.models.Author
+import com.huanchengfly.tieba.post.core.network.model.MessageListBean.FeedItem
 import java.util.Objects
 
 /**
- * UI Model of [MessageInfoBean]
+ * UI Model of [FeedItem]
  * */
 @Immutable
 /*data */class MessageItemData(
@@ -20,11 +19,9 @@ import java.util.Objects
     val content: AnnotatedString? = null,
     val time: Long,
     val quoteContent: AnnotatedString? = null,
-    val quoteUser: Author? = null,
     val quotePid: Long? = null,
     val forumName: String? = null,
     val threadType: String? = null,
-    val unread: String? = null
 ) {
 
     val lazyListItemKey: Int

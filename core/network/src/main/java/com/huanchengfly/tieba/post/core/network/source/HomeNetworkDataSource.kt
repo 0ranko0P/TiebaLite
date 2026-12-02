@@ -1,17 +1,12 @@
 package com.huanchengfly.tieba.post.core.network.source
 
 import com.huanchengfly.tieba.post.core.network.exception.NoConnectivityException
-import com.huanchengfly.tieba.post.core.network.exception.TiebaApiException
 import com.huanchengfly.tieba.post.core.network.exception.TiebaException
-import com.huanchengfly.tieba.post.core.network.model.CommonResponse
 import com.huanchengfly.tieba.post.core.network.model.ForumGuideBean.LikeForum
 import com.huanchengfly.tieba.post.core.network.model.MsgBean.MessageBean
 import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
-import com.huanchengfly.tieba.post.core.network.retrofit.firstOrThrow
-import com.huanchengfly.tieba.post.core.network.retrofit.getError
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.ConnectivityInterceptor
 import com.huanchengfly.tieba.post.core.network.util.NetworkMonitor
-import kotlinx.coroutines.flow.catch
 import javax.inject.Inject
 
 /**
@@ -31,24 +26,33 @@ internal class HomeNetworkDataSourceImpl @Inject constructor(
 
     @Throws(NoConnectivityException::class, TiebaException::class)
     override suspend fun getLikedForums(): List<LikeForum> {
-        return tiebaApi
-            .allForumGuideFlow()
-            .catch { throw ConnectivityInterceptor.wrapException(networkMonitor, it) }
-            .firstOrThrow()
-            .run {
-                if (errorCode != 0) throw TiebaApiException(CommonResponse(errorCode, errorMsg))
-                this.likeForum
-            }
+        return try {
+            var currentPage = 1
+            var hasMore: Boolean
+            val allLikeForums = mutableListOf<LikeForum>()
+            do {
+                val response = tiebaApi.forumGuide(
+                    pageNo = currentPage,
+                    resNum = 50,
+                    topForumNum = 0
+                )
+                allLikeForums.addAll(response.likeForum)
+                hasMore = response.likeForumHasMore
+                currentPage++
+            } while (hasMore)
+            allLikeForums
+        } catch (e: Throwable) {
+            throw ConnectivityInterceptor.wrapException(networkMonitor, e)
+        }
     }
 
     @Throws(NoConnectivityException::class, TiebaException::class)
     override suspend fun fetchNewMessage(): MessageBean {
-        return tiebaApi.msgFlow()
-            .catch { throw ConnectivityInterceptor.wrapException(networkMonitor, it) }
-            .firstOrThrow()
-            .run {
-                if (errorCode != "0") throw TiebaApiException(commonResponse = this.getError())
-                this.message ?: throw TiebaException("Null message")
-            }
+        val response = try {
+            tiebaApi.msg()
+        } catch (e: Throwable) {
+            throw ConnectivityInterceptor.wrapException(networkMonitor, e)
+        }
+        return response.message ?: throw TiebaException("Null message")
     }
 }

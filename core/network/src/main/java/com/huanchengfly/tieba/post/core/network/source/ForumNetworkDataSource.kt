@@ -1,9 +1,9 @@
 package com.huanchengfly.tieba.post.core.network.source
 
 import com.huanchengfly.tieba.post.core.network.exception.NoConnectivityException
-import com.huanchengfly.tieba.post.core.network.exception.TiebaApiException
 import com.huanchengfly.tieba.post.core.network.exception.TiebaException
-import com.huanchengfly.tieba.post.core.network.model.LikeForumResultBean
+import com.huanchengfly.tieba.post.core.network.exception.TiebaServerException
+import com.huanchengfly.tieba.post.core.network.model.LikeForumResponse
 import com.huanchengfly.tieba.post.core.network.model.SignResultBean
 import com.huanchengfly.tieba.post.core.network.model.protos.GeneralTabList.GeneralTabListResponseData
 import com.huanchengfly.tieba.post.core.network.model.protos.RecommendForumInfo
@@ -13,7 +13,6 @@ import com.huanchengfly.tieba.post.core.network.model.protos.forumRuleDetail.For
 import com.huanchengfly.tieba.post.core.network.model.protos.frsPage.FrsPageResponseData
 import com.huanchengfly.tieba.post.core.network.model.protos.threadList.ThreadListResponseData
 import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
-import com.huanchengfly.tieba.post.core.network.retrofit.commonResponse
 import com.huanchengfly.tieba.post.core.network.retrofit.firstOrThrow
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.ConnectivityInterceptor
 import com.huanchengfly.tieba.post.core.network.util.NetworkMonitor
@@ -65,7 +64,7 @@ interface ForumNetworkDataSource {
     suspend fun dislike(forumId: Long, forumName: String, tbs: String)
 
     @Throws(NoConnectivityException::class, TiebaException::class)
-    suspend fun like(forumId: Long, forumName: String, tbs: String): LikeForumResultBean.Info
+    suspend fun like(forumId: Long, forumName: String, tbs: String): LikeForumResponse.Info
 
     @Throws(NoConnectivityException::class, TiebaException::class)
     suspend fun forumSignIn(forumId: Long, forumName: String, tbs: String): SignResultBean.UserInfo
@@ -88,7 +87,7 @@ internal class RetrofitForumDataSource @Inject constructor(
             .catch { throw ConnectivityInterceptor.wrapException(networkMonitor, it) }
             .firstOrThrow()
             .run {
-                data_?.forum_info ?: throw TiebaApiException(this.error.commonResponse)
+                data_?.forum_info ?: throw TiebaServerException(error, response = this)
             }
     }
 
@@ -104,7 +103,7 @@ internal class RetrofitForumDataSource @Inject constructor(
             .frsPage(forumName, page, loadType, sortType, goodClassifyId)
             .catch { throw ConnectivityInterceptor.wrapException(networkMonitor, it) }
             .firstOrThrow()
-        if (response.data_?.forum == null) throw TiebaApiException(response.error.commonResponse)
+        if (response.data_?.forum == null) throw TiebaServerException(response.error)
 
         return withContext(Dispatchers.Default) {
             response.data_.thread_list
@@ -129,7 +128,9 @@ internal class RetrofitForumDataSource @Inject constructor(
             .threadList(forumId, forumName, page, sortType, threadId)
             .catch { throw ConnectivityInterceptor.wrapException(networkMonitor, it) }
             .firstOrThrow()
-        if (response.data_?.thread_list == null) throw TiebaApiException(response.error.commonResponse)
+        if (response.data_?.thread_list == null) {
+            throw TiebaServerException(code = response.error?.error_code ?: -1, "Null thread list")
+        }
 
         return withContext(Dispatchers.Default) {
             response.data_.thread_list
@@ -168,7 +169,7 @@ internal class RetrofitForumDataSource @Inject constructor(
             )
             .firstOrThrow()
         if (response.data_?.general_list.isNullOrEmpty()) {
-            throw TiebaApiException(commonResponse = response.error.commonResponse)
+            throw TiebaServerException(response.error)
         }
 
         return withContext(Dispatchers.Default) {
@@ -188,34 +189,26 @@ internal class RetrofitForumDataSource @Inject constructor(
             .catch { throw ConnectivityInterceptor.wrapException(networkMonitor, it) }
             .firstOrThrow()
             .run {
-                data_ ?: throw TiebaApiException(commonResponse = error.commonResponse)
+                data_ ?: throw TiebaServerException(code = error?.error_code ?: -1, "Null data")
             }
     }
 
     @Throws(NoConnectivityException::class, TiebaException::class)
     override suspend fun dislike(forumId: Long, forumName: String, tbs: String) {
-        tiebaApi
-            .unlikeForumFlow(forumId = forumId.toString(), forumName = forumName, tbs = tbs)
-            .firstOrThrow()
-            .let {
-                if (it.errorCode != 0) throw TiebaApiException(commonResponse = it)
+        tiebaApi.unlikeForum(forumId = forumId.toString(), forumName = forumName, tbs = tbs)
+    }
+
+    @Throws(NoConnectivityException::class, TiebaException::class)
+    override suspend fun like(forumId: Long, forumName: String, tbs: String): LikeForumResponse.Info {
+        return tiebaApi.likeForum(forumId = forumId.toString(), forumName, tbs = tbs)
+            .run {
+                info ?: throw TiebaServerException(errorCode, error.errmsg)
             }
     }
 
     @Throws(NoConnectivityException::class, TiebaException::class)
-    override suspend fun like(forumId: Long, forumName: String, tbs: String): LikeForumResultBean.Info {
-        return tiebaApi
-            .likeForumFlow(forumId = forumId.toString(), forumName, tbs = tbs)
-            .firstOrThrow()
-            .info
-    }
-
-    @Throws(NoConnectivityException::class, TiebaException::class)
     override suspend fun forumSignIn(forumId: Long, forumName: String, tbs: String): SignResultBean.UserInfo {
-        val response = tiebaApi
-            .signFlow(forumId = forumId.toString(), forumName, tbs = tbs)
-            .firstOrThrow()
-
+        val response = tiebaApi.sign(forumId = forumId.toString(), forumName, tbs = tbs)
         val info = response.userInfo ?: throw TiebaException(message = response.errorMsg)
         if (info.signBonusPoint == null || info.userSignRank == null) {
             throw TiebaException("Invalid SignIn data")

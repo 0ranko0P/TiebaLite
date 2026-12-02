@@ -266,11 +266,11 @@ class ForumRepository @Inject constructor(
         homeRepo.onLikeForum()
         return forum.copy(
             liked = true,
-            level = info.levelId.toInt(),
-            levelName = info.levelName,
-            score = info.curScore.toInt(),
-            scoreLevelUp = info.levelUpScore.toInt(),
-            members = info.memberSum.toInt()
+            level = info.levelId?.toInt() ?: 0,
+            levelName = info.levelName ?: "",
+            score = info.curScore?.toInt() ?: 0,
+            scoreLevelUp = info.levelUpScore?.toInt() ?: 0,
+            members = info.memberSum?.toInt() ?: 0,
         )
     }
 

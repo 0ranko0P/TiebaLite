@@ -18,10 +18,9 @@ import com.huanchengfly.tieba.post.core.network.retrofit.interfaces.OfficialTieb
 import com.huanchengfly.tieba.post.core.network.session.ClientConfigProvider
 import com.huanchengfly.tieba.post.utils.MD5Util
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.asFlow
-import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.withContext
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -138,7 +137,6 @@ internal class ImageUploader(
     }
 
     @Throws(UploadPictureFailedException::class, FileNotFoundException::class)
-    @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun uploadSinglePicture(
         image: File,
         watermarkType: Int,
@@ -195,7 +193,7 @@ internal class ImageUploader(
             }
         }
         return requestBodies.asFlow()
-            .flatMapConcat {
+            .map {
                 tiebaApi.uploadPicture(
                     body = it,
                     cookie = clientConfigProvider.getBaiduId()?.let { id -> "ka=open;BAIDUID=$id" } ?: "ka=open",

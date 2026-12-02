@@ -1,44 +1,45 @@
 package com.huanchengfly.tieba.post.core.network.model
 
-import com.google.gson.annotations.SerializedName
-import com.huanchengfly.tieba.post.core.network.model.web.BaseBean
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class FanListBean(
     val page: PageBean = PageBean(),
-    @SerializedName("user_list")
+    @SerialName("user_list")
     val userList: List<FanUserBean> = emptyList(),
-    @SerializedName("error_code")
+    @SerialName("error_code")
     val errorCode: Int = 0,
-    @SerializedName("error_msg")
+    @SerialName("error_msg")
     val errorMsg: String? = null,
-    @SerializedName("tips_text")
+    @SerialName("tips_text")
     val tipsText: String? = null,
     val time: Long = 0,
-) : BaseBean() {
+) {
 
+    @Serializable
     data class PageBean(
-        @SerializedName("current_page")
+        @SerialName("current_page")
         val currentPage: Int = 1,
-        @SerializedName("total_count")
+        @SerialName("total_count")
         val totalCount: Int = 0,
-        @SerializedName("total_page")
+        @SerialName("total_page")
         val totalPage: Int = 1,
-        @SerializedName("has_more")
+        @SerialName("has_more")
         val hasMore: Int = 0,
     )
 
+    @Serializable
     data class FanUserBean(
         val id: Long = 0,
         val name: String? = null,
-        @SerializedName("name_show")
+        @SerialName("name_show")
         val nameShow: String? = null,
         val intro: String? = null,
         val portrait: String? = null,
-        @SerializedName("follow_time")
+        @SerialName("follow_time")
         val followTime: Int = 0,
-        @SerializedName("follow_from")
-        val followFrom: String? = null,
-        @SerializedName("has_concerned")
+        @SerialName("has_concerned")
         val hasConcerned: Int = 0,
     )
 }

@@ -1,16 +1,17 @@
 package com.huanchengfly.tieba.post.core.network.source
 
-import com.huanchengfly.tieba.post.core.network.retrofit.commonResponse
-import com.huanchengfly.tieba.post.core.network.retrofit.firstOrThrow
-import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
-import com.huanchengfly.tieba.post.core.network.exception.TiebaApiException
 import com.huanchengfly.tieba.post.core.network.exception.TiebaException
+import com.huanchengfly.tieba.post.core.network.exception.TiebaServerException
 import com.huanchengfly.tieba.post.core.network.model.protos.hotThreadList.HotThreadListResponseData
 import com.huanchengfly.tieba.post.core.network.model.protos.personalized.PersonalizedResponseData
 import com.huanchengfly.tieba.post.core.network.model.protos.userLike.UserLikeResponseData
-import com.huanchengfly.tieba.post.core.network.model.web.DislikeBean
+import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
+import com.huanchengfly.tieba.post.core.network.retrofit.firstOrThrow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 
 /**
@@ -69,7 +70,7 @@ internal class RetrofitExploreDataSource @Inject constructor(
             .personalizedProtoFlow(loadType, page)
             .firstOrThrow()
             .run {
-                data_ ?: throw TiebaApiException(commonResponse = this.error.commonResponse)
+                data_ ?: throw TiebaServerException(error)
             }
 
         return withContext(Dispatchers.Default) {
@@ -94,20 +95,16 @@ internal class RetrofitExploreDataSource @Inject constructor(
         dislikeIds: String,
         extra: String
     ) {
-        tiebaApi
-            .submitDislikeFlow(
-                DislikeBean(
-                    threadId = threadId.toString(),
-                    dislikeIds = dislikeIds,
-                    forumId = forumId?.toString(),
-                    clickTime = clickTimeMill,
-                    extra = extra,
-                )
-            )
-            .firstOrThrow()
-            .let {
-                if (it.errorCode != 0) throw TiebaApiException(commonResponse = it)
+        val dislike = buildJsonArray {
+            addJsonObject {
+                put("tid", threadId.toString())
+                put("dislike_ids", dislikeIds)
+                forumId?.let { put("fid", it.toString()) }
+                put("click_time", clickTimeMill)
+                put("extra", extra)
             }
+        }
+        tiebaApi.submitDislike(dislike.toString())
     }
 
     override suspend fun refreshUserLikeThread(lastRequestUnix: Long): UserLikeResponseData {
@@ -128,7 +125,7 @@ internal class RetrofitExploreDataSource @Inject constructor(
             .userLikeFlow(pageTag, lastRequestUnix, loadType)
             .firstOrThrow()
             .run {
-                data_ ?: throw TiebaApiException(commonResponse = this.error.commonResponse)
+                data_ ?: throw TiebaServerException(error)
             }
     }
 }

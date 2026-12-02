@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.repository.source.network
 
 import com.huanchengfly.tieba.post.core.common.ktx.booleanToString
-import com.huanchengfly.tieba.post.core.network.model.ForumRecommend
 import com.huanchengfly.tieba.post.core.network.model.GetForumListBean
 import com.huanchengfly.tieba.post.core.network.model.MSignBean.Info
 import com.huanchengfly.tieba.post.core.network.model.SignResultBean.UserInfo
@@ -43,11 +42,6 @@ internal object OKSignFakeDataSource : OKSignNetworkDataSource {
     }
 
     override suspend fun getForumList(): GetForumListBean = TestData.DummyGetForumListBean
-    override suspend fun getForumRecommendList(): List<ForumRecommend.LikeForum> {
-        return TestData.DummyGetForumListBean.forumInfo.map {
-            ForumRecommend.LikeForum(it.forumId.toString(), it.forumName, it.userLevel.toString(), it.isSignIn.toString(), it.avatar)
-        }
-    }
 
     override suspend fun requestOfficialSign(forums: List<ForumSignParam>, tbs: String): List<Info> {
         mSignError?.let { mSignError = null; throw it }

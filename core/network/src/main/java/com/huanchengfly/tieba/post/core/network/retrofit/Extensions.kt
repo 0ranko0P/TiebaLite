@@ -1,9 +1,6 @@
 package com.huanchengfly.tieba.post.core.network.retrofit
 
-import com.huanchengfly.tieba.post.core.network.Error
-import com.huanchengfly.tieba.post.core.network.model.CommonResponse
 import com.huanchengfly.tieba.post.core.network.exception.NoConnectivityException
-import com.huanchengfly.tieba.post.core.network.model.web.ErrorBean
 import com.huanchengfly.tieba.post.core.network.retrofit.body.MyMultipartBody
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
@@ -137,19 +134,6 @@ internal inline fun List<ParamExpression>.forEachNonNull(action: (String, String
         }
     }
 }
-
-fun ErrorBean.getError(): CommonResponse {
-    return CommonResponse(
-        errorCode = errorCode.toIntOrNull() ?: Error.ERROR_UNKNOWN,
-        errorMsg = errorMsg
-    )
-}
-
-val com.huanchengfly.tieba.post.core.network.model.protos.Error?.commonResponse
-    get() = CommonResponse(
-        errorCode = this?.error_code ?: Error.ERROR_UNKNOWN,
-        errorMsg = this?.error_msg.orEmpty()
-    )
 
 @Throws(NoConnectivityException::class)
 suspend inline fun <T> Flow<T>.firstOrThrow(): T = firstOrNull() ?: throw NoConnectivityException()

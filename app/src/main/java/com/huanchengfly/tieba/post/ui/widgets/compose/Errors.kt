@@ -32,7 +32,7 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.network.exception.NoConnectivityException
 import com.huanchengfly.tieba.post.core.network.exception.SofireException
-import com.huanchengfly.tieba.post.core.network.exception.TiebaApiException
+import com.huanchengfly.tieba.post.core.network.exception.TiebaServerException
 import com.huanchengfly.tieba.post.core.network.exception.TiebaNotLoggedInException
 import com.huanchengfly.tieba.post.core.network.exception.getErrorCode
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
@@ -212,7 +212,7 @@ private fun toKnownErrorType(context: Context, err: Throwable?): ErrorType? {
             lottieResId = R.raw.lottie_no_internet
         )
 
-        is TiebaApiException -> ErrorType(
+        is TiebaServerException -> ErrorType(
             title = R.string.title_api_error,
             message = "${err.getErrorMessage()} Code: ${err.getErrorCode()}",
             lottieResId = R.raw.lottie_error

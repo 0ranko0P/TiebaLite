@@ -1,65 +1,54 @@
 package com.huanchengfly.tieba.post.core.network.model
 
 import android.util.Rational
-import com.google.gson.annotations.JsonAdapter
-import com.google.gson.annotations.SerializedName
-import com.huanchengfly.tieba.post.core.network.api.adapters.StringToBooleanAdapter
-import com.huanchengfly.tieba.post.core.network.model.web.BaseBean
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
-
+@Serializable
 data class PicPageBean(
-    @SerializedName("error_code")
-    val errorCode: String,
-    val forum: ForumBean,
-    @SerializedName("pic_amount")
-    val picAmount: Int?, // 远古坟贴: Null
-    @SerializedName("pic_list")
-    val picList: List<PicBean>,
-) : BaseBean() {
-    data class ForumBean(
-        val name: String,
-        val id: String
-    )
+    @SerialName("error_code")
+    val errorCode: Int = 0,
+    @SerialName("pic_amount")
+    val picAmount: Int? = null, // 远古坟贴: Null
+    @SerialName("pic_list")
+    val picList: List<PicBean> = emptyList(),
+) {
 
+    @Serializable
     data class PicBean(
-        @SerializedName("overall_index")
+        @SerialName("overall_index")
         val overAllIndex: String,
-        @SerializedName("is_long_pic")
-        @JsonAdapter(StringToBooleanAdapter::class)
-        val isLongPic: Boolean,
-        @SerializedName("show_original_btn")
-        @JsonAdapter(StringToBooleanAdapter::class)
-        val showOriginalBtn: Boolean,
-        @SerializedName("is_blocked_pic")
-        @JsonAdapter(StringToBooleanAdapter::class)
-        val isBlockedPic: Boolean,
+        @SerialName("show_original_btn")
+        val showOriginalBtn: String = "0",
         val img: ImgBean,
-        @SerializedName("post_id")
+        @SerialName("post_id")
         val postId: String?,
-        @SerializedName("user_id")
+        @SerialName("user_id")
         val userId: String?,
-        @SerializedName("user_name")
+        @SerialName("user_name")
         val userName: String?,
+        val descr: List<Text> = emptyList(),
     )
 
-    data class ImgBean(
-        val original: ImgInfoBean,
-        val medium: ImgInfoBean?,
-        val screen: ImgInfoBean?,
-    )
+    @Serializable
+    data class Text(val type: Int = 0, val text: String = "")
 
+    @Serializable
+    data class ImgBean(val original: ImgInfoBean)
+
+    @Serializable
     data class ImgInfoBean(
         val id: String,
-        val width: String?,
-        val height: String?,
+        val width: Int = 0,
+        val height: Int = 0,
         val size: String,
         val format: String,
-        @SerializedName("waterurl")
+        @SerialName("waterurl")
         val waterUrl: String,
-        @SerializedName("big_cdn_src")
+        @SerialName("big_cdn_src")
         val bigCdnSrc: String,
         val url: String,
-        @SerializedName("original_src")
+        @SerialName("original_src")
         val originalSrc: String,
     )
 }
@@ -67,7 +56,7 @@ data class PicPageBean(
 // Do not use PicBean#isLongPic, check manually here
 fun PicPageBean.ImgInfoBean.isLongPic(): Boolean {
     return runCatching {
-        Rational(width!!.toInt(), height!!.toInt()).toFloat() >= 4
+        Rational(width, height).toFloat() >= 4
     }.getOrDefault(false)
 }
 

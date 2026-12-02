@@ -1,19 +1,20 @@
 package com.huanchengfly.tieba.post.core.network.model
 
-import com.google.gson.annotations.SerializedName
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class FollowBean(
-    @SerializedName("error_code")
-    val errorCode: Int,
-    @SerializedName("error_msg")
-    val errorMsg: String,
-    val status: String,
-    val info: Info
+    @SerialName("error_code")
+    val errorCode: Int = 0,
+    val status: String = "0",
+    val info: Info? = null,
 ) {
+    @Serializable
     data class Info(
-        @SerializedName("toast_text")
-        val toastText: String,
-        @SerializedName("is_toast")
-        val isToast: String
+        @SerialName("toast_text")
+        val toastText: String? = null,
+        @SerialName("is_toast")
+        val isToast: String? = null,
     )
 }

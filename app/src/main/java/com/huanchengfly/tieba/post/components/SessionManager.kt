@@ -238,6 +238,15 @@ internal class SessionManagerImpl @Inject constructor(
         accountUidSettings.snapshot().takeUnless { it <= 0 } ?: throw TiebaNotLoggedInException()
     }
 
+    override fun updateTbs(tbs: String) {
+        val account = getLoginInfo()
+        if (account == null || account.tbs == tbs) return
+
+        scope.launch(Dispatchers.Main) {
+            accountDao.upsert(account.copy(tbs = tbs))
+        }
+    }
+
     companion object {
         private const val TAG = "SessionManager"
 

@@ -1,21 +1,24 @@
 package com.huanchengfly.tieba.post.core.network.model
 
-import com.google.gson.annotations.SerializedName
-import com.huanchengfly.tieba.post.core.network.model.web.BaseBean
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
-class AgreeBean : BaseBean() {
-    @SerializedName("error_code")
-    val errorCode: String? = null
+@Serializable
+data class AgreeBean(
+    @SerialName("error_code")
+    val errorCode: String? = null,
+    @SerialName("error_msg")
+    val errorMsg: String? = null,
+    val data: AgreeDataBean? = null,
+) {
 
-    @SerializedName("error_msg")
-    val errorMsg: String? = null
-    val data: AgreeDataBean? = null
-
-    class AgreeDataBean {
+    @Serializable
+    data class AgreeDataBean(
         val agree: AgreeInfoBean? = null
-    }
+    )
 
-    class AgreeInfoBean {
+    @Serializable
+    data class AgreeInfoBean(
         val score: String? = null
-    }
+    )
 }

@@ -1,10 +1,7 @@
 package com.huanchengfly.tieba.post.core.network.source
 
-import com.huanchengfly.tieba.post.core.network.exception.TiebaApiException
-import com.huanchengfly.tieba.post.core.network.exception.TiebaException
-import com.huanchengfly.tieba.post.core.network.model.ThreadStoreBean.ThreadStoreInfo
+import com.huanchengfly.tieba.post.core.network.model.ThreadStoreResponse.ThreadStoreInfo
 import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
-import com.huanchengfly.tieba.post.core.network.retrofit.firstOrThrow
 import javax.inject.Inject
 
 /**
@@ -24,30 +21,18 @@ internal class RetrofitThreadStoreNetworkDataSource @Inject constructor(
 ): ThreadStoreNetworkDataSource {
 
     override suspend fun load(page: Int, limit: Int): List<ThreadStoreInfo> {
-        return tiebaApi
-            .threadStoreFlow(page = page, pageSize = limit)
-            .firstOrThrow()
-            .run {
-                this.storeThread ?: throw TiebaException(this.error?.errorMsg)
-            }
+        return tiebaApi.threadStore(page = page, pageSize = limit)
+            .storeThread
     }
 
     override suspend fun add(threadId: Long, postId: Long) {
-        tiebaApi
-            .addStoreFlow(threadId, postId)
-            .firstOrThrow()
-            .also {
-                if (it.errorCode != 0) throw TiebaApiException(commonResponse = it)
-            }
+        require(threadId > 0) { "Illegal Thread ID: $threadId" }
+
+        tiebaApi.addStore(threadId, postId)
     }
 
     override suspend fun remove(threadId: Long, forumId: Long?, tbs: String) {
         require(threadId > 0) { "Illegal Thread ID: $threadId" }
-        tiebaApi
-            .removeStoreFlow(threadId = threadId, forumId = forumId, tbs = tbs)
-            .firstOrThrow()
-            .also {
-                if (it.errorCode != 0) throw TiebaApiException(commonResponse = it)
-            }
+        tiebaApi.removeStore(threadId = threadId, forumId = forumId, tbs = tbs)
     }
 }

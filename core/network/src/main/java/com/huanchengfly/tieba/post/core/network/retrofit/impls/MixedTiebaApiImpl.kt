@@ -1,51 +1,35 @@
 package com.huanchengfly.tieba.post.core.network.retrofit.impls
 
-import android.content.ContentResolver
-import android.os.Build
 import android.text.TextUtils
 import com.huanchengfly.tieba.post.core.common.ktx.booleanToString
-import com.huanchengfly.tieba.post.core.common.ktx.toJson
 import com.huanchengfly.tieba.post.core.common.ktx.urlEncode
 import com.huanchengfly.tieba.post.core.network.ClientVersion
 import com.huanchengfly.tieba.post.core.network.Param
 import com.huanchengfly.tieba.post.core.network.exception.TiebaNotLoggedInException
 import com.huanchengfly.tieba.post.core.network.model.AgreeBean
-import com.huanchengfly.tieba.post.core.network.model.CheckReportBean
-import com.huanchengfly.tieba.post.core.network.model.CollectDataBean
-import com.huanchengfly.tieba.post.core.network.model.CommonResponse
+import com.huanchengfly.tieba.post.core.network.model.CheckReportResponse
 import com.huanchengfly.tieba.post.core.network.model.FanListBean
 import com.huanchengfly.tieba.post.core.network.model.FollowBean
 import com.huanchengfly.tieba.post.core.network.model.FollowListBean
 import com.huanchengfly.tieba.post.core.network.model.ForumGuideBean
-import com.huanchengfly.tieba.post.core.network.model.ForumRecommend
 import com.huanchengfly.tieba.post.core.network.model.GetForumListBean
 import com.huanchengfly.tieba.post.core.network.model.GetUserBlackInfoBean
 import com.huanchengfly.tieba.post.core.network.model.InitNickNameBean
-import com.huanchengfly.tieba.post.core.network.model.LikeForumResultBean
+import com.huanchengfly.tieba.post.core.network.model.LikeForumResponse
 import com.huanchengfly.tieba.post.core.network.model.LoginBean
 import com.huanchengfly.tieba.post.core.network.model.MSignBean
 import com.huanchengfly.tieba.post.core.network.model.MessageListBean
 import com.huanchengfly.tieba.post.core.network.model.MsgBean
-import com.huanchengfly.tieba.post.core.network.model.NewCollectDataBean
 import com.huanchengfly.tieba.post.core.network.model.PermissionListBean
-import com.huanchengfly.tieba.post.core.network.model.PersonalizedBean
 import com.huanchengfly.tieba.post.core.network.model.PicPageBean
-import com.huanchengfly.tieba.post.core.network.model.Profile
-import com.huanchengfly.tieba.post.core.network.model.ProfileBean
 import com.huanchengfly.tieba.post.core.network.model.SearchForumBean
-import com.huanchengfly.tieba.post.core.network.model.SearchPostBean
 import com.huanchengfly.tieba.post.core.network.model.SearchThreadBean
 import com.huanchengfly.tieba.post.core.network.model.SearchUserBean
 import com.huanchengfly.tieba.post.core.network.model.SignResultBean
-import com.huanchengfly.tieba.post.core.network.model.SubFloorListBean
-import com.huanchengfly.tieba.post.core.network.model.Sync
-import com.huanchengfly.tieba.post.core.network.model.ThreadContentBean
-import com.huanchengfly.tieba.post.core.network.model.ThreadStoreBean
+import com.huanchengfly.tieba.post.core.network.model.SyncResponse
+import com.huanchengfly.tieba.post.core.network.model.ThreadStoreResponse
 import com.huanchengfly.tieba.post.core.network.model.TopicDetailBean
 import com.huanchengfly.tieba.post.core.network.model.UserLikeForumBean
-import com.huanchengfly.tieba.post.core.network.model.UserPostBean
-import com.huanchengfly.tieba.post.core.network.model.WebReplyResultBean
-import com.huanchengfly.tieba.post.core.network.model.WebUploadPicBean
 import com.huanchengfly.tieba.post.core.network.model.protos.GeneralTabList.GeneralTabListRequest
 import com.huanchengfly.tieba.post.core.network.model.protos.GeneralTabList.GeneralTabListRequestData
 import com.huanchengfly.tieba.post.core.network.model.protos.GeneralTabList.GeneralTabListResponse
@@ -119,12 +103,6 @@ import com.huanchengfly.tieba.post.core.network.model.protos.userLike.UserLikeRe
 import com.huanchengfly.tieba.post.core.network.model.protos.userPost.UserPostRequest
 import com.huanchengfly.tieba.post.core.network.model.protos.userPost.UserPostRequestData
 import com.huanchengfly.tieba.post.core.network.model.protos.userPost.UserPostResponse
-import com.huanchengfly.tieba.post.core.network.model.web.DislikeBean
-import com.huanchengfly.tieba.post.core.network.model.web.ForumHome
-import com.huanchengfly.tieba.post.core.network.model.web.HotMessageListBean
-import com.huanchengfly.tieba.post.core.network.model.web.MyInfoBean
-import com.huanchengfly.tieba.post.core.network.model.web.PhotoInfoBean
-import com.huanchengfly.tieba.post.core.network.retrofit.ApiResult
 import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
 import com.huanchengfly.tieba.post.core.network.retrofit.RetrofitTiebaApi
 import com.huanchengfly.tieba.post.core.network.retrofit.body.MyMultipartBody
@@ -133,64 +111,20 @@ import com.huanchengfly.tieba.post.core.network.session.CredentialProvider
 import com.huanchengfly.tieba.post.core.network.session.DeviceInfoProvider
 import com.huanchengfly.tieba.post.core.network.session.OAIDProvider
 import com.huanchengfly.tieba.post.core.network.util.CacheUtil.base64Encode
-import com.huanchengfly.tieba.post.core.network.util.ImageUtil
 import com.huanchengfly.tieba.post.core.network.util.UIDManager
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
+import kotlinx.serialization.json.JsonObject
 import okhttp3.RequestBody.Companion.asRequestBody
-import retrofit2.Call
 import java.io.File
-import java.io.FileInputStream
-import java.io.IOException
-import java.net.URLEncoder
 
 internal class MixedTiebaApiImpl(
     internal val clientConfigProvider: ClientConfigProvider,
     internal val credentialProvider: CredentialProvider,
     internal val deviceInfoProvider: DeviceInfoProvider,
-    internal val contentResolver: ContentResolver,
     internal val oaidProvider: OAIDProvider,
     internal val uidManager: UIDManager,
     internal val retrofitTiebaApi: RetrofitTiebaApi,
 ) : ITiebaApi {
-
-    override fun personalized(loadType: Int, page: Int): Call<PersonalizedBean> =
-        retrofitTiebaApi.MINI_TIEBA_API.personalized(
-            loadType,
-            page,
-            client_user_token = credentialProvider.getUid(),
-            scr_dip = deviceInfoProvider.density.toString(),
-            scr_h = deviceInfoProvider.screenHeight.toString(),
-            scr_w = deviceInfoProvider.screenWidth.toString(),
-        )
-
-    override fun personalizedAsync(
-        loadType: Int,
-        page: Int
-    ): Deferred<ApiResult<PersonalizedBean>> =
-        retrofitTiebaApi.MINI_TIEBA_API.personalizedAsync(
-            loadType,
-            page,
-            client_user_token = credentialProvider.getUid(),
-            scr_dip = deviceInfoProvider.density.toString(),
-            scr_h = deviceInfoProvider.screenHeight.toString(),
-            scr_w = deviceInfoProvider.screenWidth.toString(),
-        )
-
-    override fun personalizedFlow(loadType: Int, page: Int): Flow<PersonalizedBean> {
-        return retrofitTiebaApi.OFFICIAL_TIEBA_API.personalizedFlow(
-            loadType,
-            page,
-            client_user_token = credentialProvider.getUid(),
-            scr_dip = deviceInfoProvider.density.toString(),
-            scr_h = deviceInfoProvider.screenHeight.toString(),
-            scr_w = deviceInfoProvider.screenWidth.toString()
-        )
-    }
 
     override fun personalizedProtoFlow(loadType: Int, page: Int): Flow<PersonalizedResponse> {
         return retrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.personalizedFlow(
@@ -222,45 +156,14 @@ internal class MixedTiebaApiImpl(
         )
     }
 
-    override fun myProfileAsync(): Deferred<ApiResult<com.huanchengfly.tieba.post.core.network.model.web.Profile>> =
-        retrofitTiebaApi.WEB_TIEBA_API.myProfileAsync("json", "", "")
-
-    override fun opAgree(
-        threadId: String,
-        postId: String,
-        opType: Int
-    ): Call<AgreeBean> =
-        retrofitTiebaApi.MINI_TIEBA_API.agree(
-            postId,
-            threadId,
-            client_user_token = credentialProvider.getUid(),
-            op_type = opType,
-            tbs = credentialProvider.getTbs(),
-            stoken = credentialProvider.getSToken(),
-        )
-
-    override fun disagree(
-        threadId: String,
-        postId: String,
-        opType: Int
-    ): Call<AgreeBean> =
-        retrofitTiebaApi.MINI_TIEBA_API.disagree(
-            postId,
-            threadId,
-            client_user_token = credentialProvider.getUid(),
-            op_type = opType,
-            tbs = credentialProvider.getTbs()!!,
-            stoken = credentialProvider.getSToken()!!,
-        )
-
-    override fun opAgreeFlow(
+    override suspend fun opAgree(
         threadId: String,
         postId: String,
         opType: Int,
         objType: Int,
         agreeType: Int,
-    ): Flow<AgreeBean> =
-        retrofitTiebaApi.MINI_TIEBA_API.opAgreeFlow(
+    ): AgreeBean =
+        retrofitTiebaApi.MINI_TIEBA_API.opAgree(
             threadId,
             postId,
             opType = opType,
@@ -271,12 +174,12 @@ internal class MixedTiebaApiImpl(
             stoken = credentialProvider.getSToken(),
         )
 
-    override fun disagreeFlow(
+    override suspend fun disagree(
         threadId: String,
         postId: String,
         opType: Int
-    ): Flow<AgreeBean> =
-        retrofitTiebaApi.MINI_TIEBA_API.disagreeFlow(
+    ): AgreeBean =
+        retrofitTiebaApi.MINI_TIEBA_API.disagree(
             postId,
             threadId,
             op_type = opType,
@@ -285,48 +188,7 @@ internal class MixedTiebaApiImpl(
             stoken = credentialProvider.getSToken() ?: throw TiebaNotLoggedInException(),
         )
 
-    override fun forumRecommend(): Call<ForumRecommend> =
-        retrofitTiebaApi.MINI_TIEBA_API.forumRecommend()
-
-    override fun forumRecommendAsync(): Deferred<ApiResult<ForumRecommend>> =
-        retrofitTiebaApi.MINI_TIEBA_API.forumRecommendAsync()
-
-    override fun forumRecommendFlow(): Flow<ForumRecommend> =
-        retrofitTiebaApi.MINI_TIEBA_API.forumRecommendFlow()
-
-    override fun floor(
-        threadId: String, page: Int, postId: String?, subPostId: String?
-    ): Call<SubFloorListBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.floor(threadId, page, postId, subPostId)
-
-    override fun forumHomeAsync(sortType: Int, page: Int): Deferred<ApiResult<ForumHome>> {
-        return retrofitTiebaApi.WEB_TIEBA_API.getForumHomeAsync(
-            sortType,
-            page,
-            20,
-            "",
-            ""
-        )
-    }
-
-    override fun userLikeForum(
-        uid: String, page: Int
-    ): Call<UserLikeForumBean> {
-        val myUid = credentialProvider.getUid()
-        return retrofitTiebaApi.MINI_TIEBA_API.userLikeForum(
-            page = page,
-            uid = myUid,
-            friendUid = if (!TextUtils.equals(uid, myUid)) uid else null,
-            is_guest = if (!TextUtils.equals(uid, myUid)) "1" else null
-        )
-    }
-
-    override fun userPost(
-        uid: String, page: Int, isThread: Boolean
-    ): Call<UserPostBean> =
-        retrofitTiebaApi.MINI_TIEBA_API.userPost(uid, page, if (isThread) 1 else 0)
-
-    override fun picPage(
+    override suspend fun picPage(
         forumId: String,
         forumName: String,
         threadId: String,
@@ -335,31 +197,7 @@ internal class MixedTiebaApiImpl(
         picIndex: String,
         objType: String,
         prev: Boolean
-    ): Call<PicPageBean> = retrofitTiebaApi.MINI_TIEBA_API.picPage(
-        forumId,
-        forumName,
-        threadId,
-        picId,
-        picIndex,
-        objType,
-        next = if (prev) 0 else 10,
-        myUid = credentialProvider.getUid(),
-        scr_h = deviceInfoProvider.screenHeight.toString(),
-        scr_w = deviceInfoProvider.screenWidth.toString(),
-        prev = if (prev) 10 else 0,
-        not_see_lz = if (seeLz) 0 else 1
-    )
-
-    override fun picPageFlow(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        seeLz: Boolean,
-        picId: String,
-        picIndex: String,
-        objType: String,
-        prev: Boolean
-    ): Flow<PicPageBean> = retrofitTiebaApi.MINI_TIEBA_API.picPageFlow(
+    ): PicPageBean = retrofitTiebaApi.MINI_TIEBA_API.picPage(
         forumId,
         forumName,
         threadId,
@@ -374,27 +212,11 @@ internal class MixedTiebaApiImpl(
         not_see_lz = if (seeLz) 0 else 1
     )
 
-    override fun profile(uid: String): Call<ProfileBean> =
-        retrofitTiebaApi.MINI_TIEBA_API.profile(uid)
-
-    override fun profileFlow(uid: String): Flow<Profile> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.profileFlow(
-            sToken  = credentialProvider.getSToken()!!,
-            tbs  = credentialProvider.getTbs()!!,
-            userId = uid,
-        )
-
-    override fun unlikeForum(
+    override suspend fun unlikeForum(
         forumId: String,
         forumName: String,
         tbs: String
-    ): Call<CommonResponse> = retrofitTiebaApi.MINI_TIEBA_API.unlikeForum(forumId, forumName, tbs)
-
-    override fun unlikeForumFlow(
-        forumId: String,
-        forumName: String,
-        tbs: String
-    ): Flow<CommonResponse> =
+    ): JsonObject =
         retrofitTiebaApi.OFFICIAL_TIEBA_API.unfavolike(
             forumId,
             forumName,
@@ -403,42 +225,26 @@ internal class MixedTiebaApiImpl(
             stoken = credentialProvider.getSToken(),
         )
 
-    override fun likeForum(
-        forumId: String, forumName: String, tbs: String
-    ): Call<LikeForumResultBean> =
+    override suspend fun likeForum(
+        forumId: String,
+        forumName: String,
+        tbs: String
+    ): LikeForumResponse =
         retrofitTiebaApi.MINI_TIEBA_API.likeForum(forumId, forumName, tbs)
 
-    override fun likeForumFlow(
-        forumId: String,
-        forumName: String,
-        tbs: String
-    ): Flow<LikeForumResultBean> =
-        retrofitTiebaApi.MINI_TIEBA_API.likeForumFlow(forumId, forumName, tbs)
+    override suspend fun sign(forumId: String, forumName: String, tbs: String): SignResultBean =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.sign(forumId, forumName, tbs, client_user_token = credentialProvider.getUid()!!)
 
-    override fun signAsync(forumName: String, tbs: String): Deferred<ApiResult<SignResultBean>> =
-        retrofitTiebaApi.MINI_TIEBA_API.signAsync(forumName, tbs)
-
-    override fun signFlow(forumId: String, forumName: String, tbs: String): Flow<SignResultBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.signFlow(forumId, forumName, tbs, client_user_token = credentialProvider.getUid()!!)
-
-    override fun delThread(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        tbs: String
-    ): Call<CommonResponse> =
-        retrofitTiebaApi.MINI_TIEBA_API.delThread(forumId, forumName, threadId, tbs)
-
-    override fun delThreadFlow(
+    override suspend fun delThread(
         forumId: Long,
         forumName: String,
         threadId: Long,
         tbs: String?,
         delMyThread: Boolean,
         isHide: Boolean,
-    ): Flow<CommonResponse> =
+    ): JsonObject =
         retrofitTiebaApi.OFFICIAL_TIEBA_API
-            .delThreadFlow(
+            .delThread(
                 forumId,
                 forumName,
                 threadId,
@@ -447,28 +253,7 @@ internal class MixedTiebaApiImpl(
                 isFrsMask = if (isHide) 1 else 0
             )
 
-    override fun delPost(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        postId: String,
-        tbs: String,
-        isFloor: Boolean,
-        delMyPost: Boolean
-    ): Call<CommonResponse> =
-        retrofitTiebaApi.MINI_TIEBA_API.delPost(
-            forumId,
-            forumName,
-            threadId,
-            postId,
-            tbs,
-            is_floor = if (isFloor) 1 else 0,
-            src = if (isFloor) 3 else 1,
-            is_vip_del = if (delMyPost) 0 else 1,
-            delete_my_post = if (delMyPost) 1 else 0
-        )
-
-    override fun delPostFlow(
+    override suspend fun delPost(
         forumId: Long,
         forumName: String,
         threadId: Long,
@@ -476,9 +261,9 @@ internal class MixedTiebaApiImpl(
         tbs: String?,
         isFloor: Boolean,
         delMyPost: Boolean
-    ): Flow<CommonResponse> =
+    ): JsonObject =
         retrofitTiebaApi.OFFICIAL_TIEBA_API
-            .delPostFlow(
+            .delPost(
                 forumId,
                 forumName,
                 threadId,
@@ -490,57 +275,15 @@ internal class MixedTiebaApiImpl(
                 tbs = tbs
             )
 
-    override fun searchPost(
+    override suspend fun searchUser(
         keyword: String,
-        forumName: String,
-        onlyThread: Boolean,
-        sortMode: Int,
-        page: Int,
-        pageSize: Int
-    ): Call<SearchPostBean> = retrofitTiebaApi.MINI_TIEBA_API.searchPost(
-        keyword,
-        forumName,
-        page,
-        pageSize,
-        only_thread = if (onlyThread) 1 else 0,
-        sortMode = sortMode
-    )
+    ): SearchUserBean =
+        retrofitTiebaApi.HYBRID_TIEBA_API.searchUser(keyword)
 
-    override fun searchPostAsync(
-        keyword: String,
-        forumName: String,
-        onlyThread: Boolean,
-        sortMode: Int,
-        page: Int,
-        pageSize: Int
-    ): Deferred<ApiResult<SearchPostBean>> = retrofitTiebaApi.MINI_TIEBA_API.searchPostAsync(
-        keyword,
-        forumName,
-        page,
-        pageSize,
-        only_thread = if (onlyThread) 1 else 0,
-        sortMode = sortMode
-    )
+    override suspend fun msg(): MsgBean = retrofitTiebaApi.NEW_TIEBA_API.msg()
 
-    override fun searchUser(keyword: String): Call<SearchUserBean> =
-        retrofitTiebaApi.MINI_TIEBA_API.searchUser(keyword, client_user_token = credentialProvider.getUid())
-
-    override fun searchUserFlow(keyword: String): Flow<SearchUserBean> =
-        retrofitTiebaApi.HYBRID_TIEBA_API.searchUserFlow(keyword)
-
-    override fun msg(): Call<MsgBean> = retrofitTiebaApi.NEW_TIEBA_API.msg()
-
-    override fun msgFlow(): Flow<MsgBean> = retrofitTiebaApi.NEW_TIEBA_API.msgFlow()
-
-    override fun threadStore(page: Int, pageSize: Int): Call<ThreadStoreBean> =
-        retrofitTiebaApi.NEW_TIEBA_API.threadStore(
-            pageSize,
-            pageSize * page,
-            credentialProvider.getUid()
-        )
-
-    override fun threadStoreFlow(page: Int, pageSize: Int): Flow<ThreadStoreBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.threadStoreFlow(
+    override suspend fun threadStore(page: Int, pageSize: Int): ThreadStoreResponse =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.threadStore(
             pageSize,
             pageSize * page,
             client_user_token = credentialProvider.getUid()!!,
@@ -548,15 +291,12 @@ internal class MixedTiebaApiImpl(
             user_id = credentialProvider.getUid()!!,
         )
 
-    override fun removeStore(threadId: String, tbs: String): Call<CommonResponse> =
-        retrofitTiebaApi.NEW_TIEBA_API.removeStore(threadId, tbs)
-
-    override fun removeStoreFlow(
+    override suspend fun removeStore(
         threadId: Long,
         forumId: Long?,
         tbs: String
-    ): Flow<CommonResponse> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.removeStoreFlow(
+    ): JsonObject =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.removeStore(
             threadId = threadId.toString(),
             forumId = forumId?.toString() ?: "null",
             tbs = tbs,
@@ -564,244 +304,71 @@ internal class MixedTiebaApiImpl(
             user_id = credentialProvider.getUid()!!,
         )
 
-    override fun removeStoreFlow(threadId: String): Flow<CommonResponse> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.removeStoreFlow(
+    override suspend fun removeStore(threadId: String): JsonObject =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.removeStore(
             threadId,
             tbs = credentialProvider.getTbs()!!,
             stoken = credentialProvider.getSToken()!!,
             user_id = credentialProvider.getUid()!!,
         )
 
-    override fun addStore(threadId: String, postId: String, tbs: String): Call<CommonResponse> =
-        retrofitTiebaApi.NEW_TIEBA_API.addStore(
-            listOf(
-                CollectDataBean(
-                    threadId,
-                    postId,
-                    "0",
-                    "0"
-                )
-            ).toJson(),
-            tbs
-        )
-
-    override fun addStoreAsync(threadId: Long, postId: Long): Deferred<ApiResult<CommonResponse>> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.addStoreAsync(
-            listOf(
-                NewCollectDataBean(
-                    threadId.toString(),
-                    postId.toString(),
-                    status = 1
-                )
-            ).toJson(),
-            stoken = credentialProvider.getSToken()!!,
-            clientUserToken = credentialProvider.getUid()!!,
-        )
-
-    override fun addStoreFlow(threadId: Long, postId: Long): Flow<CommonResponse> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.addStoreFlow(
-            listOf(
-                NewCollectDataBean(
-                    threadId.toString(),
-                    postId.toString(),
-                    status = 1
-                )
-            ).toJson(),
+    override suspend fun addStore(threadId: Long, postId: Long): JsonObject =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.addStore(
+            data = """[{"pid":"$postId","status":1,"tid":"$threadId"}]""",
             stoken = credentialProvider.getSToken()!!,
             client_user_token = credentialProvider.getUid()!!,
         )
 
-
-    override fun replyMe(page: Int): Call<MessageListBean> =
+    override suspend fun replyMe(page: Int): MessageListBean =
         retrofitTiebaApi.NEW_TIEBA_API.replyMe(page)
 
-    override fun replyMeAsync(page: Int): Deferred<ApiResult<MessageListBean>> =
-        retrofitTiebaApi.NEW_TIEBA_API.replyMeAsync(page)
+    override suspend fun atMe(page: Int): MessageListBean =
+        retrofitTiebaApi.NEW_TIEBA_API.atMe(page)
 
-    override fun replyMeFlow(page: Int): Flow<MessageListBean> =
-        retrofitTiebaApi.NEW_TIEBA_API.replyMeFlow(page)
-
-    override fun atMe(page: Int): Call<MessageListBean> = retrofitTiebaApi.NEW_TIEBA_API.atMe(page)
-
-    override fun atMeAsync(page: Int): Deferred<ApiResult<MessageListBean>> =
-        retrofitTiebaApi.NEW_TIEBA_API.atMeAsync(page)
-
-    override fun atMeFlow(page: Int): Flow<MessageListBean> =
-        retrofitTiebaApi.NEW_TIEBA_API.atMeFlow(page)
-
-    override fun agreeMe(page: Int): Call<MessageListBean> =
+    override suspend fun agreeMe(page: Int): MessageListBean =
         retrofitTiebaApi.NEW_TIEBA_API.agreeMe(page)
 
-    override fun threadContent(
-        threadId: String, page: Int, seeLz: Boolean, reverse: Boolean
-    ): Call<ThreadContentBean> = retrofitTiebaApi.OFFICIAL_TIEBA_API.threadContent(
-        threadId,
-        page,
-        last = if (reverse) "1" else null,
-        r = if (reverse) "1" else null,
-        lz = if (seeLz) 1 else 0,
-        scr_dip = deviceInfoProvider.density.toString(),
-        scr_h = deviceInfoProvider.screenHeight.toString(),
-        scr_w = deviceInfoProvider.screenWidth.toString(),
-    )
-
-    override fun threadContent(
-        threadId: String, postId: String?, seeLz: Boolean, reverse: Boolean
-    ): Call<ThreadContentBean> = retrofitTiebaApi.OFFICIAL_TIEBA_API.threadContent(
-        threadId,
-        postId,
-        last = if (reverse) "1" else null,
-        r = if (reverse) "1" else null,
-        lz = if (seeLz) 1 else 0,
-        scr_dip = deviceInfoProvider.density.toString(),
-        scr_h = deviceInfoProvider.screenHeight.toString(),
-        scr_w = deviceInfoProvider.screenWidth.toString(),
-    )
-
-    override fun threadContentAsync(
-        threadId: String,
-        page: Int,
-        seeLz: Boolean,
-        reverse: Boolean
-    ): Deferred<ApiResult<ThreadContentBean>> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.threadContentAsync(
-            threadId,
-            page,
-            last = if (reverse) "1" else null,
-            r = if (reverse) "1" else null,
-            lz = if (seeLz) 1 else 0,
-            scr_dip = deviceInfoProvider.density.toString(),
-            scr_h = deviceInfoProvider.screenHeight.toString(),
-            scr_w = deviceInfoProvider.screenWidth.toString(),
-        )
-
-    override fun threadContentAsync(
-        threadId: String,
-        postId: String?,
-        seeLz: Boolean,
-        reverse: Boolean
-    ): Deferred<ApiResult<ThreadContentBean>> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.threadContentAsync(
-            threadId,
-            postId,
-            last = if (reverse) "1" else null,
-            r = if (reverse) "1" else null,
-            lz = if (seeLz) 1 else 0,
-            scr_dip = deviceInfoProvider.density.toString(),
-            scr_h = deviceInfoProvider.screenHeight.toString(),
-            scr_w = deviceInfoProvider.screenWidth.toString(),
-        )
-
-    override fun submitDislike(
-        dislikeBean: DislikeBean,
-        stoken: String
-    ): Call<CommonResponse> =
+    override suspend fun submitDislike(dislikeJson: String): JsonObject =
         retrofitTiebaApi.OFFICIAL_TIEBA_API.submitDislike(
-            listOf(dislikeBean).toJson(),
-            stoken = stoken,
-        )
-
-    override fun submitDislikeFlow(dislikeBean: DislikeBean): Flow<CommonResponse> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.submitDislikeFlow(
-            listOf(dislikeBean).toJson(),
+            dislike = dislikeJson,
             stoken = credentialProvider.getSToken()!!
         )
 
-    override fun fanListFlow(page: Int, uid: Long?): Flow<FanListBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.fansListFlow(page, uid)
+    override suspend fun fanList(page: Int, uid: Long?): FanListBean =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.fansList(page, uid)
 
-    override fun follow(
-        portrait: String, tbs: String
-    ): Call<CommonResponse> = retrofitTiebaApi.WEB_TIEBA_API.follow(
-        "https://tieba.baidu.com/i/?portrait=${
-            URLEncoder.encode(
-                portrait,
-                "UTF-8"
-            )
-        }&cuid=&auth=&uid=&ssid=&from=&uid=&pu=&bd_page_type=2&auth=&originid=&mo_device=1&tbs=${tbs}&action=follow&op=follow"
-    )
-
-    override fun unfollow(
+    override suspend fun follow(
         portrait: String,
         tbs: String
-    ): Call<CommonResponse> = retrofitTiebaApi.WEB_TIEBA_API.follow(
-        "https://tieba.baidu.com/i/?portrait=${
-            URLEncoder.encode(
-                portrait,
-                "UTF-8"
-            )
-        }&cuid=&auth=&uid=&ssid=&from=&uid=&pu=&bd_page_type=2&auth=&originid=&mo_device=1&tbs=${tbs}&action=follow&op=unfollow"
-    )
-
-    override fun followFlow(
-        portrait: String,
-        tbs: String
-    ): Flow<FollowBean> = retrofitTiebaApi.OFFICIAL_TIEBA_API.followFlow(
+    ): FollowBean = retrofitTiebaApi.OFFICIAL_TIEBA_API.follow(
         portrait,
         tbs,
         stoken = credentialProvider.getSToken() ?: throw TiebaNotLoggedInException(),
     )
 
-    override fun unfollowFlow(
+    override suspend fun unfollow(
         portrait: String,
         tbs: String
-    ): Flow<CommonResponse> = retrofitTiebaApi.OFFICIAL_TIEBA_API.unfollowFlow(
+    ): JsonObject = retrofitTiebaApi.OFFICIAL_TIEBA_API.unfollow(
         portrait,
         tbs,
         stoken = credentialProvider.getSToken() ?: throw TiebaNotLoggedInException(),
     )
 
-    override fun followListFlow(page: Int, uid: Long?): Flow<FollowListBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.followListFlow(page, uid)
+    override suspend fun followList(page: Int, uid: Long): FollowListBean =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.followList(page, uid)
 
-    override fun getAllFollowFlow(uid: Long?): Flow<FollowListBean> = flow {
-        var currentPage = 1
-        var hasMore = true
-        var finalBean: FollowListBean? = null
-        val allUsers = mutableListOf<FollowListBean.FollowUserBean>()
+    override suspend fun searchForum(keyword: String): SearchForumBean =
+        retrofitTiebaApi.HYBRID_TIEBA_API.searchForum(keyword)
 
-        while (hasMore) {
-            val response = followListFlow(currentPage, uid).first()
-            if (finalBean == null) {
-                finalBean = response
-            }
-            allUsers.addAll(response.followList)
-            hasMore = response.hasMore == 1
-            currentPage++
-        }
-
-        finalBean?.apply {
-            this.followList = allUsers
-        }?.let {
-            emit(it)
-        }
-    }.flowOn(Dispatchers.IO)
-
-    override fun hotMessageList(): Call<HotMessageListBean> =
-        retrofitTiebaApi.WEB_TIEBA_API.hotMessageList()
-
-    override fun myInfo(cookie: String): Call<MyInfoBean> =
-        retrofitTiebaApi.WEB_TIEBA_API.myInfo(cookie)
-
-    override fun myInfoAsync(cookie: String): Deferred<ApiResult<MyInfoBean>> =
-        retrofitTiebaApi.WEB_TIEBA_API.myInfoAsync(cookie)
-
-    override fun myInfoFlow(cookie: String): Flow<MyInfoBean> =
-        retrofitTiebaApi.WEB_TIEBA_API.myInfoFlow(cookie)
-
-    override fun searchForum(keyword: String): Call<SearchForumBean> =
-        retrofitTiebaApi.WEB_TIEBA_API.searchForum(keyword)
-
-    override fun searchForumFlow(keyword: String): Flow<SearchForumBean> =
-        retrofitTiebaApi.HYBRID_TIEBA_API.searchForumFlow(keyword)
-
-    override fun searchThreadFlow(
+    override suspend fun searchThread(
         keyword: String, page: Int, sort: Int,
-    ): Flow<SearchThreadBean> =
-        retrofitTiebaApi.HYBRID_TIEBA_API.searchThreadFlow(
+    ): SearchThreadBean =
+        retrofitTiebaApi.HYBRID_TIEBA_API.searchThread(
             keyword,
             page,
-            sort
+            sort,
+            clientVersion = "99.9.101",
         )
 
     override fun topicDetailFlow(
@@ -825,7 +392,7 @@ internal class MixedTiebaApiImpl(
             lastId
         )
 
-    override fun searchPostFlow(
+    override suspend fun searchPost(
         keyword: String,
         forumName: String,
         forumId: Long,
@@ -833,8 +400,8 @@ internal class MixedTiebaApiImpl(
         filterType: Int,
         page: Int,
         pageSize: Int,
-    ): Flow<SearchThreadBean> =
-        retrofitTiebaApi.HYBRID_TIEBA_API.searchThreadFlow(
+    ): SearchThreadBean =
+        retrofitTiebaApi.HYBRID_TIEBA_API.searchThread(
             keyword,
             page,
             sortType,
@@ -847,186 +414,7 @@ internal class MixedTiebaApiImpl(
             referer = "https://tieba.baidu.com/mo/q/hybrid-usergrow-search/searchGlobal?entryPage=frs&loadingSignal=1&forumName=${forumName.urlEncode()}&forumId=$forumId&customfullscreen=1&nonavigationbar=1&cuid=${uidManager.newCUID}&cuid_galaxy2=${uidManager.newCUID}&cuid_gid=&timestamp=${System.currentTimeMillis()}&_client_version=${ClientVersion.TIEBA_V12.version}&_client_type=2"
         )
 
-    override fun webUploadPic(photoInfoBean: PhotoInfoBean): Call<WebUploadPicBean> {
-        var base64: String? = null
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            base64 = ImageUtil.imageToBase64(photoInfoBean.file)
-        } else {
-            try {
-                contentResolver.openAssetFileDescriptor(
-                    photoInfoBean.fileUri,
-                    "r"
-                )?.use { afd ->
-                    base64 =
-                        ImageUtil.imageToBase64(FileInputStream(afd.parcelFileDescriptor.fileDescriptor))
-                }
-            } catch (e: IOException) {
-                e.printStackTrace()
-                base64 = null
-            }
-        }
-        return retrofitTiebaApi.WEB_TIEBA_API.webUploadPic(base64)
-    }
-
-    override fun webReply(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        tbs: String,
-        content: String,
-        imgInfo: String?,
-        nickName: String,
-        pn: String,
-        bsk: String
-    ): Call<WebReplyResultBean> =
-        retrofitTiebaApi.WEB_TIEBA_API.webReply(
-            content = content,
-            imgInfo = imgInfo ?: "",
-            forumId = forumId,
-            forumName = forumName,
-            tbs = tbs,
-            threadId = threadId,
-            nickName = nickName,
-            bsk = bsk,
-            referer = "https://tieba.baidu.com/p/$threadId?lp=5028&mo_device=1&is_jingpost=0&pn=$pn&"
-        )
-
-    override fun webReply(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        tbs: String,
-        content: String,
-        imgInfo: String?,
-        nickName: String,
-        postId: String,
-        floor: String,
-        pn: String,
-        bsk: String
-    ): Call<WebReplyResultBean> =
-        retrofitTiebaApi.WEB_TIEBA_API.webReply(
-            content = content,
-            imgInfo = imgInfo ?: "",
-            forumId = forumId,
-            forumName = forumName,
-            tbs = tbs,
-            threadId = threadId,
-            nickName = nickName,
-            postId = postId,
-            floor = floor,
-            bsk = bsk,
-            referer = "https://tieba.baidu.com/p/$threadId?lp=5028&mo_device=1&is_jingpost=0&pn=$pn&"
-        )
-
-    override fun webReply(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        tbs: String,
-        content: String,
-        imgInfo: String?,
-        nickName: String,
-        postId: String,
-        replyPostId: String,
-        floor: String,
-        pn: String,
-        bsk: String
-    ): Call<WebReplyResultBean> =
-        retrofitTiebaApi.WEB_TIEBA_API.webReply(
-            content = content,
-            imgInfo = imgInfo ?: "",
-            forumId = forumId,
-            forumName = forumName,
-            tbs = tbs,
-            threadId = threadId,
-            nickName = nickName,
-            postId = postId,
-            replyPostId = replyPostId,
-            floor = floor,
-            bsk = bsk,
-            referer = "https://tieba.baidu.com/p/$threadId?lp=5028&mo_device=1&is_jingpost=0&pn=$pn&"
-        )
-
-    override fun webReplyAsync(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        tbs: String,
-        content: String,
-        imgInfo: String?,
-        nickName: String,
-        pn: String,
-        bsk: String
-    ): Deferred<ApiResult<WebReplyResultBean>> =
-        retrofitTiebaApi.WEB_TIEBA_API.webReplyAsync(
-            content = content,
-            imgInfo = imgInfo ?: "",
-            forumId = forumId,
-            forumName = forumName,
-            tbs = tbs,
-            threadId = threadId,
-            nickName = nickName,
-            bsk = bsk,
-            referer = "https://tieba.baidu.com/p/$threadId?lp=5028&mo_device=1&is_jingpost=0&pn=$pn&"
-        )
-
-    override fun webReplyAsync(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        tbs: String,
-        content: String,
-        imgInfo: String?,
-        nickName: String,
-        postId: String,
-        floor: String,
-        pn: String,
-        bsk: String
-    ): Deferred<ApiResult<WebReplyResultBean>> =
-        retrofitTiebaApi.WEB_TIEBA_API.webReplyAsync(
-            content = content,
-            imgInfo = imgInfo ?: "",
-            forumId = forumId,
-            forumName = forumName,
-            tbs = tbs,
-            threadId = threadId,
-            nickName = nickName,
-            postId = postId,
-            floor = floor,
-            bsk = bsk,
-            referer = "https://tieba.baidu.com/p/$threadId?lp=5028&mo_device=1&is_jingpost=0&pn=$pn&"
-        )
-
-    override fun webReplyAsync(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        tbs: String,
-        content: String,
-        imgInfo: String?,
-        nickName: String,
-        postId: String,
-        replyPostId: String,
-        floor: String,
-        pn: String,
-        bsk: String
-    ): Deferred<ApiResult<WebReplyResultBean>> =
-        retrofitTiebaApi.WEB_TIEBA_API.webReplyAsync(
-            content = content,
-            imgInfo = imgInfo ?: "",
-            forumId = forumId,
-            forumName = forumName,
-            tbs = tbs,
-            threadId = threadId,
-            nickName = nickName,
-            postId = postId,
-            replyPostId = replyPostId,
-            floor = floor,
-            bsk = bsk,
-            referer = "https://tieba.baidu.com/p/$threadId?lp=5028&mo_device=1&is_jingpost=0&pn=$pn&"
-        )
-
-    override suspend fun checkReportPost(postId: String): CheckReportBean =
+    override suspend fun checkReportPost(postId: String): CheckReportResponse =
         retrofitTiebaApi.OFFICIAL_TIEBA_API.checkReport(
             category = "1",
             reportParam = mapOf(
@@ -1035,32 +423,19 @@ internal class MixedTiebaApiImpl(
             stoken = credentialProvider.getSToken(),
         )
 
-    override fun initNickNameFlow(): Flow<InitNickNameBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.initNickNameFlow(
-            bduss = credentialProvider.getBduss()!!,
-            sToken = credentialProvider.getSToken()!!,
-        )
+    override suspend fun initNickName(bduss: String, sToken: String): InitNickNameBean =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.initNickName(bduss, sToken)
 
-    override fun initNickNameFlow(bduss: String, sToken: String): Flow<InitNickNameBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.initNickNameFlow(bduss, sToken)
+    override suspend fun login(bduss: String, sToken: String): LoginBean =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.login("$bduss|", sToken, null)
 
-    override fun loginFlow(): Flow<LoginBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.loginFlow(
-            bdusstoken = "${credentialProvider.getBduss()!!}|null",
-            sToken  = credentialProvider.getSToken()!!,
-            userId = credentialProvider.getUid(),
-        )
-
-    override fun loginFlow(bduss: String, sToken: String): Flow<LoginBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.loginFlow("$bduss|", sToken, null)
-
-    override fun profileModifyFlow(
+    override suspend fun profileModify(
         birthdayShowStatus: Boolean,
         birthdayTime: String,
         intro: String,
         sex: String,
         nickName: String,
-    ): Flow<CommonResponse> =
+    ): JsonObject =
         retrofitTiebaApi.OFFICIAL_TIEBA_API.profileModify(
             birthdayShowStatus.booleanToString(),
             birthdayTime,
@@ -1070,7 +445,7 @@ internal class MixedTiebaApiImpl(
             sToken  = credentialProvider.getSToken()!!,
         )
 
-    override fun imgPortrait(file: File): Flow<CommonResponse> {
+    override suspend fun imgPortrait(file: File): JsonObject {
         return retrofitTiebaApi.OFFICIAL_TIEBA_API.imgPortrait(
             MyMultipartBody.Builder("--------7da3d81520810*").apply {
                 setType(MyMultipartBody.FORM)
@@ -1080,18 +455,18 @@ internal class MixedTiebaApiImpl(
         )
     }
 
-    override fun getForumListFlow(): Flow<GetForumListBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.getForumListFlow(
+    override suspend fun getForumList(): GetForumListBean =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.getForumList(
             bduss = credentialProvider.getBduss()!!,
             stoken = credentialProvider.getSToken()!!,
             userId = credentialProvider.getUid()!!
         )
 
-    override fun mSign(
+    override suspend fun mSign(
         forumIds: String,
         tbs: String
-    ): Flow<MSignBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.mSignFlow(
+    ): MSignBean =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.mSign(
             forumIds,
             tbs,
             stoken = credentialProvider.getSToken()!!,
@@ -1310,7 +685,7 @@ internal class MixedTiebaApiImpl(
         )
     }
 
-    override fun syncFlow(clientId: String?): Flow<Sync> =
+    override suspend fun sync(clientId: String?): SyncResponse =
         retrofitTiebaApi.OFFICIAL_TIEBA_API.sync(
             clientId,
             phoneScreen = "${deviceInfoProvider.screenWidth},${deviceInfoProvider.screenHeight}",
@@ -1623,9 +998,9 @@ internal class MixedTiebaApiImpl(
         )
     }
 
-    override fun userLikeForumFlow(uid: String, page: Int): Flow<UserLikeForumBean> {
+    override suspend fun userLikeForumFlow(uid: String, page: Int): UserLikeForumBean {
         val myUid = credentialProvider.getUid()
-        return retrofitTiebaApi.OFFICIAL_TIEBA_API.userLikeForumFlow(
+        return retrofitTiebaApi.OFFICIAL_TIEBA_API.userLikeForum(
             page = page,
             uid = myUid,
             friendUid = if (!TextUtils.equals(uid, myUid)) uid else null,
@@ -1715,34 +1090,34 @@ internal class MixedTiebaApiImpl(
                 )
             )
 
-    override fun setUserBlackFlow(
+    override suspend fun setUserBlack(
         blackUid: Long,
         tbs: String,
         permList: PermissionListBean
-    ): Flow<CommonResponse> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.setUserBlackFlow(
+    ): JsonObject =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.setUserBlack(
             blackUid,
             tbs,
-            permList.toJson(),
+            "{\"follow\":${permList.follow},\"interact\":${permList.interact},\"chat\":${permList.chat}}",
             stoken = credentialProvider.getSToken()!!,
         )
 
-    override fun getUserBlackInfoFlow(
+    override suspend fun getUserBlackInfo(
         blackUid: Long
-    ): Flow<GetUserBlackInfoBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.getUserBlackFlow(
+    ): GetUserBlackInfoBean =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.getUserBlack(
             blackUid,
             stoken = credentialProvider.getSToken()!!,
         )
 
-    override fun forumGuideFlow(
+    override suspend fun forumGuide(
         sortType: Int?,
         callFrom: Int?,
         pageNo: Int,
         resNum: Int,
         topForumNum: Int?,
-    ): Flow<ForumGuideBean> =
-        retrofitTiebaApi.OFFICIAL_TIEBA_API.forumGuideFlow(
+    ): ForumGuideBean =
+        retrofitTiebaApi.OFFICIAL_TIEBA_API.forumGuide(
             sortType,
             callFrom,
             pageNo,
@@ -1750,47 +1125,6 @@ internal class MixedTiebaApiImpl(
             topForumNum,
             tbs = credentialProvider.getTbs(),
             stoken = credentialProvider.getSToken()!!,
-        )
-
-    /**
-     * 关注吧列表
-     * @param sortType 排序方式
-     * @param callFrom 1来自主页?(包含热搜数据),3 来自签到页?
-     */
-    override fun allForumGuideFlow(
-        sortType: Int?,
-        callFrom: Int?,
-    ): Flow<ForumGuideBean> = flow {
-        var currentPage = 1
-        var hasMore = true
-        var finalBean: ForumGuideBean? = null
-        val allLikeForums = mutableListOf<ForumGuideBean.LikeForum>()
-
-        while (hasMore) {
-            val response = forumGuideFlow(
-                sortType = sortType,
-                callFrom = callFrom,
-                pageNo = currentPage,
-                resNum = 50,
-                topForumNum = 0
-            ).first()
-            if (finalBean == null) {
-                finalBean = response
-            }
-            response.likeForum.let { allLikeForums.addAll(it) }
-            hasMore = response.likeForumHasMore == true
-            currentPage++
-        }
-
-        finalBean!!.likeForum = allLikeForums
-        emit(finalBean)
-    }.flowOn(Dispatchers.IO)
-
-    override fun addPollPost(forumId: Long?, threadId: Long, option: String): Flow<CommonResponse> =
-        retrofitTiebaApi.HYBRID_TIEBA_API.addPollPost(
-            forumId,
-            threadId,
-            option
         )
 
     override fun addPollPostProtobuf(

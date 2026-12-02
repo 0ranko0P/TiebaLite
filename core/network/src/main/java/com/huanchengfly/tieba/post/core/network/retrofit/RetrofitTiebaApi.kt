@@ -1,24 +1,21 @@
 package com.huanchengfly.tieba.post.core.network.retrofit
 
 import android.os.Build
-import com.huanchengfly.tieba.post.core.common.ktx.toJson
 import com.huanchengfly.tieba.post.core.network.ClientVersion
 import com.huanchengfly.tieba.post.core.network.Header
 import com.huanchengfly.tieba.post.core.network.Param
+import com.huanchengfly.tieba.post.core.network.UnreadableResponseConverterFactory
+import com.huanchengfly.tieba.post.core.network.json.JsonConverterFactory
 import com.huanchengfly.tieba.post.core.network.model.OAID
-import com.huanchengfly.tieba.post.core.network.retrofit.adapter.DeferredCallAdapterFactory
+import com.huanchengfly.tieba.post.core.network.protobuf.ProtobufConverterFactory
 import com.huanchengfly.tieba.post.core.network.retrofit.adapter.FlowCallAdapterFactory
-import com.huanchengfly.tieba.post.core.network.retrofit.converter.gson.GsonConverterFactory
-import com.huanchengfly.tieba.post.core.network.retrofit.converter.kotlinx.serialization.asConverterFactory
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.AddWebCookieInterceptor
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.CommonHeaderInterceptor
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.CommonParamInterceptor
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.ConnectivityInterceptor
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.CookieInterceptor
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.DropInterceptor
-import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.FailureResponseInterceptor
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.ForceLoginInterceptor
-import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.ProtoFailureResponseInterceptor
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.SortAndSignInterceptor
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.StParamInterceptor
 import com.huanchengfly.tieba.post.core.network.retrofit.interfaces.AppHybridTiebaApi
@@ -27,7 +24,6 @@ import com.huanchengfly.tieba.post.core.network.retrofit.interfaces.NewTiebaApi
 import com.huanchengfly.tieba.post.core.network.retrofit.interfaces.OfficialProtobufTiebaApi
 import com.huanchengfly.tieba.post.core.network.retrofit.interfaces.OfficialTiebaApi
 import com.huanchengfly.tieba.post.core.network.retrofit.interfaces.SofireApi
-import com.huanchengfly.tieba.post.core.network.retrofit.interfaces.WebTiebaApi
 import com.huanchengfly.tieba.post.core.network.session.ClientConfigProvider
 import com.huanchengfly.tieba.post.core.network.session.CredentialProvider
 import com.huanchengfly.tieba.post.core.network.session.DeviceInfoProvider
@@ -85,7 +81,6 @@ internal class RetrofitTiebaApi(
             Header.COOKIE to { "ka=open" },
             Header.PRAGMA to { "no-cache" }
         )
-    private val gsonConverterFactory = GsonConverterFactory.create()
     private val sortAndSignInterceptor = SortAndSignInterceptor("tiebaclient!!!")
 
     val NEW_TIEBA_API: NewTiebaApi by lazy {
@@ -102,22 +97,6 @@ internal class RetrofitTiebaApi(
                 Param.CLIENT_VERSION to { "8.2.2" }
             ),
             stParamInterceptor,
-        )
-    }
-
-    val WEB_TIEBA_API: WebTiebaApi by lazy {
-        createJsonApi<WebTiebaApi>("https://tieba.baidu.com/",
-            CommonHeaderInterceptor(
-                Header.USER_AGENT to { getUserAgent("tieba/11.10.8.6 skin/default") },
-                Header.CUID to { uidManager.newCUID },
-                Header.CUID_GALAXY2 to { uidManager.newCUID },
-                Header.CUID_GID to { "" },
-                Header.CUID_GALAXY3 to { uidManager.getAid() },
-                Header.CLIENT_USER_TOKEN to { credentialProvider.getUid() },
-                Header.CHARSET to { "UTF-8" },
-                Header.HOST to { "tieba.baidu.com" },
-            ),
-            addWebCookieInterceptor
         )
     }
 
@@ -382,11 +361,11 @@ internal class RetrofitTiebaApi(
     val SOFIRE_API: SofireApi by lazy {
         Retrofit.Builder()
             .baseUrl("https://sofire.baidu.com/")
-            .addCallAdapterFactory(DeferredCallAdapterFactory())
             .addCallAdapterFactory(FlowCallAdapterFactory.create())
             .addConverterFactory(NullOnEmptyConverterFactory())
-            .addConverterFactory(json.asConverterFactory())
-            .addConverterFactory(gsonConverterFactory)
+            .addConverterFactory(
+                UnreadableResponseConverterFactory(JsonConverterFactory(json, credentialProvider))
+            )
             .client(OkHttpClient.Builder().apply {
 //                addInterceptor()
                 connectionPool(connectionPool)
@@ -400,11 +379,11 @@ internal class RetrofitTiebaApi(
         vararg interceptors: Interceptor
     ) = Retrofit.Builder()
         .baseUrl(baseUrl)
-        .addCallAdapterFactory(DeferredCallAdapterFactory())
         .addCallAdapterFactory(FlowCallAdapterFactory.create())
         .addConverterFactory(NullOnEmptyConverterFactory())
-        .addConverterFactory(json.asConverterFactory())
-        .addConverterFactory(gsonConverterFactory)
+        .addConverterFactory(
+            UnreadableResponseConverterFactory(JsonConverterFactory(json, credentialProvider))
+        )
         .client(OkHttpClient.Builder().apply {
             readTimeout(READ_TIMEOUT, TimeUnit.SECONDS)
             connectTimeout(CONNECT_TIMEOUT, TimeUnit.SECONDS)
@@ -413,7 +392,6 @@ internal class RetrofitTiebaApi(
                 addInterceptor(it)
             }
             addInterceptor(DropInterceptor)
-            addInterceptor(FailureResponseInterceptor)
             addInterceptor(forceLoginInterceptor)
             addInterceptor(sortAndSignInterceptor)
             addInterceptor(connectivityInterceptor)
@@ -427,10 +405,10 @@ internal class RetrofitTiebaApi(
         vararg interceptors: Interceptor
     ) = Retrofit.Builder()
         .baseUrl(baseUrl)
-        .addCallAdapterFactory(DeferredCallAdapterFactory())
         .addCallAdapterFactory(FlowCallAdapterFactory.create())
         .addConverterFactory(NullOnEmptyConverterFactory())
         .addConverterFactory(WireConverterFactory.create())
+        .addConverterFactory(UnreadableResponseConverterFactory(ProtobufConverterFactory))
         .client(OkHttpClient.Builder().apply {
             readTimeout(READ_TIMEOUT, TimeUnit.SECONDS)
             connectTimeout(CONNECT_TIMEOUT, TimeUnit.SECONDS)
@@ -439,7 +417,6 @@ internal class RetrofitTiebaApi(
                 addInterceptor(it)
             }
             addInterceptor(DropInterceptor)
-            addInterceptor(ProtoFailureResponseInterceptor)
             addInterceptor(forceLoginInterceptor)
             addInterceptor(cookieInterceptor)
             addInterceptor(sortAndSignInterceptor)

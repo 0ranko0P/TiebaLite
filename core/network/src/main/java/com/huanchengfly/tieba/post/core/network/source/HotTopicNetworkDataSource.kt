@@ -1,11 +1,9 @@
 package com.huanchengfly.tieba.post.core.network.source
 
-import com.huanchengfly.tieba.post.core.network.exception.TiebaApiException
-import com.huanchengfly.tieba.post.core.network.model.CommonResponse
+import com.huanchengfly.tieba.post.core.network.exception.TiebaServerException
 import com.huanchengfly.tieba.post.core.network.model.TopicDetailDataBean
 import com.huanchengfly.tieba.post.core.network.model.protos.topicList.TopicListResponseData
 import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
-import com.huanchengfly.tieba.post.core.network.retrofit.commonResponse
 import com.huanchengfly.tieba.post.core.network.retrofit.firstOrThrow
 import javax.inject.Inject
 
@@ -52,7 +50,7 @@ internal class HotTopicNetworkDataSourceImpl @Inject constructor(
             .topicListFlow()
             .firstOrThrow()
             .run {
-                data_ ?: throw TiebaApiException(commonResponse = this.error.commonResponse)
+                data_ ?: throw TiebaServerException(error)
             }
     }
 
@@ -78,8 +76,6 @@ internal class HotTopicNetworkDataSourceImpl @Inject constructor(
                 lastId = lastId
             )
             .firstOrThrow()
-            .run {
-                if (errorCode == 0) data else throw TiebaApiException(CommonResponse(errorCode, errorMsg))
-            }
+            .data
     }
 }

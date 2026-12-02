@@ -5,127 +5,36 @@ import com.huanchengfly.tieba.post.core.network.ClientVersion
 import com.huanchengfly.tieba.post.core.network.Header
 import com.huanchengfly.tieba.post.core.network.Param
 import com.huanchengfly.tieba.post.core.network.model.*
-import com.huanchengfly.tieba.post.core.network.retrofit.ApiResult
 import com.huanchengfly.tieba.post.core.network.retrofit.body.MyMultipartBody
-import com.huanchengfly.tieba.post.core.network.model.AddPostBean
 import com.huanchengfly.tieba.post.core.network.util.CacheUtil.base64Encode
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.JsonObject
 import okhttp3.RequestBody
-import retrofit2.Call
 import retrofit2.http.*
 
 internal interface OfficialTiebaApi {
-    @POST("/c/f/pb/page")
-    @FormUrlEncoded
-    fun threadContent(
-        @Field("kz") threadId: String,
-        @Field("pn") page: Int,
-        @Field("last") last: String?,
-        @Field("r") r: String?,
-        @Field("lz") lz: Int,
-        @Field("st_type") st_type: String = "tb_frslist",
-        @Field("back") back: String = "0",
-        @Field("floor_rn") floor_rn: String = "3",
-        @Field("mark") mark: String = "0",
-        @Field("rn") rn: String = "30",
-        @Field("with_floor") with_floor: String = "1",
-        @Field("scr_dip") scr_dip: String,
-        @Field("scr_h") scr_h: String,
-        @Field("scr_w") scr_w: String,
-        @retrofit2.http.Header("thread_id") threadIdHeader: String = threadId,
-    ): Call<ThreadContentBean>
-
-    @POST("/c/f/pb/page")
-    @FormUrlEncoded
-    fun threadContent(
-        @Field("kz") threadId: String,
-        @Field("pid") postId: String?,
-        @Field("last") last: String?,
-        @Field("r") r: String?,
-        @Field("lz") lz: Int,
-        @Field("st_type") st_type: String = "tb_frslist",
-        @Field("back") back: String = "0",
-        @Field("floor_rn") floor_rn: String = "3",
-        @Field("mark") mark: String = "0",
-        @Field("rn") rn: String = "30",
-        @Field("with_floor") with_floor: String = "1",
-        @Field("scr_dip") scr_dip: String,
-        @Field("scr_h") scr_h: String,
-        @Field("scr_w") scr_w: String,
-        @retrofit2.http.Header("thread_id") threadIdHeader: String = threadId,
-    ): Call<ThreadContentBean>
-
-    @POST("/c/f/pb/page")
-    @FormUrlEncoded
-    fun threadContentAsync(
-        @Field("kz") threadId: String,
-        @Field("pn") page: Int,
-        @Field("last") last: String?,
-        @Field("r") r: String?,
-        @Field("lz") lz: Int,
-        @Field("st_type") st_type: String = "tb_frslist",
-        @Field("back") back: String = "0",
-        @Field("floor_rn") floor_rn: String = "3",
-        @Field("mark") mark: String = "0",
-        @Field("rn") rn: String = "30",
-        @Field("with_floor") with_floor: String = "1",
-        @Field("scr_dip") scr_dip: String,
-        @Field("scr_h") scr_h: String,
-        @Field("scr_w") scr_w: String,
-        @retrofit2.http.Header("thread_id") threadIdHeader: String = threadId,
-    ): Deferred<ApiResult<ThreadContentBean>>
-
-    @POST("/c/f/pb/page")
-    @FormUrlEncoded
-    fun threadContentAsync(
-        @Field("kz") threadId: String,
-        @Field("pid") postId: String?,
-        @Field("last") last: String?,
-        @Field("r") r: String?,
-        @Field("lz") lz: Int,
-        @Field("st_type") st_type: String = "tb_frslist",
-        @Field("back") back: String = "0",
-        @Field("floor_rn") floor_rn: String = "3",
-        @Field("mark") mark: String = "0",
-        @Field("rn") rn: String = "30",
-        @Field("with_floor") with_floor: String = "1",
-        @Field("scr_dip") scr_dip: String,
-        @Field("scr_h") scr_h: String,
-        @Field("scr_w") scr_w: String,
-        @retrofit2.http.Header("thread_id") threadIdHeader: String = threadId,
-    ): Deferred<ApiResult<ThreadContentBean>>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/c/excellent/submitDislike")
     @FormUrlEncoded
-    fun submitDislike(
-        @Field("dislike") dislike: String,
-        @Field("dislike_from") dislike_from: String = "homepage",
-        @Field("stoken") stoken: String,
-    ): Call<CommonResponse>
-
-    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
-    @POST("/c/c/excellent/submitDislike")
-    @FormUrlEncoded
-    fun submitDislikeFlow(
+    suspend fun submitDislike(
         @Field("dislike") dislike: String,
         @Field("dislike_from") dislike_from: String = "homepage",
         @Field("stoken") stoken: String
-    ): Flow<CommonResponse>
+    ): JsonObject
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/u/fans/page")
     @FormUrlEncoded
-    fun fansListFlow(
+    suspend fun fansList(
         @Field("pn") page: Int = 1,
         @Field("uid") uid: Long? = null,
-    ): Flow<FanListBean>
+    ): FanListBean
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/c/user/unfollow")
     @FormUrlEncoded
-    fun unfollowFlow(
+    suspend fun unfollow(
         @Field("portrait") portrait: String,
         @Field("tbs") tbs: String,
         @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
@@ -135,12 +44,12 @@ internal interface OfficialTiebaApi {
         @Field("from_type") fromType: Int = 2,
         @Field("in_live") inLive: Int = 0,
         @Field("timestamp") timestamp: Long = System.currentTimeMillis()
-    ): Flow<CommonResponse>
+    ): JsonObject
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/c/user/follow")
     @FormUrlEncoded
-    fun followFlow(
+    suspend fun follow(
         @Field("portrait") portrait: String,
         @Field("tbs") tbs: String,
         @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
@@ -149,15 +58,15 @@ internal interface OfficialTiebaApi {
         @Field("stoken") stoken: String,
         @Field("from_type") fromType: Int = 2,
         @Field("in_live") inLive: Int = 0
-    ): Flow<FollowBean>
+    ): FollowBean
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/u/follow/followList")
     @FormUrlEncoded
-    fun followListFlow(
+    suspend fun followList(
         @Field("pn") page: Int = 1,
-        @Field("uid") uid: Long? = null,
-    ): Flow<FollowListBean>
+        @Field("uid") uid: Long,
+    ): FollowListBean
 
     @Headers(
         "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
@@ -165,18 +74,18 @@ internal interface OfficialTiebaApi {
     )
     @POST("/c/f/forum/getforumlist")
     @FormUrlEncoded
-    fun getForumListFlow(
+    suspend fun getForumList(
         @Field("BDUSS") bduss: String,
         @Field("stoken") stoken: String,
         @Field("user_id") userId: String,
         @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
         @retrofit2.http.Header(Header.USER_AGENT) user_agent: String = "bdtb for Android $client_version",
-    ): Flow<GetForumListBean>
+    ): GetForumListBean
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/c/forum/msign")
     @FormUrlEncoded
-    fun mSignFlow(
+    suspend fun mSign(
         @Field("forum_ids") forumIds: String,
         @Field("tbs") tbs: String,
         @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
@@ -184,7 +93,7 @@ internal interface OfficialTiebaApi {
         @Field("authsid") authsid: String = "null",
         @Field("stoken") stoken: String,
         @Field("user_id") userId: String
-    ): Flow<MSignBean>
+    ): MSignBean
 
     @Headers(
         "${Header.COOKIE}: ka=open",
@@ -193,12 +102,12 @@ internal interface OfficialTiebaApi {
     )
     @POST("/c/s/initNickname")
     @FormUrlEncoded
-    fun initNickNameFlow(
+    suspend fun initNickName(
         @Field("BDUSS") bduss: String,
         @Field("stoken") sToken: String,
         @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
         @retrofit2.http.Header(Header.USER_AGENT) user_agent: String = "bdtb for Android $client_version"
-    ): Flow<InitNickNameBean>
+    ): InitNickNameBean
 
     @Headers(
         "${Header.COOKIE}: ka=open",
@@ -207,7 +116,7 @@ internal interface OfficialTiebaApi {
     )
     @POST("/c/s/login")
     @FormUrlEncoded
-    fun loginFlow(
+    suspend fun login(
         @Field("bdusstoken") bdusstoken: String,
         @Field("stoken") sToken: String,
         @Field("user_id") userId: String?,
@@ -216,25 +125,7 @@ internal interface OfficialTiebaApi {
         @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
         @retrofit2.http.Header(Header.USER_AGENT) user_agent: String = "bdtb for Android $client_version",
         @Field("authsid") authsid: String = "null",
-    ): Flow<LoginBean>
-
-    @Headers(
-        "${Header.COOKIE}: ka=open",
-        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
-    )
-    @POST("/c/u/user/profile")
-    @FormUrlEncoded
-    fun profileFlow(
-        @Field("stoken") sToken: String,
-        @Field("tbs") tbs: String,
-        @Field("uid") userId: String?,
-        @Field("is_from_usercenter") isFromUserCenter: String = "1",
-        @Field("need_post_count") needPostCount: String = "1",
-        @Field("page") page: String = "1",
-        @Field("pn") pn: String = "1",
-        @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
-        @retrofit2.http.Header(Header.USER_AGENT) user_agent: String = "bdtb for Android $client_version",
-    ): Flow<Profile>
+    ): LoginBean
 
     @Headers(
         "${Header.COOKIE}: ka=open",
@@ -242,7 +133,7 @@ internal interface OfficialTiebaApi {
     )
     @POST("/c/c/profile/modify")
     @FormUrlEncoded
-    fun profileModify(
+    suspend fun profileModify(
         @Field("birthday_show_status") birthdayShowStatus: String,
         @Field("birthday_time") birthdayTime: String,
         @Field("intro") intro: String,
@@ -252,7 +143,7 @@ internal interface OfficialTiebaApi {
         @Field("cam") cam: String = "",
         @Field("need_cam_decrypt") needCamDecrypt: String = "1",
         @Field("need_keep_nickname_flag") needKeepNicknameFlag: String = "0",
-    ): Flow<CommonResponse>
+    ): JsonObject
 
     @Headers(
         "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
@@ -261,35 +152,10 @@ internal interface OfficialTiebaApi {
         "${Header.NO_COMMON_PARAMS}: ${Param.OAID}"
     )
     @POST("/c/c/img/portrait")
-    fun imgPortrait(
+    suspend fun imgPortrait(
         @Body body: MyMultipartBody,
         @retrofit2.http.Header(Header.USER_AGENT) user_agent: String = "bdtb for Android ${ClientVersion.TIEBA_V12.version}",
-    ): Flow<CommonResponse>
-
-    @POST("/c/f/excellent/personalized")
-    @FormUrlEncoded
-    fun personalizedFlow(
-        @Field("load_type") load_type: Int,
-        @Field("pn") page: Int = 1,
-        @retrofit2.http.Header("client_user_token") client_user_token: String?,
-        @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
-        @retrofit2.http.Header(Header.USER_AGENT) user_agent: String = "bdtb for Android $client_version",
-        @Field("cuid_gid") cuid_gid: String = "",
-        @Field("need_tags") need_tags: Int = 0,
-        @Field("page_thread_count") page_thread_count: Int = 15,
-        @Field("pre_ad_thread_count") pre_ad_thread_count: Int = 0,
-        @Field("sug_count") sug_count: Int = 0,
-        @Field("tag_code") tag_code: Int = 0,
-        @Field("q_type") q_type: Int = 1,
-        @Field("need_forumlist") need_forumlist: Int = 0,
-        @Field("new_net_type") new_net_type: Int = 1,
-        @Field("new_install") new_install: Int = 0,
-        @Field("request_time") request_time: Long = System.currentTimeMillis(),
-        @Field("invoke_source") invoke_source: String = "",
-        @Field("scr_dip") scr_dip: String,
-        @Field("scr_h") scr_h: String,
-        @Field("scr_w") scr_w: String
-    ): Flow<PersonalizedBean>
+    ): JsonObject
 
     @Headers(
         "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
@@ -299,14 +165,14 @@ internal interface OfficialTiebaApi {
     )
     @POST("/c/c/forum/sign")
     @FormUrlEncoded
-    fun signFlow(
+    suspend fun sign(
         @Field("fid") forumId: String,
         @Field("kw") forumName: String,
         @Field("tbs") tbs: String,
         @retrofit2.http.Header("client_user_token") client_user_token: String,
         @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
         @retrofit2.http.Header(Header.USER_AGENT) user_agent: String = "bdtb for Android $client_version",
-    ): Flow<SignResultBean>
+    ): SignResultBean
 
     @POST("/c/c/forum/unfavolike")
     @FormUrlEncoded
@@ -316,7 +182,7 @@ internal interface OfficialTiebaApi {
         "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
         "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
     )
-    fun unfavolike(
+    suspend fun unfavolike(
         @Field("fid") forumId: String,
         @Field("kw") forumName: String,
         @Field("tbs") tbs: String,
@@ -324,7 +190,7 @@ internal interface OfficialTiebaApi {
         @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
         @retrofit2.http.Header(Header.USER_AGENT) user_agent: String = "bdtb for Android $client_version",
         @Field("stoken") stoken: String?,
-    ): Flow<CommonResponse>
+    ): JsonObject
 
     @POST("/c/f/post/threadstore")
     @FormUrlEncoded
@@ -334,7 +200,7 @@ internal interface OfficialTiebaApi {
         "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
         "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
     )
-    fun threadStoreFlow(
+    suspend fun threadStore(
         @Field("rn") pageSize: Int,
         @Field("offset") offset: Int,
         @retrofit2.http.Header("client_user_token") client_user_token: String?,
@@ -342,7 +208,7 @@ internal interface OfficialTiebaApi {
         @retrofit2.http.Header(Header.USER_AGENT) user_agent: String = "bdtb for Android $client_version",
         @Field("stoken") stoken: String?,
         @Field("user_id") user_id: String?,
-    ): Flow<ThreadStoreBean>
+    ): ThreadStoreResponse
 
     @Headers(
         "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
@@ -350,7 +216,7 @@ internal interface OfficialTiebaApi {
     )
     @POST("/c/s/sync")
     @FormUrlEncoded
-    fun sync(
+    suspend fun sync(
         @Field(Param.CLIENT_ID) clientId: String? = null,
         @Field("_msg_status") msgStatus: String = "1",
         @Field("_phone_screen") phoneScreen: String,
@@ -372,49 +238,7 @@ internal interface OfficialTiebaApi {
         @Field("scr_w") scr_w: String,
         @Field("stoken") sToken: String?,
         @retrofit2.http.Header(Header.COOKIE) cookie: String
-    ): Flow<Sync>
-
-    @Headers(
-        "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
-        "${Header.COOKIE}: ka=open",
-        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
-        "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
-    )
-    @POST("/c/c/post/add")
-    @FormUrlEncoded
-    fun addPostFlow(
-        @Field("content") content: String,
-        @Field("fid") forumId: String,
-        @Field("kw") forumName: String,
-        @Field("tbs") tbs: String,
-        @Field("tid") threadId: String,
-        @Field("quote_id") quoteId: String? = null,
-        @Field("repostid") repostId: String? = null,
-        @Field("reply_uid") replyUserId: String = "null",
-        @Field("name_show") nameShow: String?,
-        @Field("anonymous") anonymous: String = "1",
-        @Field("authsid") authsid: String = "null",
-        @Field("barrage_time") barrage_time: String = "0",
-        @Field("can_no_forum") can_no_forum: String = "0",
-        @Field("entrance_type") entrance_type: String = "0",
-        @Field("from_fourm_id") from_fourm_id: String = "null",
-        @Field("is_ad") is_ad: String = "0",
-        @Field("is_addition") is_addition: String? = null,
-        @Field("is_barrage") is_barrage: String? = "0",
-        @Field("is_feedback") is_feedback: String = "0",
-        @Field("is_giftpost") is_giftpost: String? = null,
-        @Field("is_twzhibo_thread") is_twzhibo_thread: String? = null,
-        @Field("new_vcode") new_vcode: String = "1",
-        @Field("post_from") post_from: String = "3",
-        @Field("takephoto_num") takephoto_num: String = "0",
-        @Field("v_fid") v_fid: String = "",
-        @Field("v_fname") v_fname: String = "",
-        @Field("vcode_tag") vcode_tag: String = "12",
-        @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
-        @retrofit2.http.Header(Header.USER_AGENT) user_agent: String = "bdtb for Android $client_version",
-        @Field("stoken") sToken: String?,
-        @retrofit2.http.Header("client_user_token") client_user_token: String?,
-    ): Flow<AddPostBean>
+    ): SyncResponse
 
     @POST("/c/c/post/rmstore")
     @FormUrlEncoded
@@ -424,14 +248,14 @@ internal interface OfficialTiebaApi {
         "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
         "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
     )
-    fun removeStoreFlow(
+    suspend fun removeStore(
         @Field("tid") threadId: String,
         @Field("fid") forumId: String = "null",
         @Field("tbs") tbs: String,
         @Field("stoken") stoken: String,
         @Field("user_id") user_id: String?,
         @retrofit2.http.Header("client_user_token") client_user_token: String? = user_id,
-    ): Flow<CommonResponse>
+    ): JsonObject
 
     @POST("/c/c/post/addstore")
     @FormUrlEncoded
@@ -441,25 +265,11 @@ internal interface OfficialTiebaApi {
         "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
         "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
     )
-    fun addStoreAsync(
-        @Field("data") data: String,
-        @Field("stoken") stoken: String?,
-        @retrofit2.http.Header("client_user_token") clientUserToken: String?,
-    ): Deferred<ApiResult<CommonResponse>>
-
-    @POST("/c/c/post/addstore")
-    @FormUrlEncoded
-    @Headers(
-        "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
-        "${Header.COOKIE}: ka=open",
-        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
-        "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
-    )
-    fun addStoreFlow(
+    suspend fun addStore(
         @Field("data") data: String,
         @Field("stoken") stoken: String,
         @retrofit2.http.Header("client_user_token") client_user_token: String?,
-    ): Flow<CommonResponse>
+    ): JsonObject
 
     @Headers(
         "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
@@ -489,10 +299,10 @@ internal interface OfficialTiebaApi {
         "${Header.NO_COMMON_PARAMS}: ${Param.SWAN_GAME_VER},${Param.SDK_VER}",
     )
     @POST("/c/s/uploadPicture")
-    fun uploadPicture(
+    suspend fun uploadPicture(
         @Body body: RequestBody,
         @retrofit2.http.Header(Header.COOKIE) cookie: String
-    ): Flow<UploadPictureResultBean>
+    ): UploadPictureResultBean
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/f/ueg/checkjubao")
@@ -501,12 +311,12 @@ internal interface OfficialTiebaApi {
         @Field("category") category: String,
         @FieldMap reportParam: Map<String, String>,
         @Field("stoken") stoken: String?,
-    ): CheckReportBean
+    ): CheckReportResponse
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/c/bawu/delthread")
     @FormUrlEncoded
-    fun delThreadFlow(
+    suspend fun delThread(
         @Field("fid") forumId: Long,
         @Field("word") forumName: String,
         @Field("z") threadId: Long,
@@ -515,12 +325,12 @@ internal interface OfficialTiebaApi {
         @Field("is_vipdel") isVipDel: Int = 0,
         @Field("delete_my_thread") deleteMyThread: Int = 1,
         @Field("is_frs_mask") isFrsMask: Int = 0,
-    ): Flow<CommonResponse>
+    ): JsonObject
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/c/bawu/delpost")
     @FormUrlEncoded
-    fun delPostFlow(
+    suspend fun delPost(
         @Field("fid") forumId: Long,
         @Field("word") forumName: String,
         @Field("z") threadId: Long,
@@ -530,51 +340,41 @@ internal interface OfficialTiebaApi {
         @Field("is_vipdel") isVipDel: Int,
         @Field("delete_my_post") deleteMyPost: Int,
         @Field("tbs") tbs: String?,
-    ): Flow<CommonResponse>
+    ): JsonObject
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/f/forum/like")
     @FormUrlEncoded
-    fun userLikeForumFlow(
+    suspend fun userLikeForum(
         @Field("page_no") page: Int = 1,
         @Field("page_size") pageSize: Int = 50,
         @Field("uid") uid: String?,
         @Field("friend_uid") friendUid: String?,
         @Field("is_guest") is_guest: String?,
-    ): Flow<UserLikeForumBean>
-
-    @POST("/c/f/pb/floor")
-    @FormUrlEncoded
-    fun floor(
-        @Field("kz") threadId: String,
-        @Field("pn") page: Int = 1,
-        @Field("pid") postId: String?,
-        @Field("spid") subPostId: String?,
-        @Field("rn") rn: Int = 20
-    ): Call<SubFloorListBean>
+    ): UserLikeForumBean
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/c/user/setUserBlack")
     @FormUrlEncoded
-    fun setUserBlackFlow(
+    suspend fun setUserBlack(
         @Field("black_uid") blackUid: Long = -1,
         @Field("tbs") tbs: String,
         @Field("perm_list") permList: String,
         @Field("stoken") stoken: String
-    ): Flow<CommonResponse>
+    ): JsonObject
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/u/user/getUserBlackInfo")
     @FormUrlEncoded
-    fun getUserBlackFlow(
+    suspend fun getUserBlack(
         @Field("black_uid") blackUid: Long = -1,
         @Field("stoken") stoken: String
-    ): Flow<GetUserBlackInfoBean>
+    ): GetUserBlackInfoBean
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/f/forum/forumGuide")
     @FormUrlEncoded
-    fun forumGuideFlow(
+    suspend fun forumGuide(
         @Field("sort_type") sortType: Int? = 3,
         @Field("call_from") callFrom: Int? = 4,
         @Field("page_no") pageNo: Int = 0,
@@ -582,5 +382,5 @@ internal interface OfficialTiebaApi {
         @Field("top_forum_num") topForumNum: Int? = 0,
         @Field("tbs") tbs: String?,
         @Field("stoken") stoken: String
-    ): Flow<ForumGuideBean>
+    ): ForumGuideBean
 }

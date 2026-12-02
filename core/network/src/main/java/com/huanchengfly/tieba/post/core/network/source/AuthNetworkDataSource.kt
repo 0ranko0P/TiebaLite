@@ -3,9 +3,8 @@ package com.huanchengfly.tieba.post.core.network.source
 import com.huanchengfly.tieba.post.core.network.exception.TiebaException
 import com.huanchengfly.tieba.post.core.network.model.InitNickNameBean
 import com.huanchengfly.tieba.post.core.network.model.LoginBean
-import com.huanchengfly.tieba.post.core.network.model.Sync
+import com.huanchengfly.tieba.post.core.network.model.SyncResponse
 import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
-import com.huanchengfly.tieba.post.core.network.retrofit.firstOrThrow
 import javax.inject.Inject
 
 interface AuthNetworkDataSource {
@@ -15,7 +14,7 @@ interface AuthNetworkDataSource {
      */
     suspend fun loginWithInit(bduss: String, sToken: String): Pair<LoginBean, InitNickNameBean.UserInfo>
 
-    suspend fun syncClient(clientId: String?): Sync
+    suspend fun syncClient(clientId: String?): SyncResponse
 }
 
 internal class RetrofitAuthNetworkDataSource @Inject constructor(
@@ -29,13 +28,13 @@ internal class RetrofitAuthNetworkDataSource @Inject constructor(
         require(bduss.isNotEmpty())
         require(sToken.isNotEmpty())
 
-        val loginBean = tiebaApi.loginFlow(bduss, sToken).firstOrThrow()
+        val loginBean = tiebaApi.login(bduss, sToken)
         var errorCode = loginBean.errorCode.toIntOrNull() ?: 0
         if (errorCode != 0) {
             throw TiebaException("Login error: $errorCode")
         }
 
-        val nameBean = tiebaApi.initNickNameFlow(bduss, sToken).firstOrThrow()
+        val nameBean = tiebaApi.initNickName(bduss, sToken)
         errorCode = nameBean.errorCode.toIntOrNull() ?: 0
         if (errorCode != 0) {
             throw TiebaException("Load user info failed: $errorCode")
@@ -44,9 +43,8 @@ internal class RetrofitAuthNetworkDataSource @Inject constructor(
         return loginBean to nameBean.userInfo
     }
 
-    override suspend fun syncClient(clientId: String?): Sync {
-        return tiebaApi.syncFlow(clientId)
-            .firstOrThrow()
+    override suspend fun syncClient(clientId: String?): SyncResponse {
+        return tiebaApi.sync(clientId)
             .also {
                 requireNotNull(it.client) { "Null Client!" }
                 requireNotNull(it.wlConfig) { "Null Wl Config!" }

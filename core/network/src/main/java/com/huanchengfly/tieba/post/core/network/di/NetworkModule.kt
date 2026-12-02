@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post.core.network.di
 
-import android.content.Context
 import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
 import com.huanchengfly.tieba.post.core.network.retrofit.RetrofitTiebaApi
 import com.huanchengfly.tieba.post.core.network.retrofit.impls.MixedTiebaApiImpl
@@ -16,7 +15,6 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
@@ -45,7 +43,6 @@ internal object NetworkModule {
     @Provides
     @Singleton
     fun provideITiebaApi(
-        @ApplicationContext context: Context,
         clientConfigProvider: ClientConfigProvider,
         credentialProvider: CredentialProvider,
         deviceInfoProvider: DeviceInfoProvider,
@@ -57,7 +54,6 @@ internal object NetworkModule {
             clientConfigProvider,
             credentialProvider,
             deviceInfoProvider,
-            context.contentResolver,
             oaidProvider,
             uidManager,
             retrofitTiebaApi,

@@ -25,4 +25,7 @@ interface CredentialProvider {
     fun requireTbs(): String {
         return getTbs() ?: throw TiebaNotLoggedInException()
     }
+
+    /** Stores the `tbs` a write response handed out, which replaces the account's current one. */
+    fun updateTbs(tbs: String)
 }

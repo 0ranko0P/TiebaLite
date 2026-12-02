@@ -2,7 +2,6 @@ package com.huanchengfly.tieba.post.core.network.source
 
 import com.huanchengfly.tieba.post.core.network.model.PicPageBean
 import com.huanchengfly.tieba.post.core.network.retrofit.ITiebaApi
-import com.huanchengfly.tieba.post.core.network.retrofit.firstOrThrow
 import javax.inject.Inject
 
 interface ThreadPictureDataSource {
@@ -33,7 +32,7 @@ internal class RetrofitThreadPictureDataSource @Inject constructor(
         objType: String,
         prev: Boolean
     ): PicPageBean {
-        return tiebaApi.picPageFlow(
+        return tiebaApi.picPage(
             forumId = forumId.toString(),
             forumName = forumName,
             threadId = threadId.toString(),
@@ -42,7 +41,7 @@ internal class RetrofitThreadPictureDataSource @Inject constructor(
             picIndex = picIndex.toString(),
             objType = objType,
             prev = prev
-        ).firstOrThrow()
+        )
     }
 
 }

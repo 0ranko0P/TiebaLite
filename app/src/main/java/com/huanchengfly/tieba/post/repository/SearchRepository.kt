@@ -66,7 +66,7 @@ class SearchRepository @Inject constructor(
         val data = networkDataSource.searchForum(keyword)
         return mapSearchResult(
             exactMatch = data.exactMatch,
-            fuzzyMatch = data.fuzzyMatch,
+            fuzzyMatch = data.fuzzyForums,
             mapUiModel = ::mapUiModel
         )
     }
@@ -108,7 +108,7 @@ class SearchRepository @Inject constructor(
         // Map to UI Model
         return mapSearchResult(
             exactMatch = data.exactMatch,
-            fuzzyMatch = data.fuzzyMatch,
+            fuzzyMatch = data.fuzzyUsers,
             mapUiModel = ::mapUiModel
         )
     }
@@ -145,6 +145,7 @@ class SearchRepository @Inject constructor(
     }
 
     companion object {
+        private val NullSearchUser = Author(-1, "用户已注销", "")
 
         private suspend inline fun <NetModel, UiModel> mapSearchResult(
             exactMatch: NetModel?,
@@ -240,6 +241,18 @@ class SearchRepository @Inject constructor(
             }
         }
 
+        private fun UserInfoBean?.toAuthor(showBothName: Boolean): Author {
+            return if (this?.userId != null && this.userId!! > 0) {
+                Author(
+                    id = this.userId!!,
+                    name = StringUtil.getUserNameString(showBothName, userName.orEmpty(), showNickname),
+                    avatarUrl = StringUtil.getAvatarUrl(portrait)
+                )
+            } else {
+                NullSearchUser
+            }
+        }
+
         /**
          * Map thread info to UI Model.
          *
@@ -247,16 +260,6 @@ class SearchRepository @Inject constructor(
          * @param context application context
          * @param showBothName show both username and nickname
          * */
-        private fun UserInfoBean.toAuthor(showBothName: Boolean) = Author(
-            id = userId,
-            name = if (userId != -1L) {
-                StringUtil.getUserNameString(showBothName, userName, showNickname)
-            } else {
-                "@用户已注销"
-            },
-            avatarUrl = StringUtil.getAvatarUrl(portrait)
-        )
-
         private suspend fun List<ThreadInfoBean>.mapUiModel(
             keywordPatterns: List<Pattern>,
             context: Context,

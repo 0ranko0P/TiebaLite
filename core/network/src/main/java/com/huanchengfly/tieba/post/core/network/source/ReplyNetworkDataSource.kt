@@ -12,7 +12,6 @@ import com.huanchengfly.tieba.post.core.network.retrofit.firstOrThrow
 import com.huanchengfly.tieba.post.core.network.session.ClientConfigProvider
 import com.huanchengfly.tieba.post.core.network.util.ImageUploader
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 interface ReplyNetworkDataSource {
@@ -59,14 +58,14 @@ interface ReplyNetworkDataSource {
      *
      * @param page 分页页码（从 1 开始）
      */
-    fun atMeFlow(page: Int = 1): Flow<MessageListBean>
+    suspend fun atMe(page: Int = 1): MessageListBean
 
     /**
      * 回复我的消息列表
      *
      * @param page 分页页码（从 1 开始）
      */
-    fun replyMeFlow(page: Int = 1): Flow<MessageListBean>
+    suspend fun replyMe(page: Int = 1): MessageListBean
 
     /**
      * 上传图片
@@ -85,7 +84,7 @@ interface ReplyNetworkDataSource {
 }
 
 internal class RetrofitReplyNetworkDataSource @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val clientConfigProvider: ClientConfigProvider,
     private val tiebaApi: ITiebaApi,
     private val retrofitTiebaApi: RetrofitTiebaApi,
@@ -136,12 +135,12 @@ internal class RetrofitReplyNetworkDataSource @Inject constructor(
         .data_!!
     }
 
-    override fun atMeFlow(page: Int): Flow<MessageListBean> {
-        return tiebaApi.atMeFlow(page)
+    override suspend fun atMe(page: Int): MessageListBean {
+        return tiebaApi.atMe(page)
     }
 
-    override fun replyMeFlow(page: Int): Flow<MessageListBean> {
-        return tiebaApi.replyMeFlow(page)
+    override suspend fun replyMe(page: Int): MessageListBean {
+        return tiebaApi.replyMe(page)
     }
 
     override suspend fun upload(

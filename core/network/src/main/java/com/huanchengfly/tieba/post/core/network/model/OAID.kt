@@ -1,14 +1,17 @@
 package com.huanchengfly.tieba.post.core.network.model
 
-import com.google.gson.annotations.SerializedName
 import com.huanchengfly.tieba.post.core.network.session.OAIDProvider
+import com.huanchengfly.tieba.post.core.network.util.LenientJson
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class OAID(
-    @SerializedName("v")
+    @SerialName("v")
     val encodedOAID: String,
-    @SerializedName("sc")
+    @SerialName("sc")
     val statusCode: Int,
-    @SerializedName("sup")
+    @SerialName("sup")
     val support: Int,
     val isTrackLimited: Int,
 ) {
@@ -18,4 +21,6 @@ data class OAID(
         support = if (oaidProvider.isOAIDSupported) 1 else 0,
         isTrackLimited = if (oaidProvider.isTrackLimited) 1 else 0,
     )
+
+    fun toJson(): String = LenientJson.encodeToString(this)
 }

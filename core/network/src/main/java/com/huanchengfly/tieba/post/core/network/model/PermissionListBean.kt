@@ -1,7 +1,10 @@
 package com.huanchengfly.tieba.post.core.network.model
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class PermissionListBean(
-    var follow: Int = 0,
-    var interact: Int = 0,
-    var chat: Int = 0
+    val follow: Int = 0,
+    val interact: Int = 0,
+    val chat: Int = 0
 )

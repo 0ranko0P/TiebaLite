@@ -1,106 +1,81 @@
 package com.huanchengfly.tieba.post.core.network.model
 
-import com.google.gson.annotations.JsonAdapter
-import com.google.gson.annotations.SerializedName
-import com.huanchengfly.tieba.post.core.network.api.adapters.MessageListAdapter
-import com.huanchengfly.tieba.post.core.network.api.adapters.PortraitAdapter
-import com.huanchengfly.tieba.post.core.network.model.web.BaseBean
+import com.huanchengfly.tieba.post.core.network.model.MessageListBean.FeedItem
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonTransformingSerializer
 
-class MessageListBean : BaseBean() {
-    @SerializedName("error_code")
-    val errorCode: String? = null
-    val time: Long = 0
+@Serializable
+data class MessageListBean(
+    @SerialName("error_code")
+    val errorCode: String? = null,
 
-    @JsonAdapter(MessageListAdapter::class)
-    @SerializedName("reply_list")
-    val replyList: List<MessageInfoBean>? = null
+    @Serializable(with = FeedItemsSerializer::class)
+    @SerialName("reply_list")
+    val replyList: List<FeedItem> = emptyList(),
 
-    @JsonAdapter(MessageListAdapter::class)
-    @SerializedName("at_list")
-    val atList: List<MessageInfoBean>? = null
-    val page: PageInfoBean? = null
-    val message: MessageBean? = null
+    @Serializable(with = FeedItemsSerializer::class)
+    @SerialName("at_list")
+    val atList: List<FeedItem> = emptyList(),
+    val page: Page? = null,
+) {
 
-    fun getErrorCode(): Int = Integer.valueOf(errorCode!!)
-
-    data class UserInfoBean(
-        val id: String? = null,
-        val name: String? = null,
-
-        @SerializedName("name_show")
-        val nameShow: String? = null,
-
-        @JsonAdapter(PortraitAdapter::class)
-        val portrait: String? = null,
-    )
-
-    data class ReplyerInfoBean(
-        val id: String? = null,
-        val name: String? = null,
-        @SerializedName("name_show")
-        val nameShow: String? = null,
-        @JsonAdapter(PortraitAdapter::class)
-        val portrait: String? = null,
-        @SerializedName("is_friend")
-        val isFriend: String? = null,
-        @SerializedName("is_fans")
-        val isFans: String? = null,
-    )
-
-    data class MessageInfoBean(
-        @SerializedName("is_floor")
+    @Serializable
+    data class FeedItem(
+        @SerialName("is_floor")
         val isFloor: String? = null,
         val title: String? = null,
         val content: String? = null,
-
-        @SerializedName("quote_content")
-        //有时候会引用的回复楼，有时候引用的楼中楼
+        /** 有时候会引用的回复楼，有时候引用的楼中楼 */
+        @SerialName("quote_content")
         val quoteContent: String? = null,
-        val replyer: ReplyerInfoBean? = null,
-
-        @SerializedName("quote_user")
-        val quoteUser: UserInfoBean? = null,
-
-        @SerializedName("thread_id")
+        val replyer: User? = null,
+        @SerialName("thread_id")
         val threadId: String? = null,
 
-        @SerializedName("post_id")
+        @SerialName("post_id")
         val postId: String? = null,
         val time: String? = null,
 
-        @SerializedName("fname")
+        @SerialName("fname")
         val forumName: String? = null,
 
-        @SerializedName("quote_pid")
+        @SerialName("quote_pid")
         val quotePid: String? = null,
 
-        @SerializedName("thread_type")
+        @SerialName("thread_type")
         val threadType: String? = null,
-        val unread: String? = null,
+    ) {
+
+        @Serializable
+        data class User(
+            val id: String? = null,
+            val name: String? = null,
+            @SerialName("name_show")
+            val nameShow: String? = null,
+            val portrait: String? = null,
+            @SerialName("is_friend")
+            val isFriend: String? = null,
+            @SerialName("is_fans")
+            val isFans: String? = null,
+        )
+    }
+
+    @Serializable
+    data class Page(
+        @SerialName("current_page")
+        val currentPage: String? = null,
+        @SerialName("has_more")
+        val hasMore: String? = null,
+        @SerialName("has_prev")
+        val hasPrev: String? = null,
     )
+}
 
-    class MessageBean {
-        @SerializedName("replyme")
-        val replyMe: String? = null
-
-        @SerializedName("atme")
-        val atMe: String? = null
-        val fans: String? = null
-        val recycle: String? = null
-
-        @SerializedName("storethread")
-        val storeThread: String? = null
-
-    }
-
-    class PageInfoBean {
-        @SerializedName("current_page")
-        val currentPage: String? = null
-
-        @SerializedName("has_more")
-        val hasMore: String? = null
-
-        @SerializedName("has_prev")
-        val hasPrev: String? = null
-    }
+/** An empty list comes as an empty string rather than an empty array. */
+internal object FeedItemsSerializer : JsonTransformingSerializer<List<FeedItem>>(ListSerializer(FeedItem.serializer())) {
+    override fun transformDeserialize(element: JsonElement): JsonElement = element as? JsonArray ?: JsonArray(emptyList())
 }

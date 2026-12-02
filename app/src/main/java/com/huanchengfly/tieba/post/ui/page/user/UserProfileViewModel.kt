@@ -191,7 +191,7 @@ class UserProfileViewModel @AssistedInject constructor(
             sendUiEvent(UserProfileUiEvent.FollowFailed(message = e.getErrorMessage()))
         }
         .onSuccess {
-            val message = it!!.toastText.takeUnless { toast -> toast.isEmpty() }
+            val message = it?.toastText?.takeUnless { toast -> toast.isEmpty() }
             sendUiEvent(UserProfileUiEvent.FollowSuccess(message))
         }
         _uiState.update { it.copy(isRequestingFollow = false) }

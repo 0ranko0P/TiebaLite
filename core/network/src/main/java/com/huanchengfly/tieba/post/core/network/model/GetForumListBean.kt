@@ -1,95 +1,34 @@
 package com.huanchengfly.tieba.post.core.network.model
 
-import androidx.annotation.Keep
-import com.google.gson.annotations.SerializedName
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
-@Keep
+@Serializable
 data class GetForumListBean(
-    @SerializedName("button_content")
-    val buttonContent: String,
-    @SerializedName("can_use")
-    val canUse: String,
-    val content: String,
-    val error: Error,
-    @SerializedName("error_code")
+    @SerialName("error_code")
     val errorCode: String,
-    @SerializedName("forum_info")
-    val forumInfo: List<ForumInfo>,
     val level: String,
-    @SerializedName("msign_step_num")
+    @SerialName("msign_step_num")
     val msignStepNum: String,
-    @SerializedName("num_notice")
-    val numNotice: String,
-    @SerializedName("server_time")
-    val serverTime: String,
-    @SerializedName("show_dialog")
-    val showDialog: String,
-    @SerializedName("sign_max_num")
-    val signMaxNum: String,
-    @SerializedName("sign_new")
-    val signNew: String,
-    @SerializedName("sign_notice")
-    val signNotice: String,
-    @SerializedName("text_color")
-    val textColor: String,
-    @SerializedName("text_mid")
-    val textMid: String,
-    @SerializedName("text_pre")
-    val textPre: String,
-    @SerializedName("text_suf")
-    val textSuf: String,
-    val time: Int,
-    val title: String,
-    val user: User,
-    val valid: String
+    @SerialName("forum_info")
+    val forumInfo: List<ForumInfo>,
 ) {
-    @Keep
-    data class Error(
-        val errmsg: String,
-        val errno: String,
-        val usermsg: String
-    )
-
-    @Keep
+    @Serializable
     data class ForumInfo(
         val avatar: String,
-        @SerializedName("cont_sign_num")
+        @SerialName("cont_sign_num")
         val contSignNum: String,
-        @SerializedName("forum_id")
+        @SerialName("forum_id")
         val forumId: Long,
-        @SerializedName("forum_name")
+        @SerialName("forum_name")
         val forumName: String,
-        @SerializedName("is_sign_in")
+        @SerialName("is_sign_in")
         val isSignIn: Int,
-        @SerializedName("need_exp")
+        @SerialName("need_exp")
         val needExp: String,
-        @SerializedName("user_exp")
+        @SerialName("user_exp")
         val userExp: String,
-        @SerializedName("user_level")
+        @SerialName("user_level")
         val userLevel: Int
     )
-
-    @Keep
-    data class User(
-        @SerializedName("pay_member_info")
-        val payMemberInfo: PayMemberInfo,
-        @SerializedName("unsign_info")
-        val unsignInfo: List<UnsignInfo>
-    ) {
-        @Keep
-        data class PayMemberInfo(
-            @SerializedName("end_time")
-            val endTime: String,
-            @SerializedName("pic_url")
-            val picUrl: String,
-            @SerializedName("props_id")
-            val propsId: String
-        )
-
-        @Keep
-        data class UnsignInfo(
-            val level: String,
-            val num: String
-        )
-    }
 }
