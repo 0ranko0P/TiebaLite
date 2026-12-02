@@ -4,7 +4,7 @@ import androidx.annotation.IntDef
 import androidx.compose.runtime.Immutable
 import com.huanchengfly.tieba.post.utils.ImageUtil
 
-@IntDef(ForumFAB.POST, ForumFAB.REFRESH, ForumFAB.BACK_TO_TOP, ForumFAB.HIDE)
+@IntDef(ForumFAB.POST, ForumFAB.REFRESH, ForumFAB.BACK_TO_TOP, ForumFAB.HIDE, ForumFAB.SIGN_IN, ForumFAB.SEARCH)
 @Retention(AnnotationRetention.SOURCE)
 annotation class ForumFAB {
     companion object {
@@ -12,6 +12,8 @@ annotation class ForumFAB {
         const val REFRESH = 2
         const val BACK_TO_TOP = 4
         const val HIDE = 8
+        const val SIGN_IN = 16
+        const val SEARCH = 32
     }
 }
 
@@ -70,6 +72,7 @@ data class HabitSettings(
     @WaterType val imageWatermarkType: Int = WaterType.FORUM_NAME,
     val incognitoMode: Boolean = false,
     val showBothName: Boolean = false,
-    val stickyHeader: Boolean = true,
+    /** 默认「跟随帖子滚动」：不占用顶部空间，顶栏随内容折叠，阅读空间最大。 */
+    val stickyHeader: Boolean = false,
     val videoAutoplay: Boolean = true,
 )

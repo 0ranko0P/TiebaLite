@@ -2,6 +2,7 @@
 
 package com.huanchengfly.tieba.post.ui.widgets.compose.video
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
@@ -15,27 +16,23 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.ScreenRotation
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonColors
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.RetainedEffect
@@ -48,16 +45,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.toAndroidRectF
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntSize
 import androidx.core.graphics.toRect
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -69,13 +69,10 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import androidx.media3.ui.compose.SurfaceType
-import androidx.media3.ui.compose.material3.buttons.MuteButton
-import androidx.media3.ui.compose.material3.buttons.RepeatButton
-import androidx.media3.ui.compose.material3.buttons.SeekBackButton
-import androidx.media3.ui.compose.material3.buttons.SeekForwardButton
-import androidx.media3.ui.compose.material3.indicator.PositionAndDurationText
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
+import androidx.media3.ui.compose.state.observeState
 import androidx.media3.ui.compose.state.rememberPresentationState
+import androidx.media3.ui.compose.material3.R as Media3R
 import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_EXPANDED_LOWER_BOUND
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -91,7 +88,6 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.clickableNoIndication
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onCase
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onNotNull
 import com.huanchengfly.tieba.post.ui.miuix.SquircleCornerRadius
-import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultErrorResource
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGestureAwareInsets
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.buttons.ContentScaleButton
@@ -99,17 +95,22 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.video.buttons.LabeledProgr
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.buttons.MediaFormatsButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.buttons.PlayPauseButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.buttons.PlaybackSpeedBottomSheetButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Download
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TooltipAnchorPosition
+import top.yukonga.miuix.kmp.basic.TooltipBox
 import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlinx.coroutines.delay
 
 
-internal val defaultControlButtonColors: IconButtonColors
-    @Composable get() = IconButtonDefaults.iconButtonColors(
-        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f),
-        contentColor = MaterialTheme.colorScheme.primary
-    )
+internal val defaultControlButtonBackgroundColor: Color
+    @Composable get() = MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f)
+
+internal val defaultControlButtonContentColor: Color
+    @Composable get() = MiuixTheme.colorScheme.primary
 
 @Composable
 fun retainVideoPlayer(
@@ -166,19 +167,19 @@ internal fun PreviewVideoPlayer(
     shutter: @Composable () -> Unit = { Box(Modifier.fillMaxSize().background(Color.Black)) },
     bottomControls: (@Composable BoxScope.() -> Unit)? = null,
 ) {
-    val colors = defaultControlButtonColors
-   Box(modifier = modifier) {
-       ContentFrame(player, surfaceType = surfaceType, contentScale = contentScale, shutter = shutter)
+    val backgroundColor = defaultControlButtonBackgroundColor
+    Box(modifier = modifier) {
+        ContentFrame(player, surfaceType = surfaceType, contentScale = contentScale, shutter = shutter)
 
-       Box(
-           modifier = Modifier
-               .align(Alignment.TopEnd)
-               .padding(12.dp)
-               .squircleBackground(colors.containerColor, SquircleCornerRadius.ExtraSmall)
-               .padding(horizontal = 6.dp, vertical = 2.dp),
-       ) {
-           PositionAndDurationText(player, color = colors.contentColor)
-       }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(12.dp)
+                .squircleBackground(backgroundColor, SquircleCornerRadius.ExtraSmall)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+            PositionAndDurationText(player, color = defaultControlButtonContentColor)
+        }
 
        if (bottomControls != null) {
            Box(modifier = Modifier.align(Alignment.BottomEnd), content = bottomControls)
@@ -213,7 +214,11 @@ internal fun VideoPlayer(
     pipState: PictureInPictureState = rememberPictureInPictureState(player),
     thumbnailUrl: String? = null,
     topControls: (@Composable (PictureInPictureState) -> Unit)? = {
-        TopControls(player, Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets), pipState)
+        TopControls(
+            player,
+            Modifier.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout)),
+            pipState,
+        )
     },
 ) {
     var currentContentScale by remember { mutableStateOf(contentScale) }
@@ -333,7 +338,9 @@ internal fun VideoControls(
                     onContentScaleSelected = onContentScaleSelected,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .windowInsetsPadding(rememberGestureAwareInsets(NavigationBarDefaults.windowInsets)),
+                        .windowInsetsPadding(
+                            rememberGestureAwareInsets(WindowInsets.navigationBars.union(WindowInsets.displayCutout)),
+                        ),
                 )
             }
         }
@@ -343,7 +350,7 @@ internal fun VideoControls(
 /**
  * Control component typically placed at the top of a video player.
  *
- * This small composable contains a horizontal row of Material3 [IconButton], providing back
+ * This small composable contains a horizontal row of Miuix [IconButton], providing back
  * navigation, download, mute toggle, and media info dialog button.
  *
  * @param player The [Player] to control.
@@ -361,67 +368,75 @@ fun TopControls(
     onBack: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
 ) {
-    val topButtonColors = IconButtonDefaults.filledTonalIconButtonColors()
+    val topButtonBackgroundColor = MiuixTheme.colorScheme.secondaryContainer
+    val topButtonContentColor = MiuixTheme.colorScheme.onSecondaryContainer
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawControlsScrim()
-            .padding(16.dp)
-            .then(modifier),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (onBack != null) {
-            ActionItem(
-                icon = MiuixIcons.Back,
-                contentDescription = stringResource(R.string.btn_close),
-                colors = IconButtonDefaults.filledIconButtonColors(),
-                onClick = onBack,
-            )
-        }
+    CompositionLocalProvider(LocalContentColor provides topButtonContentColor) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawControlsScrim()
+                .padding(16.dp)
+                .then(modifier),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (onBack != null) {
+                VideoControlButton(
+                    icon = AppIcons.Back,
+                    contentDescription = stringResource(R.string.btn_close),
+                    backgroundColor = MiuixTheme.colorScheme.primary,
+                    contentColor = MiuixTheme.colorScheme.onPrimary,
+                    onClick = onBack,
+                )
+            }
 
-        Spacer(modifier = Modifier.weight(1.0f))
-        if (onDownload != null) {
-            ActionItem(
-                onClick = onDownload,
-                icon = MiuixIcons.Download,
-                contentDescription = stringResource(R.string.btn_download),
-                colors = topButtonColors,
-            )
+            Spacer(modifier = Modifier.weight(1.0f))
+            if (onDownload != null) {
+                VideoControlButton(
+                    onClick = onDownload,
+                    icon = AppIcons.Download,
+                    contentDescription = stringResource(R.string.btn_download),
+                    backgroundColor = topButtonBackgroundColor,
+                )
+            }
+            MuteButton(player, backgroundColor = topButtonBackgroundColor)
+            if (pipState != null && pipState.isPipSupported) {
+                PictureInPictureButton(
+                    pipState,
+                    backgroundColor = topButtonBackgroundColor,
+                )
+            }
+            MediaFormatsButton(player, colors = topButtonBackgroundColor)
         }
-        MuteButton(player, colors = topButtonColors)
-        if (pipState != null && pipState.isPipSupported) {
-            PictureInPictureButton(pipState, colors = topButtonColors)
-        }
-        MediaFormatsButton(player, colors = topButtonColors)
     }
 }
 
 /**
  * Control component typically placed at the center of a video player.
  *
- * A [androidx.media3.ui.compose.material3.PlayerDefaults.CenterControls] without previous and
- * next button.
+ * A row of Miuix center controls without previous and next buttons.
  *
  * @param player The [Player] to control.
  * @param modifier The [Modifier] to be applied to this composable.
- * @param buttonColors [IconButtonColors] that will be used to resolve the colors used for all
- *   control button.
+ * @param buttonBackgroundColor The background color used for all center control buttons.
  */
 @Composable
 private fun CenterControls(
     player: Player?,
     modifier: Modifier = Modifier,
-    buttonColors: IconButtonColors = defaultControlButtonColors,
+    buttonBackgroundColor: Color = defaultControlButtonBackgroundColor,
 ) {
-    Row(
-        modifier = modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SeekBackButton(player, Modifier.size(50.dp), colors = buttonColors)
-        PlayPauseButton(player, Modifier.size(64.dp), colors = buttonColors)
-        SeekForwardButton(player, Modifier.size(50.dp), colors = buttonColors)
+    CompositionLocalProvider(LocalContentColor provides defaultControlButtonContentColor) {
+        Row(
+            modifier = modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SeekBackButton(player, Modifier.size(50.dp), backgroundColor = buttonBackgroundColor)
+            PlayPauseButton(player, Modifier.size(64.dp), colors = buttonBackgroundColor)
+            SeekForwardButton(player, Modifier.size(50.dp), backgroundColor = buttonBackgroundColor)
+        }
     }
 }
 
@@ -434,8 +449,7 @@ private fun BottomControlsWithLabeledProgress(
 ) {
     val gestureState = LocalPlayerGestureState.current
     val windowSize = LocalWindowAdaptiveInfo.current.windowSizeClass
-    val contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-    val iconButtonColors = IconButtonDefaults.iconButtonColors(contentColor = contentColor)
+    val contentColor = MiuixTheme.colorScheme.onSecondaryContainer
     val presetsContentScale = remember {
         listOf(ContentScale.Fit, ContentScale.Crop, ContentScale.FillHeight, ContentScale.FillWidth, ContentScale.FillBounds)
     }
@@ -460,29 +474,65 @@ private fun BottomControlsWithLabeledProgress(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp), // Make last button visually aligned
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically,
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            Row(
+                modifier = Modifier.padding(start = 16.dp, end = 8.dp), // Make last button visually aligned
+                horizontalArrangement = Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PositionAndDurationText(player = player, color = contentColor)
+                Spacer(Modifier.weight(1f))
+                PlaybackSpeedBottomSheetButton(
+                    player = player,
+                    colors = contentColor,
+                )
+                ContentScaleButton(
+                    contentScale = contentScale,
+                    onContentScaleSelected = onContentScaleSelected,
+                    presetsContentScale = presetsContentScale,
+                    colors = Color.Transparent,
+                )
+                RepeatButton(
+                    player = player,
+                    toggleModeSequence = listOf(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ONE),
+                    backgroundColor = Color.Transparent,
+                )
+                FullScreenButton(backgroundColor = Color.Transparent)
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoControlButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    backgroundColor: Color = Color.Transparent,
+    contentColor: Color = LocalContentColor.current,
+) {
+    CompositionLocalProvider(
+        LocalContentColor provides if (enabled) contentColor else contentColor.copy(alpha = contentColor.alpha * 0.38f),
+    ) {
+        TooltipBox(
+            text = contentDescription,
+            positioning = TooltipAnchorPosition.Above,
+            enabled = enabled,
         ) {
-            PositionAndDurationText(player = player, color = contentColor)
-            Spacer(Modifier.weight(1f))
-            PlaybackSpeedBottomSheetButton(
-                player = player,
-                colors = ButtonDefaults.textButtonColors(contentColor = contentColor),
-            )
-            ContentScaleButton(
-                contentScale = contentScale,
-                onContentScaleSelected = onContentScaleSelected,
-                presetsContentScale = presetsContentScale,
-                colors = iconButtonColors,
-            )
-            RepeatButton(
-                player = player,
-                toggleModeSequence = listOf(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ONE),
-                colors = iconButtonColors,
-            )
-            FullScreenButton(colors = iconButtonColors)
+            IconButton(
+                onClick = onClick,
+                modifier = modifier,
+                enabled = enabled,
+                backgroundColor = backgroundColor.copy(
+                    alpha = if (enabled) backgroundColor.alpha else backgroundColor.alpha * 0.38f,
+                ),
+                minWidth = 48.dp,
+                minHeight = 48.dp,
+            ) {
+                Icon(imageVector = icon, contentDescription = contentDescription)
+            }
         }
     }
 }
@@ -491,10 +541,10 @@ private fun BottomControlsWithLabeledProgress(
 private fun FullScreenButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
+    backgroundColor: Color = Color.Transparent,
 ) {
     val context = LocalContext.current
-    ActionItem(
+    VideoControlButton(
         modifier = modifier,
         onClick = {
             with(context.findActivity()!!) {
@@ -505,10 +555,10 @@ private fun FullScreenButton(
                 }
             }
         },
-        icon = Icons.Rounded.ScreenRotation,
+        icon = AppIcons.RotateLeft,
         contentDescription = stringResource(id = R.string.btn_full_screen),
         enabled = enabled,
-        colors = colors,
+        backgroundColor = backgroundColor,
     )
 }
 
@@ -516,11 +566,11 @@ private fun FullScreenButton(
 private fun PictureInPictureButton(
     pipState: PictureInPictureState,
     modifier: Modifier = Modifier,
-    colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
+    backgroundColor: Color = Color.Transparent,
 ) {
     val context = LocalContext.current
     val gestureState = LocalPlayerGestureState.current
-    ActionItem(
+    VideoControlButton(
         modifier = modifier,
         onClick = {
             if (!pipState.hasPipPermission) {
@@ -532,9 +582,191 @@ private fun PictureInPictureButton(
                 pipState.enterPictureInPictureMode()
             }
         },
-        icon = Icons.Rounded.PictureInPictureAlt,
+        icon = AppIcons.SmallWindow,
         contentDescription = stringResource(R.string.btn_picture_in_picture),
-        colors = colors,
+        backgroundColor = backgroundColor,
+    )
+}
+
+@Composable
+private fun SeekBackButton(
+    player: Player?,
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = defaultControlButtonBackgroundColor,
+) {
+    var enabled by remember(player) { mutableStateOf(false) }
+    var amountMs by remember(player) { mutableLongStateOf(0L) }
+    val observer = remember(player) {
+        player?.observeState(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY) {
+            enabled = it.isCommandAvailable(Player.COMMAND_SEEK_BACK)
+            amountMs = it.seekBackIncrement
+        }
+    }
+    LaunchedEffect(observer) { observer?.observe() }
+
+    val contentDescription = if (amountMs > 0L) {
+        pluralStringResource(Media3R.plurals.seek_back_by_amount_button, (amountMs / 1000L).toInt())
+    } else {
+        stringResource(Media3R.string.seek_back_button)
+    }
+    VideoControlButton(
+        onClick = { if (player?.isCommandAvailable(Player.COMMAND_SEEK_BACK) == true) player.seekBack() },
+        icon = AppIcons.ChevronBackward,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        enabled = enabled,
+        backgroundColor = backgroundColor,
+    )
+}
+
+@Composable
+private fun SeekForwardButton(
+    player: Player?,
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = defaultControlButtonBackgroundColor,
+) {
+    var enabled by remember(player) { mutableStateOf(false) }
+    var amountMs by remember(player) { mutableLongStateOf(0L) }
+    val observer = remember(player) {
+        player?.observeState(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY) {
+            enabled = it.isCommandAvailable(Player.COMMAND_SEEK_FORWARD)
+            amountMs = it.seekForwardIncrement
+        }
+    }
+    LaunchedEffect(observer) { observer?.observe() }
+
+    val contentDescription = if (amountMs > 0L) {
+        pluralStringResource(Media3R.plurals.seek_forward_by_amount_button, (amountMs / 1000L).toInt())
+    } else {
+        stringResource(Media3R.string.seek_forward_button)
+    }
+    VideoControlButton(
+        onClick = { if (player?.isCommandAvailable(Player.COMMAND_SEEK_FORWARD) == true) player.seekForward() },
+        icon = AppIcons.ChevronForward,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        enabled = enabled,
+        backgroundColor = backgroundColor,
+    )
+}
+
+@Composable
+private fun MuteButton(
+    player: Player?,
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = Color.Transparent,
+) {
+    var enabled by remember(player) { mutableStateOf(false) }
+    var muted by remember(player) { mutableStateOf(false) }
+    val observer = remember(player) {
+        player?.observeState(Player.EVENT_VOLUME_CHANGED, Player.EVENT_DEVICE_VOLUME_CHANGED) {
+            enabled = it.isCommandAvailable(Player.COMMAND_SET_VOLUME)
+            muted = it.volume == 0f
+        }
+    }
+    LaunchedEffect(observer) { observer?.observe() }
+
+    VideoControlButton(
+        onClick = {
+            if (player?.isCommandAvailable(Player.COMMAND_SET_VOLUME) == true) {
+                if (player.volume == 0f) player.unmute() else player.mute()
+            }
+        },
+        icon = if (muted) AppIcons.VolumeOff else AppIcons.VolumeUp,
+        contentDescription = stringResource(
+            if (muted) Media3R.string.mute_button_shown_muted else Media3R.string.mute_button_shown_unmuted,
+        ),
+        modifier = modifier,
+        enabled = enabled,
+        backgroundColor = backgroundColor,
+    )
+}
+
+@Composable
+private fun RepeatButton(
+    player: Player?,
+    modifier: Modifier = Modifier,
+    toggleModeSequence: List<Int> = listOf(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ONE, Player.REPEAT_MODE_ALL),
+    backgroundColor: Color = Color.Transparent,
+) {
+    var enabled by remember(player) { mutableStateOf(false) }
+    var repeatMode by remember(player) { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
+    val observer = remember(player) {
+        player?.observeState(Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_AVAILABLE_COMMANDS_CHANGED) {
+            enabled = it.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE) && toggleModeSequence.isNotEmpty()
+            repeatMode = it.repeatMode
+        }
+    }
+    LaunchedEffect(observer) { observer?.observe() }
+
+    val contentDescription = stringResource(
+        when (repeatMode) {
+            Player.REPEAT_MODE_ONE -> Media3R.string.repeat_button_repeat_one
+            Player.REPEAT_MODE_ALL -> Media3R.string.repeat_button_repeat_all
+            else -> Media3R.string.repeat_button_repeat_off
+        },
+    )
+    VideoControlButton(
+        onClick = {
+            if (player?.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE) == true && toggleModeSequence.isNotEmpty()) {
+                val nextIndex = (toggleModeSequence.indexOf(player.repeatMode) + 1) % toggleModeSequence.size
+                player.repeatMode = toggleModeSequence[nextIndex]
+            }
+        },
+        icon = AppIcons.Refresh,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        enabled = enabled,
+        backgroundColor = backgroundColor,
+        contentColor = if (repeatMode == Player.REPEAT_MODE_OFF) {
+            LocalContentColor.current
+        } else {
+            MiuixTheme.colorScheme.primary
+        },
+    )
+}
+
+@Composable
+private fun PositionAndDurationText(
+    player: Player?,
+    modifier: Modifier = Modifier,
+    color: Color = LocalContentColor.current,
+) {
+    var positionMs by remember(player) { mutableLongStateOf(0L) }
+    var durationMs by remember(player) { mutableLongStateOf(0L) }
+    var isPlaying by remember(player) { mutableStateOf(false) }
+
+    fun updateProgress() {
+        val currentPlayer = player ?: return
+        positionMs = currentPlayer.currentPosition.coerceAtLeast(0L)
+        durationMs = currentPlayer.duration.let {
+            if (it == C.TIME_UNSET) 0L else it.coerceAtLeast(0L)
+        }
+    }
+
+    val observer = remember(player) {
+        player?.observeState(
+            Player.EVENT_TIMELINE_CHANGED,
+            Player.EVENT_POSITION_DISCONTINUITY,
+            Player.EVENT_PLAYBACK_STATE_CHANGED,
+        ) {
+            isPlaying = it.isPlaying
+            updateProgress()
+        }
+    }
+    LaunchedEffect(observer) { observer?.observe() }
+    LaunchedEffect(player, isPlaying) {
+        while (isPlaying) {
+            updateProgress()
+            delay(1000L)
+        }
+    }
+
+    Text(
+        text = "${Util.getStringForTime(positionMs)} / ${Util.getStringForTime(durationMs)}",
+        modifier = modifier,
+        color = color,
+        style = MiuixTheme.textStyles.body2,
     )
 }
 
@@ -563,7 +795,7 @@ fun VideoThumbnail(
         }
 
         Icon(
-            imageVector = Icons.Rounded.PlayArrow,
+            imageVector = AppIcons.Play,
             contentDescription = stringResource(id = R.string.btn_play),
             modifier = Modifier.size(48.dp),
             tint = Grey100

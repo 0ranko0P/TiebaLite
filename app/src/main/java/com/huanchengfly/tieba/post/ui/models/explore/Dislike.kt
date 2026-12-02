@@ -6,7 +6,9 @@ import androidx.compose.runtime.Immutable
 /*data */class Dislike(
     val id: Int,
     val reason: String,
-    val extra: String
+    val extra: String,
+    /** 服务端给的跳转地址：非空时点击该选项只打开网页，不提交 dislike（如「去举报」）。 */
+    val schema: String? = null
 ) {
     override fun hashCode(): Int = id
 

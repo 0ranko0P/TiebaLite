@@ -5,13 +5,26 @@ import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.unit.dp
+import com.huanchengfly.tieba.post.ui.common.theme.compose.clickableNoIndication
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.isWindowWidthCompact
+import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGestureAwareInsets
 import androidx.compose.ui.res.stringResource
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.components.TbWebViewClient
@@ -48,8 +61,9 @@ private const val LOGIN_URL =
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LoginPage(
-    navigator: NavController,
+    navigator: AppNavigator,
     viewModel: LoginViewModel = hiltViewModel(),
+    paneMode: Boolean = false,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -83,21 +97,21 @@ fun LoginPage(
     }
 
     MyScaffold(
+        captureGlassBackdrop = false,
         topBar = {
             WebviewTopAppBar(state = webViewState, onBack = onBack) {
                 ClickMenu(
                     menuContent = {
                         TextMenuItem(text = R.string.title_refresh, onClick = webViewNavigator::reload)
                     },
-                    triggerShape = CircleShape,
-                    triggerIcon = Icons.Rounded.MoreVert,
-                    triggerContentDescription = stringResource(id = R.string.btn_more),
                     content = MoreMenuItem,
                 )
             }
         },
         snackbarHostState = snackbarHostState,
         snackbarHost = { SwipeToDismissSnackbarHost(snackbarHostState) },
+        // In a modal the card sits below the status bar, so window insets would add a dead gap.
+        contentWindowInsets = if (paneMode) WindowInsets(0, 0, 0, 0) else rememberGestureAwareInsets(),
     ) { paddingValues ->
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         StateScreen(
@@ -138,6 +152,42 @@ fun LoginPage(
     }
 
     BackHandler(onBack = onBack) // Navigate to main page on setup
+}
+
+/**
+ * Modal host for [LoginPage] (ITGSA 2.2.5.4): a full-screen task on compact windows, a centred
+ * card on medium/expanded ones so the page the user came from stays visible behind it.
+ */
+@Composable
+fun LoginDialog(navigator: AppNavigator, onBack: () -> Unit) {
+    val isCompact = isWindowWidthCompact()
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (!isCompact) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickableNoIndication(onClick = onBack)
+            )
+        }
+        Surface(
+            modifier = if (isCompact) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .fillMaxWidth(0.6f)
+                    .widthIn(max = 640.dp)
+                    .fillMaxHeight(0.9f)
+            },
+            shape = if (isCompact) RectangleShape else SquircleShape(GlassDefaults.CornerRadius),
+            color = MiuixTheme.colorScheme.surface,
+        ) {
+            LoginPage(
+                navigator = navigator,
+                paneMode = !isCompact,
+                onBack = onBack,
+            )
+        }
+    }
 }
 
 private class LoginWebViewClient(

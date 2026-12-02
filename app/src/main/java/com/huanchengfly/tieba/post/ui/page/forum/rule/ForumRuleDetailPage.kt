@@ -8,15 +8,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.navigateDebounced
@@ -30,11 +30,12 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.SharedTransitionUserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 
 @Composable
 fun ForumRuleDetailPage(
-    navigator: NavController,
-    viewModel: ForumRuleDetailViewModel = hiltViewModel(),
+    navigator: AppNavigator,
+    viewModel: ForumRuleDetailViewModel,
 ) {
     val isLoading by viewModel.uiState.collectPartialAsState(
         prop1 = ForumRuleDetailUiState::isLoading,
@@ -48,47 +49,42 @@ fun ForumRuleDetailPage(
     val scrollBehavior = rememberMiuixPinnedScrollBehavior()
 
     ProvideNavigator(navigator = navigator) {
-        StateScreen(
-            isLoading = isLoading,
-            error = error,
-            onReload = viewModel::reload,
-        ) {
-            MyScaffold(
-                topBar = {
-                    // `CenterAlignedTopAppBar` (→ `TopAppBar`) owns the blur: it makes the bar
-                    // itself transparent when a backdrop is supplied and sizes the blur ramp to the
-                    // bar's real height. Doing it by hand with an opaque toolbar hides the blur
-                    // completely, because the bar paints over it.
-                    CenterAlignedTopAppBar(
-                        titleRes = R.string.title_forum_rule,
-                        navigationIcon = {
-                            BackNavigationIcon(onBackPressed = navigator::navigateUp)
-                        },
-                        scrollBehavior = scrollBehavior,
-                        backdrop = LocalLiquidGlassBackdrop.current,
-                    )
-                }
-            ) { contentPadding ->
+        // 与置顶帖一样，点击后页面立即参与导航转场；首屏刷新只更新内容区。
+        // 不让整页 StateScreen 把顶栏和页面骨架推迟到数据返回之后。
+        MyScaffold(
+            topBar = {
+                // TopAppBar 负责模糊：提供 backdrop 后栏自身透明，模糊带按真实栏高布局。
+                // 手工绘制不透明顶栏会把模糊完全遮住。
+                CenterAlignedTopAppBar(
+                    titleRes = R.string.title_forum_rule,
+                    navigationIcon = {
+                        BackNavigationIcon(onBackPressed = navigator::navigateUp)
+                    },
+                    scrollBehavior = scrollBehavior,
+                    backdrop = LocalLiquidGlassBackdrop.current,
+                )
+            }
+        ) { contentPadding ->
+            StateScreen(
+                isLoading = isLoading,
+                error = error,
+                onReload = viewModel::reload,
+                // 加载和错误态也位于已进入页面的内容区，并避开固定顶栏。
+                screenPadding = contentPadding,
+            ) {
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
-                val forumRule = state.data ?: return@MyScaffold
+                val forumRule = state.data ?: return@StateScreen
 
                 val ruleTitleStyle = MaterialTheme.typography.titleMedium
                 val ruleContentStyle = MaterialTheme.typography.bodyLarge
 
                 LazyColumn(
                     modifier = Modifier
-                        // No `miuixLayerBackdrop` here: `MyScaffold` already wraps this page's
-                        // whole content in `layerBackdrop(glassBackdrop)`, so adding a second
-                        // capture of the SAME backdrop on a descendant nests two `GraphicsLayer
-                        // .record()` calls on one graphics layer. `record()` is not reentrant —
-                        // the inner one throws "Recording currently in progress" from
-                        // `RenderNode.beginRecording`, crashing on first draw.
-                        //
-                        // `fillMaxSize` matters for the blur: the list has to span the whole screen
-                        // so its items scroll *under* the transparent bar. The margins go in
-                        // `contentPadding` instead of a `padding` modifier for the same reason —
-                        // a padding modifier would shrink the viewport and leave the strip behind
-                        // the bar permanently empty.
+                        .overScrollVertical()
+                        // MyScaffold 已用同一 backdrop 录制整页内容，不能在子节点重复录制，
+                        // 否则 GraphicsLayer.record() 嵌套会导致 RenderNode 崩溃。
+                        // fillMaxSize 让列表延伸到透明顶栏下；边距放入 contentPadding，
+                        // 避免 padding 缩小视口后在栏后留下永久空白条。
                         .fillMaxSize()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = contentPadding + PaddingValues(

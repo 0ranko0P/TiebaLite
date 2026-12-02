@@ -1,25 +1,28 @@
 package com.huanchengfly.tieba.post.ui.page.threadstore
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.huanchengfly.tieba.post.LocalHabitSettings
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
@@ -35,14 +38,17 @@ import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.Destination.Forum
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
 import com.huanchengfly.tieba.post.ui.page.Destination.UserProfile
+import com.huanchengfly.tieba.post.ui.page.LocalThreadOpener
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
-import com.huanchengfly.tieba.post.ui.page.consumeResult
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadPrefetchCache
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadPreviewCache
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadFrom
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadResult
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadResultKey
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadSortType
 import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixPinnedScrollBehavior
 import top.yukonga.miuix.kmp.basic.Card
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
@@ -50,17 +56,23 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadStaggeredGrid
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarPaged
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import kotlinx.coroutines.launch
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
+import com.huanchengfly.tieba.post.ui.common.threadExpansionSource
 
 @Composable
 fun ThreadStorePage(
-    navigator: NavController,
+    navigator: AppNavigator,
     viewModel: ThreadStoreViewModel = hiltViewModel()
 ) {
     val barBackdrop = rememberMiuixBarBackdrop()
+    val lazyListState = rememberLazyListState()
+    val scrollBehavior = rememberMiuixPinnedScrollBehavior()
+    val coroutineScope = rememberCoroutineScope()
 
     MyScaffold(
         topBar = {
@@ -78,10 +90,12 @@ fun ThreadStorePage(
                     Spacer(modifier = Modifier.width(48.dp))
                 },
                 backdrop = barBackdrop,
+                scrollBehavior = scrollBehavior,
+                canScrollBackward = { lazyListState.canScrollBackward },
             )
         },
     ) { contentPadding ->
-        // FeedCard renders its body through PbContentText, which reads LocalNavController.current
+        // FeedCard renders its body through PbContentText, which reads currentAppNavigator
         // to resolve @user / @url annotations. Without this provider the collection page throws
         // "No navigator is available" as soon as the first card is composed.
         ProvideNavigator(navigator = navigator) {
@@ -103,22 +117,33 @@ fun ThreadStorePage(
         )
 
         viewModel.uiEvent.collectUiEventWithLifecycle { event ->
-            val message = when(event) {
-                is ThreadStoreUiEvent -> event.toMessage(context)
+            when (event) {
+                ThreadStoreUiEvent.RefreshSuccess -> coroutineScope.launch {
+                    lazyListState.scrollToItem(0, 0)
+                    scrollBehavior.state.contentOffset = 0f
+                    scrollBehavior.state.heightOffset = 0f
+                }
 
-                is CommonUiEvent.Toast -> event.message.toString()
+                else -> {
+                    val message = when(event) {
+                        is ThreadStoreUiEvent -> event.toMessage(context)
 
-                else -> Unit
-            }
-            if (message is String) {
-                snackbarHostState.newestSnackbarData()?.dismiss()
-                snackbarHostState.showSnackbar(message)
+                        is CommonUiEvent.Toast -> event.message.toString()
+
+                        else -> Unit
+                    }
+                    if (message is String) {
+                        snackbarHostState.newestSnackbarData()?.dismiss()
+                        snackbarHostState.showSnackbar(message)
+                    }
+                }
             }
         }
 
         StateScreen(
             isEmpty = isEmpty,
-            isLoading = isRefreshing,
+            // Keep the existing cards visible during pull-to-refresh, like the feed page.
+            isLoading = isRefreshing && isEmpty,
             error = error,
             onReload = viewModel::onRefresh,
             screenPadding = contentPadding,
@@ -137,6 +162,7 @@ fun ThreadStorePage(
             )
 
             val habit = LocalHabitSettings.current
+            val openThread = LocalThreadOpener.current
 
             // Initialize click listeners now
             val onUserClicked: (Author, String) -> Unit = { author, extraKey ->
@@ -144,16 +170,18 @@ fun ThreadStorePage(
                 navigator.navigateDebounced(route)
             }
 
-            val onThreadClicked: (ThreadStore) -> Unit = { thread ->
-                navigator.navigateDebounced(
-                    route = Thread(
-                        threadId = thread.id,
-                        postId = thread.markPid,
-                        seeLz = habit.favoriteSeeLz,
-                        sortType = if (habit.favoriteDesc) ThreadSortType.BY_DESC else ThreadSortType.DEFAULT,
-                        from = ThreadFrom.Store(maxPid = thread.maxPid, maxFloor = thread.postNo)
-                    )
+            val threadRoute: (ThreadStore) -> Thread = { thread ->
+                Thread(
+                    threadId = thread.id,
+                    postId = thread.markPid,
+                    seeLz = habit.favoriteSeeLz,
+                    sortType = if (habit.favoriteDesc) ThreadSortType.BY_DESC else ThreadSortType.DEFAULT,
+                    from = ThreadFrom.Store(maxPid = thread.maxPid, maxFloor = thread.postNo),
                 )
+            }
+            val onThreadClicked: (Thread) -> Unit = { route ->
+                ThreadPrefetchCache.prefetch(route)
+                openThread(route)
             }
 
             PullToRefreshBox(
@@ -162,58 +190,84 @@ fun ThreadStorePage(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
             ) {
-                SwipeUpLazyLoadStaggeredGrid(
-                    modifier = Modifier.fillMaxSize().miuixLayerBackdrop(barBackdrop),
-                    // Match the feed pages (ConcernPage / ForumThreadListPage / TopicDetailPage):
-                    // 16dp horizontal gutter off the screen edge and 16dp between cards.
-                    columns = StaggeredGridCells.Adaptive(400.dp),
-                    contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
-                    verticalItemSpacing = 16.dp,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    isLoading = isLoadingMore,
-                    onLoad = viewModel::onLoadMore,
-                    onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
-                    bottomIndicator = {
-                        LoadMoreIndicator(noMore = !hasMore, onThreshold = it)
-                    }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // 静态整页捕获：录在滚动节点上时 band 会采到滚动层，顶部出现错位/重影。
+                        // 不透明底色由 rememberMiuixBarBackdrop 的录制块提供；这里不能再画一层，
+                        // 否则会盖住 PullToRefresh 的指示器文案，并把拉伸胶囊截成平口。
+                        .miuixLayerBackdrop(barBackdrop),
                 ) {
-                    items(items = data, key = { it.id }) { info ->
-                        // One Miuix group card per stored thread, rendered like a feed item
-                        val threadItem = info.run {
-                            ThreadItem(
-                                id = id,
-                                author = author,
-                                isDeleted = isDeleted,
-                                title = title,
-                                content = AnnotatedString(title),
-                                lastTimeMill = lastTimeMill,
-                                replyNum = count,
-                                simpleForum = SimpleForum(-1L, forumName, null),
-                            )
+                    // 与信息流（ConcernPage / ForumThreadListPage / TopicDetailPage）同款列表。
+                    // 不用 LazyVerticalStaggeredGrid：它在首页首帧会按"只有头部"的旧高度缓存第一项，
+                    // 之后不重测，顶部就留下被裁开的半张卡（滚动一次才恢复正常）。
+                    SwipeUpLazyLoadColumn(
+                        // The blur layer only redraws while it observes scroll offsets. Without
+                        // this connection it keeps an old card texture and cuts it off at the
+                        // bottom of the blur band while the sharp list continues scrolling.
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                        state = lazyListState,
+                        contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        isLoading = isLoadingMore,
+                        onLoad = viewModel::onLoadMore,
+                        onLazyLoad = viewModel::onLoadMore.takeIf { hasMore && !isRefreshing },
+                        bottomIndicator = {
+                            LoadMoreIndicator(noMore = !hasMore, onThreshold = it)
                         }
+                    ) {
+                        items(items = data, key = { it.id }) { info ->
+                            // One Miuix group card per stored thread, rendered like a feed item
+                            val threadItem = info.run {
+                                ThreadItem(
+                                    id = id,
+                                    author = author,
+                                    isDeleted = isDeleted,
+                                    title = title,
+                                    content = AnnotatedString(title),
+                                    lastTimeMill = lastTimeMill,
+                                    replyNum = count,
+                                    simpleForum = SimpleForum(-1L, forumName, null),
+                                )
+                            }
 
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            // LongClickMenu only supplies the long-press affordance here. Taps are
-                            // owned by FeedCard's own Card, so passing onClick to both would fire
-                            // onThreadClicked twice per tap.
-                            LongClickMenu(
-                                menuContent = {
-                                    TextMenuItem(
-                                        text = R.string.title_collect_on,
-                                        onClick = { viewModel.onDelete(info) }
+                            Card(
+                                // 不挂 sharedThreadCard：共享元素会按另一端（帖子页首楼卡）
+                                // 的 bounds 重排，在本页顶部留下缩放过、被父级裁开的半张卡。
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .threadExpansionSource(threadRoute(info))
+                            ) {
+                                // LongClickMenu only supplies the long-press affordance here. Taps are
+                                // owned by FeedCard's own Card, so passing onClick to both would fire
+                                // onThreadClicked twice per tap.
+                                LongClickMenu(
+                                    menuContent = {
+                                        TextMenuItem(
+                                            text = R.string.title_collect_on,
+                                            onClick = { viewModel.onDelete(info) }
+                                        )
+                                    }
+                                ) {
+                                    FeedCard(
+                                        thread = threadItem,
+                                        onClick = {
+                                            ThreadPreviewCache.put(threadItem)
+                                            onThreadClicked(threadRoute(info))
+                                        },
+                                        onLike = {},
+                                        onClickReply = {
+                                            ThreadPreviewCache.put(threadItem)
+                                            onThreadClicked(threadRoute(info))
+                                        },
+                                        onClickUser = { onUserClicked(info.author, info.id.toString()) },
+                                        onClickForum = {
+                                            navigator.navigateDebounced(route = Forum(forumName = info.forumName))
+                                        },
                                     )
                                 }
-                            ) {
-                                FeedCard(
-                                    thread = threadItem,
-                                    onClick = { onThreadClicked(info) },
-                                    onLike = {},
-                                    onClickReply = { onThreadClicked(info) },
-                                    onClickUser = { onUserClicked(info.author, info.id.toString()) },
-                                    onClickForum = {
-                                        navigator.navigateDebounced(route = Forum(forumName = info.forumName))
-                                    },
-                                )
                             }
                         }
                     }
@@ -222,7 +276,7 @@ fun ThreadStorePage(
         }
 
         LaunchedEffect(Unit) {
-            navigator.consumeResult<Destination.ThreadStore, ThreadResult>(ThreadResultKey)?.run {
+            (navigator.consumeResult(ThreadResultKey) as? ThreadResult)?.run {
                 viewModel.onThreadResult(threadId, markedPostId)
             }
         }

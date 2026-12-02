@@ -135,6 +135,18 @@ class MorphState(
         }
     }
 
+    /**
+     * 某一格缩略图已登记的屏幕矩形/圆角；没登记（或已滚出组合）时返回 null。
+     *
+     * 打开看图页时调用方不一定拿得到 anchor（调用链里没有点击坐标），但缩略图在布局阶段
+     * 就登记过槽位——这里兜底取它，收拢动画才不会退回“屏幕中心小方块”。
+     * */
+    fun slotBoundsOf(url: String?): Rect? =
+        url?.let { slotBoundsMap[it] }?.takeIf { !it.isEmpty }
+
+    fun slotCornerRadiusOf(url: String?): Float? =
+        url?.let { slotCornerRadiusMap[it] }
+
     fun dragRangePx(): Float =
         (screenBounds.height * 0.45f).coerceAtLeast(with(density) { 150.dp.toPx() })
 
@@ -262,11 +274,12 @@ class MorphState(
         this.dragVeilAlpha = veilAlpha
         this.isCollapsing = true
         val closedUrl = currentUrl
-        val closeSlot = closedUrl?.let { slotBoundsMap[it] }
+        val closeSlot = collapseStartFor(closedUrl).takeIf { !it.isEmpty }
         TiebaLog.d(
             "MorphState",
             "collapse url=" + (closedUrl?.takeLast(24) ?: "null") +
-                " slot=" + (closeSlot?.toString() ?: "MISSING->startBounds=" + startBounds) +
+                " start=" + (closeSlot?.toString() ?: "MISSING->startBounds=" + startBounds) +
+                " opened=" + (urls.getOrNull(initialIndex)?.takeLast(24) ?: "null") +
                 " slots=" + slotBoundsMap.size + " scale=" + collapseScale
         )
         scope.launch {
@@ -294,12 +307,30 @@ class MorphState(
         return url
     }
 
+    /**
+     * 收拢的落点。当前页就是"点开的那张"时，直接用 open 记录的 anchor 矩形：同一张图可能在
+     * 页面里有多处实例（卡片堆、引用卡、同帖重复图），它们布局时都会登记槽位，后登记的会覆盖
+     * 先登记的——收拢时若读槽位，落点就可能不是被点的那一格（表现为缩到屏幕中间一个小方块）。
+     * 翻到别的图时，才用那一格自己的槽位。
+     * */
+    private fun collapseStartFor(url: String?): Rect {
+        val openedUrl = urls.getOrNull(initialIndex)
+        if (url != null && url == openedUrl && !startBounds.isEmpty) return startBounds
+        return url?.let { slotBoundsMap[it] } ?: startBounds
+    }
+
+    private fun collapseRadiusFor(url: String?): Float {
+        val openedUrl = urls.getOrNull(initialIndex)
+        if (url != null && url == openedUrl) return startCornerRadiusPx
+        return url?.let { slotCornerRadiusMap[it] } ?: startCornerRadiusPx
+    }
+
     fun flyingFrame(): FlyingImageFrame? {
         if (screenBounds.isEmpty) return null
         val url = currentUrl
-        val curStart = url?.let { slotBoundsMap[it] } ?: startBounds
+        val curStart = collapseStartFor(url)
         if (curStart.isEmpty) return null
-        val curRadius = url?.let { slotCornerRadiusMap[it] } ?: startCornerRadiusPx
+        val curRadius = collapseRadiusFor(url)
         val curRatio = url?.let { ImageRatioCache.get(it) } ?: url?.let { slotRatioMap[it] } ?: imageRatio
         val targetEnd = computeTargetEndBounds(screenBounds, curRatio)
 

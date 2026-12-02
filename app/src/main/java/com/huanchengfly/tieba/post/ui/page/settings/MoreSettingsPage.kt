@@ -5,13 +5,10 @@ import android.os.Build
 import android.text.format.Formatter
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.rounded.DeleteForever
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Icon
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceGroupPosition
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,7 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.components.TiebaWebView.Companion.dumpWebViewVersion
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
@@ -34,16 +31,15 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPrefer
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
 import com.huanchengfly.tieba.post.utils.ImageCacheUtil
 import com.huanchengfly.tieba.post.utils.buildAppSettingsIntent
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.huanchengfly.tieba.post.ui.page.Destination
 
 @SuppressLint("WebViewApiAvailability")
 @Composable
 fun MoreSettingsPage(
-    navigator: NavController,
+    navigator: AppNavigator,
     /** 面板模式：平板设置页的右栏自己画标题栏，本页不再画自己的顶栏。 */
     paneMode: Boolean = false,
     /** 面板模式下由外层接管子页（平板两栏不跳转）；为 null 时保持原来的页面跳转。 */
@@ -60,18 +56,11 @@ fun MoreSettingsPage(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 preference(
                     title = { Text(text = stringResource(R.string.title_use_webview)) },
-                    summary = {
-                        val version = remember { dumpWebViewVersion(context) }
-                        Text(text = version ?: stringResource(id = R.string.toast_load_failed))
-                    },
                     onClick = {
                         runCatching {
                             val pkg = WebView.getCurrentWebViewPackage() ?: return@runCatching
                             context.startActivity(buildAppSettingsIntent(pkg.packageName))
                         }
-                    },
-                    icon = {
-                        Icon(ImageVector.vectorResource(id = R.drawable.ic_chrome), contentDescription = null)
                     },
                 )
             }
@@ -79,19 +68,16 @@ fun MoreSettingsPage(
             preference(
                 title = R.string.title_settings_worker,
                 onClick = onOpenWorkInfo ?: {
-                    navigator.navigate(route = SettingsDestination.WorkInfo)
+                    navigator.navigate(route = com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.WorkInfo)
                 },
-                leadingIcon = Icons.Outlined.Analytics,
             )
 
             // 运行日志：手机与平板都跳到独立页面（同一条导航图，两栏布局下也是整页覆盖）。
             preference(
                 title = R.string.title_settings_log,
-                summary = R.string.summary_settings_log,
                 onClick = {
-                    navigator.navigate(route = SettingsDestination.LogViewer)
+                    navigator.navigate(route = com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.LogViewer)
                 },
-                leadingIcon = MiuixIcons.File,
             )
         }
 
@@ -125,8 +111,6 @@ private fun ImageCachePreference(modifier: Modifier = Modifier, position: Prefer
         modifier = modifier,
         title = stringResource(id = R.string.title_clear_picture_cache),
         position = position,
-        leadingIcon = Icons.Rounded.DeleteForever,
-        summary = cacheSize ?: stringResource(id = R.string.text_loading),
         onClick = {
             coroutineScope.launch {
                 snackbarHostState.showSnackbar(

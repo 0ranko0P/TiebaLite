@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.history
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -21,15 +23,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
+import com.huanchengfly.tieba.post.theme.ProvideMiuixTextStyle
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.derivedStateOf
@@ -42,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateSet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
@@ -70,17 +69,24 @@ import com.huanchengfly.tieba.post.ui.miuix.SquircleCornerRadius
 import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
 import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop as kyantLayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop as kyantRememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.common.FadedVisibility
-import com.huanchengfly.tieba.post.ui.common.LocalAnimatedVisibilityScope
+import com.huanchengfly.tieba.post.ui.common.threadExpansionSource
 import com.huanchengfly.tieba.post.ui.common.LocalSharedTransitionScope
-import com.huanchengfly.tieba.post.ui.common.animateEnterExit
 import com.huanchengfly.tieba.post.ui.common.localSharedBounds
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onCase
 import com.huanchengfly.tieba.post.ui.page.Destination
+import com.huanchengfly.tieba.post.ui.page.LocalThreadOpener
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
+import com.huanchengfly.tieba.post.ui.models.Author
+import com.huanchengfly.tieba.post.ui.models.SimpleForum
+import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadFrom
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadPreviewCache
 import com.huanchengfly.tieba.post.ui.page.user.sharedUserAvatar
 import com.huanchengfly.tieba.post.ui.page.user.sharedUserNickname
 import com.huanchengfly.tieba.post.ui.page.user.sharedUsername
@@ -94,7 +100,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarPaged
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeaderPlaceholder
-import com.huanchengfly.tieba.post.ui.widgets.compose.MiuixTabRow
+import com.huanchengfly.tieba.post.ui.miuix.AppSegmentedTabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPagerListStates
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
@@ -103,8 +109,6 @@ import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixPinnedScrollBehavior
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.FloatingActionButtonDefaults
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -116,7 +120,7 @@ private const val HistoryItemContentType = "history"
 
 @Composable
 fun HistoryPage(
-    navigator: NavController,
+    navigator: AppNavigator,
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -133,10 +137,13 @@ fun HistoryPage(
         )
     }
 
+    val openThread = LocalThreadOpener.current
     val onHistoryClicked: (History) -> Unit = {
         val route = when(it) {
             is ThreadHistory -> {
-                Destination.Thread(threadId = it.id, postId = it.pid, seeLz = it.isSeeLz, from = ThreadFrom.History)
+                // Seed the detail's first frame so its shared card exists while history is loading.
+                ThreadPreviewCache.put(it.toPreviewThreadItem())
+                it.toThreadRoute()
             }
 
             is ForumHistory -> Destination.Forum(forumName = it.name, avatar = it.avatar)
@@ -154,7 +161,11 @@ fun HistoryPage(
 
             else -> throw RuntimeException("Unknow history type: ${ it::class.simpleName }")
         }
-        navigator.navigateDebounced(route = route)
+        if (route is Destination.Thread) {
+            openThread(route)
+        } else {
+            navigator.navigateDebounced(route = route)
+        }
     }
 
     val scrollBehavior = rememberMiuixPinnedScrollBehavior()
@@ -171,20 +182,18 @@ fun HistoryPage(
     val pagerState = rememberPagerState { tabs.size }
     // Feeds the liquid glass fill of the tab row's pills
     val tabBackdrop = rememberMiuixBarBackdrop()
+    // 底栏同款液态玻璃走 Kyant 捕获：只包内容区，顶栏在外面采样，不会采到自己。
+    val glassBackdrop = if (isRuntimeShaderSupported()) kyantRememberLayerBackdrop() else null
 
     MyScaffold(
         topBar = {
             TopAppBarPaged(
-                modifier = Modifier.animateEnterExit(
-                    animatedVisibilityScope = LocalAnimatedVisibilityScope.current,
-                    sharedTransitionScope = sharedTransitionScope,
-                ),
                 title = { Text(text = stringResource(R.string.title_history)) },
                 navigationIcon = {
                     if (sharedTransitionScope?.isTransitionActive != true) {
                         BackNavigationIcon(onBackPressed = navigator::navigateUp)
                     } else {
-                        Spacer(modifier = Modifier.minimumInteractiveComponentSize())
+                        Spacer(modifier = Modifier.sizeIn(minWidth = 40.dp, minHeight = 40.dp))
                     }
                 },
                 actions = {
@@ -201,7 +210,7 @@ fun HistoryPage(
                         menuContent = {
                             TextIconMenuItem(
                                 text = stringResource(R.string.button_clear_all),
-                                icon = Icons.Rounded.DeleteSweep,
+                                icon = AppIcons.Clear,
                                 enabled = !isUpdating,
                             ) {
                                 viewModel.onDeleteAll()
@@ -209,9 +218,6 @@ fun HistoryPage(
                                 navigator.navigateUp()
                             }
                         },
-                        triggerShape = CircleShape,
-                        triggerIcon = Icons.Rounded.MoreVert,
-                        triggerContentDescription = stringResource(id = R.string.btn_more),
                         content = MoreMenuItem,
                     )
                 },
@@ -222,10 +228,13 @@ fun HistoryPage(
                 backdrop = tabBackdrop,
                 content = {
                     AnimatedVisibility(visible = !selectMode) {
-                        MiuixTabRow(
-                            tabs = tabs.map { stringResource(it) },
-                            selectedTabIndex = pagerState.currentPage,
-                            onTabSelected = { i ->
+                        // 官方 miuix-glass GlassSegmentedTabRow（与动态页同款，34dp）；AGSL
+                        // 不可用的设备回退官方 miuix-ui TabRow 的平面形态
+                        val historyTabs = tabs.map { stringResource(it) }
+                        AppSegmentedTabRow(
+                            tabs = historyTabs,
+                            selectedIndex = pagerState.currentPage,
+                            onSelect = { i ->
                                 coroutineScope.launch { pagerState.animateScrollToPage(i) }
                             },
                             backdrop = tabBackdrop,
@@ -255,7 +264,15 @@ fun HistoryPage(
                 state = pagerState,
                 modifier = Modifier.onCase(!selectMode) {
                     nestedScroll(scrollBehavior.nestedScrollConnection)
-                }.miuixLayerBackdrop(tabBackdrop),
+                }
+                    .miuixLayerBackdrop(tabBackdrop)
+                    .then(
+                        if (glassBackdrop != null) {
+                            Modifier.kyantLayerBackdrop(glassBackdrop)
+                        } else {
+                            Modifier
+                        }
+                    ),
                 key = { it },
                 userScrollEnabled = !selectMode
             ) { index ->
@@ -319,7 +336,7 @@ private fun HistoryBaseItem(
             avatar()
             if (selected) {
                 Icon(
-                    imageVector = MiuixIcons.Basic.Check,
+                    imageVector = AppIcons.Ok,
                     contentDescription = null,
                     modifier = Modifier
                         .matchParentSize()
@@ -337,7 +354,7 @@ private fun HistoryBaseItem(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            ProvideTextStyle(MaterialTheme.typography.labelLarge, content = name)
+            ProvideMiuixTextStyle(MaterialTheme.typography.labelLarge, content = name)
 
             if (etc != null) {
                 ProvideContentColorTextStyle(
@@ -348,7 +365,7 @@ private fun HistoryBaseItem(
             }
         }
 
-        ProvideTextStyle(MaterialTheme.typography.bodyMedium, content = time)
+        ProvideMiuixTextStyle(MaterialTheme.typography.bodyMedium, content = time)
     }
 }
 
@@ -378,6 +395,23 @@ private fun ForumItem(modifier: Modifier = Modifier, item: ForumHistory, selecte
     )
 }
 
+private fun ThreadHistory.toThreadRoute() = Destination.Thread(
+    threadId = id,
+    postId = pid,
+    seeLz = isSeeLz,
+    from = ThreadFrom.History,
+)
+
+private fun ThreadHistory.toPreviewThreadItem() = ThreadItem(
+    id = id,
+    // pid is the last visible floor, not the first post; leave firstPostId at its default.
+    author = Author(id = 0L, name = name, avatarUrl = avatar),
+    title = title,
+    content = null,
+    lastTimeMill = timestamp,
+    simpleForum = SimpleForum(-1L, forum.orEmpty(), null),
+)
+
 @NonRestartableComposable
 @Composable
 private fun ThreadItem(modifier: Modifier = Modifier, item: ThreadHistory, selected: Boolean) {
@@ -400,7 +434,8 @@ private fun ThreadItem(modifier: Modifier = Modifier, item: ThreadHistory, selec
 
                 if (item.forum != null) {
                     Surface(
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = MiuixTheme.colorScheme.secondary,
+                        contentColor = MiuixTheme.colorScheme.onSecondary,
                         shape = SquircleShape(SquircleCornerRadius.ExtraSmall)
                     ) {
                         Text(
@@ -472,7 +507,7 @@ private fun <T : HistoryUiModel> HistoryColumn(
     val listItemContentPadding = PaddingValues(10.dp) // ListItem.InteractiveListStartPadding
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().overScrollVertical(),
         state = state,
         contentPadding = contentPadding,
         // Cards need gaps between them; the segmented list this replaced packed rows 1.5dp apart.
@@ -493,7 +528,14 @@ private fun <T : HistoryUiModel> HistoryColumn(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateItem(fadeInSpec = null, fadeOutSpec = null),
+                            .animateItem(fadeInSpec = null, fadeOutSpec = null)
+                            .then(
+                                if (history is ThreadHistory) {
+                                    Modifier.threadExpansionSource(history.toThreadRoute())
+                                } else {
+                                    Modifier
+                                }
+                            ),
                         insideMargin = listItemContentPadding,
                         colors = if (selected) {
                             CardDefaults.defaultColors(color = MiuixTheme.colorScheme.secondaryContainer)

@@ -17,8 +17,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant.testColumn
 import com.huanchengfly.tieba.post.R
@@ -48,9 +47,12 @@ import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.explore.ConsumeThreadPageResult
 import com.huanchengfly.tieba.post.ui.page.main.explore.LaunchedFabStateEffect
+import com.huanchengfly.tieba.post.ui.page.LocalThreadOpener
 import com.huanchengfly.tieba.post.ui.page.main.explore.createThreadClickListeners
+import com.huanchengfly.tieba.post.ui.common.threadExpansionSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadBlockedTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
@@ -62,13 +64,14 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.trace
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 
 @Composable
 fun PersonalizedPage(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues,
     gridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
-    navigator: NavController,
+    navigator: AppNavigator,
     onHideFab: (Boolean) -> Unit,
     viewModel: PersonalizedViewModel = hiltViewModel(),
 ) {
@@ -95,8 +98,12 @@ fun PersonalizedPage(
         }
     }
 
-    val threadClickListeners = remember(navigator) {
-        createThreadClickListeners(onNavigate = navigator::navigateDebounced)
+    val openThread = LocalThreadOpener.current
+    val threadClickListeners = remember(navigator, openThread) {
+        createThreadClickListeners(
+            onNavigate = navigator::navigateDebounced,
+            onOpenThread = openThread,
+        )
     }
 
     ConsumeThreadPageResult<Destination.Main>(navigator, viewModel::onThreadResult)
@@ -141,7 +148,7 @@ fun PersonalizedPage(
                 state = gridState,
                 // Adaptive: one column on phones, a multi-column waterfall on tablets and wider
                 // windows.
-                columns = StaggeredGridCells.Adaptive(400.dp),
+                columns = StaggeredGridCells.Adaptive(320.dp),
                 contentPadding = contentPadding,
                 verticalItemSpacing = 16.dp,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -161,7 +168,12 @@ fun PersonalizedPage(
                             hideBlockedContent = hideBlockedContent
                         ) {
                             // One Miuix group card per feed item, no divider lines between them
-                            Card(modifier = Modifier.fillMaxWidth()) {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .threadExpansionSource(thread)
+                                    .threadExpansionSource(thread, scrollToReply = true)
+                            ) {
                             FeedCard(
                                 thread = thread,
                                 onClick = threadClickListeners.onClicked,
@@ -170,11 +182,18 @@ fun PersonalizedPage(
                                 onClickUser = threadClickListeners.onAuthorClicked,
                                 onClickForum = threadClickListeners.onForumClicked,
                                 dislikeAction = {
-                                    // Single-action popup: submit the dislike without a reason
-                                    // checklist (the reason toggles never affected the submission).
-                                    Dislike {
-                                        viewModel.onThreadDislike(thread, emptyList())
-                                    }
+                                    Dislike(
+                                        reasons = thread.dislikeResource.orEmpty(),
+                                        onDislikeClicked = { reasons ->
+                                            viewModel.onThreadDislike(thread, reasons)
+                                        },
+                                        onOpenSchema = { url ->
+                                            navigator.navigateDebounced(Destination.WebView(initialUrl = url))
+                                        },
+                                        onBlockUser = { viewModel.onBlockUser(thread) },
+                                        onBlockForum = { viewModel.onBlockForum(thread) },
+                                        onBlockKeyword = viewModel::onBlockKeyword,
+                                    )
                                 },
                             )
                             }
@@ -209,7 +228,8 @@ private fun RefreshTip(modifier: Modifier = Modifier, refreshCount: Int) {
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.primary,
+        color = MiuixTheme.colorScheme.primary,
+        contentColor = MiuixTheme.colorScheme.onPrimary,
         shadowElevation = 4.dp
     ) {
         Text(

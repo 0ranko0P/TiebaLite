@@ -19,24 +19,11 @@ package com.huanchengfly.tieba.post.ui.widgets.compose.video.buttons
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedIconButton
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,15 +42,23 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.buttons.PlaybackSpeedControl
 import androidx.media3.ui.compose.material3.R
 import androidx.media3.ui.compose.state.PlaybackSpeedState
-import com.huanchengfly.tieba.post.ui.miuix.SquircleCornerRadius
-import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.CONTROLS_VISIBILITY_TIMEOUT_MS
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.LocalPlayerGestureState
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SliderDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.round
 
 /**
- * A Material3 [TextButton] that, when clicked, displays a [ModalBottomSheet] for selecting the
+ * A Miuix [Button] that, when clicked, displays a [GlassBottomSheet] for selecting the
  * playback speed.
  *
  * The button's text displays the current playback speed, formatted using the string resource
@@ -77,19 +72,19 @@ import kotlin.math.round
  *
  * @param player The [Player] to control.
  * @param modifier The [Modifier] to be applied to the button.
- * @param colors [ButtonColors] to be used for the button.
+ * @param colors Optional content color for the Miuix button. Disabled buttons use the same color
+ *   at reduced opacity.
  * @param interactionSource The [MutableInteractionSource] for the button.
- * @param content The composable content to be displayed inside the [ModalBottomSheet]. The content
+ * @param content The composable content to be displayed inside the [GlassBottomSheet]. The content
  *   receives a [PlaybackSpeedState] as a receiver and a lambda to dismiss the sheet. The default
  *   content is a [PlaybackSpeedBottomSheet].
  */
 @androidx.annotation.OptIn(UnstableApi::class)
-@OptIn(ExperimentalMaterial3Api::class) // for rememberModalBottomSheetState
 @Composable
 fun PlaybackSpeedBottomSheetButton(
   player: Player?,
   modifier: Modifier = Modifier,
-  colors: ButtonColors = ButtonDefaults.textButtonColors(),
+  colors: Color? = null,
   interactionSource: MutableInteractionSource? = null,
   content: @Composable PlaybackSpeedState.(onDismissRequest: () -> Unit) -> Unit =
     defaultPlaybackSpeedBottomSheet,
@@ -97,17 +92,28 @@ fun PlaybackSpeedBottomSheetButton(
   val gestureState = LocalPlayerGestureState.current
   var showBottomSheet by remember { mutableStateOf(false) }
   PlaybackSpeedControl(player) {
-    TextButton(
+    val enabled = isEnabled && (gestureState?.isEnabled ?: true)
+    Button(
       onClick = {
         gestureState?.showControls(autoHide = false)
         showBottomSheet = true
       },
-      enabled = isEnabled && gestureState?.isEnabled ?: true,
+      enabled = enabled,
       modifier = modifier,
-      colors = colors,
+      colors = ButtonDefaults.buttonColors(
+        color = Color.Transparent,
+        disabledColor = Color.Transparent,
+        contentColor = colors ?: MiuixTheme.colorScheme.onSecondaryVariant,
+        disabledContentColor = colors?.let { it.copy(alpha = it.alpha * 0.38f) }
+          ?: MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+      ),
+      insideMargin = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
       interactionSource = interactionSource,
     ) {
-      Text(text = stringResource(R.string.playback_speed_format, playbackSpeed))
+      Text(
+        text = stringResource(R.string.playback_speed_format, playbackSpeed),
+        style = MiuixTheme.textStyles.button,
+      )
     }
 
     if (showBottomSheet) {
@@ -120,19 +126,11 @@ fun PlaybackSpeedBottomSheetButton(
 }
 
 /**
- * The content displayed inside a bottom sheet for playback speed selection.
- *
- * The default header displays the current speed using `R.string.playback_speed_format`. The default
- * controls include a slider and plus/minus buttons. The plus button uses
- * `R.drawable.media3_icon_plus` and content description `R.string.playback_speed_increase`. The
- * minus button uses `R.drawable.media3_icon_minus` and content description
- * `R.string.playback_speed_decrease`. The default presets are displayed as a row of
- * [OutlinedButton] instances.
+ * The content displayed inside a glass bottom sheet for playback speed selection.
  *
  * @param state The [PlaybackSpeedState] that holds the current playback speed.
  * @param onDismissRequest A lambda to be executed to dismiss the sheet.
  * @param modifier The [Modifier] to be applied to the sheet.
- * @param sheetState The state of the bottom sheet.
  * @param presetSpeeds A list of floating-point values for the preset speed buttons.
  * @param speedStep The increment/decrement value for the plus and minus buttons. This is also used
  *   to calculate the number of steps in the slider, by dividing the [speedRange] by this value.
@@ -143,13 +141,11 @@ fun PlaybackSpeedBottomSheetButton(
  * @param presets A slot for preset buttons (default: row of preset speed buttons).
  */
 @androidx.annotation.OptIn(UnstableApi::class)
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaybackSpeedBottomSheet(
   state: PlaybackSpeedState,
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
-  sheetState: SheetState = rememberModalBottomSheetState(),
   presetSpeeds: List<Float> = listOf(0.25f, 1.0f, 1.25f, 1.5f, 2.0f),
   speedStep: Float = 0.05f,
   speedRange: ClosedFloatingPointRange<Float> = 0.25f..2.0f,
@@ -161,11 +157,12 @@ fun PlaybackSpeedBottomSheet(
     PlaybackSpeedPresets(state = this, presetSpeeds, onDismissRequest)
   },
 ) {
-  ModalBottomSheet(
+  GlassBottomSheet(
     onDismissRequest = onDismissRequest,
-    sheetState = sheetState,
+    show = true,
+    backdrop = LocalLiquidGlassPopupBackdrop.current,
     modifier = modifier,
-    dragHandle = null,
+    renderInRootScaffold = true,
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -179,11 +176,9 @@ fun PlaybackSpeedBottomSheet(
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 private val defaultPlaybackSpeedBottomSheet: @Composable PlaybackSpeedState.(() -> Unit) -> Unit = { onDismiss ->
   PlaybackSpeedBottomSheet(
     state = this,
-    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     onDismissRequest = onDismiss
   )
 }
@@ -192,9 +187,9 @@ private val defaultPlaybackSpeedText: @Composable PlaybackSpeedState.() -> Unit 
   @Composable {
     Text(
       text = stringResource(R.string.playback_speed_format, playbackSpeed),
-      style = MaterialTheme.typography.headlineSmall,
+      style = MiuixTheme.textStyles.title3,
       fontWeight = FontWeight.Bold,
-      color = MaterialTheme.colorScheme.primary,
+      color = MiuixTheme.colorScheme.primary,
     )
   }
 
@@ -241,13 +236,14 @@ private fun PlaybackSpeedAdjusterButton(
   speedRange: ClosedFloatingPointRange<Float>,
   enabled: Boolean,
 ) {
-  OutlinedIconButton(
+  IconButton(
     onClick = {
       val newSpeed = (state.playbackSpeed + speedStep).coerceIn(speedRange)
       state.updatePlaybackSpeed((round(newSpeed * 100) / 100f))
     },
     modifier = modifier,
     enabled = enabled,
+    backgroundColor = Color.Transparent,
   ) {
     Icon(painter = painter, contentDescription = contentDescription)
   }
@@ -265,11 +261,7 @@ private fun PlaybackSpeedSlider(
     onValueChange = { newSpeed -> state.updatePlaybackSpeed(newSpeed) },
     valueRange = speedRange,
     steps = ((speedRange.endInclusive - speedRange.start) / speedStep).toInt() - 1,
-    colors =
-      SliderDefaults.colors(
-        activeTickColor = Color.Transparent,
-        inactiveTickColor = Color.Transparent,
-      ),
+    colors = SliderDefaults.sliderColors(),
     modifier = modifier,
   )
 }
@@ -286,18 +278,30 @@ private fun PlaybackSpeedPresets(
     verticalAlignment = Alignment.CenterVertically,
   ) {
     for (speed in presetSpeeds) {
-      OutlinedButton(
+      val selected = speed == state.playbackSpeed
+      Button(
         modifier = Modifier.weight((1.0 / presetSpeeds.size).toFloat(), fill = false),
         onClick = {
           state.updatePlaybackSpeed(speed)
           onPresetSelected()
         },
-        shape = SquircleShape(SquircleCornerRadius.Small),
-        contentPadding = ButtonDefaults.TextButtonContentPadding,
+        colors = ButtonDefaults.buttonColors(
+          color = if (selected) {
+            MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)
+          } else {
+            MiuixTheme.colorScheme.secondaryVariant
+          },
+          contentColor = if (selected) {
+            MiuixTheme.colorScheme.primary
+          } else {
+            MiuixTheme.colorScheme.onSecondaryVariant
+          },
+        ),
+        insideMargin = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
       ) {
         Text(
           text = "%.2f".format(speed),
-          fontWeight = if (speed == state.playbackSpeed) FontWeight.Bold else FontWeight.Normal,
+          fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         )
       }
     }

@@ -24,6 +24,8 @@ import com.huanchengfly.tieba.post.api.retrofit.interceptors.ProtoFailureRespons
 import com.huanchengfly.tieba.post.api.retrofit.interceptors.SortAndSignInterceptor
 import com.huanchengfly.tieba.post.api.retrofit.interceptors.StParamInterceptor
 import com.huanchengfly.tieba.post.api.retrofit.interfaces.AppHybridTiebaApi
+import com.huanchengfly.tieba.post.api.retrofit.interfaces.DislikedForumApi
+import com.huanchengfly.tieba.post.api.retrofit.interfaces.HotRankingApi
 import com.huanchengfly.tieba.post.api.retrofit.interfaces.MiniTiebaApi
 import com.huanchengfly.tieba.post.api.retrofit.interfaces.NewTiebaApi
 import com.huanchengfly.tieba.post.api.retrofit.interfaces.OfficialProtobufTiebaApi
@@ -101,6 +103,38 @@ object RetrofitTiebaApi {
         createJsonApi<WebTiebaApi>("https://tieba.baidu.com/",
             CommonHeaderInterceptor(
                 Header.USER_AGENT to { getUserAgent("tieba/11.10.8.6 skin/default") },
+                Header.CUID to { CuidUtils.getNewCuid() },
+                Header.CUID_GALAXY2 to { CuidUtils.getNewCuid() },
+                Header.CUID_GID to { "" },
+                Header.CUID_GALAXY3 to { UIDUtil.getAid() },
+                Header.CLIENT_USER_TOKEN to { AccountUtil.getUid() },
+                Header.CHARSET to { "UTF-8" },
+                Header.HOST to { "tieba.baidu.com" },
+            ),
+            AddWebCookieInterceptor
+        )
+    }
+
+    val HOT_RANKING_API: HotRankingApi by lazy {
+        createJsonApi<HotRankingApi>("https://tieba.baidu.com/",
+            CommonHeaderInterceptor(
+                Header.USER_AGENT to { getUserAgent("tieba/12.52.1.0 skin/default") },
+                Header.CUID to { CuidUtils.getNewCuid() },
+                Header.CUID_GALAXY2 to { CuidUtils.getNewCuid() },
+                Header.CUID_GID to { "" },
+                Header.CUID_GALAXY3 to { UIDUtil.getAid() },
+                Header.CLIENT_USER_TOKEN to { AccountUtil.getUid() },
+                Header.CHARSET to { "UTF-8" },
+                Header.HOST to { "tieba.baidu.com" },
+            ),
+            AddWebCookieInterceptor
+        )
+    }
+
+    val DISLIKED_FORUM_API: DislikedForumApi by lazy {
+        createJsonApi<DislikedForumApi>("https://tieba.baidu.com/",
+            CommonHeaderInterceptor(
+                Header.USER_AGENT to { getUserAgent("tieba/12.52.1.0 skin/default") },
                 Header.CUID to { CuidUtils.getNewCuid() },
                 Header.CUID_GALAXY2 to { CuidUtils.getNewCuid() },
                 Header.CUID_GID to { "" },

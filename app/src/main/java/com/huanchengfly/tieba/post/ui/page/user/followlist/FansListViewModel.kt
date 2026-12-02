@@ -3,8 +3,6 @@ package com.huanchengfly.tieba.post.ui.page.user.followlist
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Immutable
-import androidx.lifecycle.SavedStateHandle
-import androidx.navigation.toRoute
 import com.huanchengfly.tieba.post.api.models.FansListBean.FanUserBean
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.arch.BaseStateViewModel
@@ -22,7 +20,9 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 
 @Immutable
 data class FansListUiState(
@@ -35,19 +35,25 @@ data class FansListUiState(
     val users: List<FollowUser> = emptyList(),
 ) : UiState
 
-@HiltViewModel
-class FansListViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = FansListViewModel.Factory::class)
+class FansListViewModel @AssistedInject constructor(
     @param:ApplicationContext val context: Context,
     private val userProfileRepo: UserProfileRepository,
-    savedStateHandle: SavedStateHandle
+    @Assisted private val param: Destination.UserFansList,
 ) : BaseStateViewModel<FansListUiState>() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(param: Destination.UserFansList): FansListViewModel
+    }
+
 
     override val errorHandler = CoroutineExceptionHandler { _, e ->
         Log.e(TAG, "onError: ", e)
         _uiState.update { it.copy(isRefreshing = false, isLoadingMore = false, error = e) }
     }
 
-    private val param = savedStateHandle.toRoute<Destination.UserFansList>()
+
     val uid: Long = param.uid
 
     override fun createInitialState(): FansListUiState = FansListUiState(isRefreshing = true)

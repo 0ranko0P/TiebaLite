@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Text
+import com.huanchengfly.tieba.post.theme.ProvideMiuixTextStyle
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.Alignment
@@ -93,7 +93,7 @@ fun UserHeader(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            ProvideTextStyle(value = MaterialTheme.typography.labelLarge, content = name)
+            ProvideMiuixTextStyle(value = MaterialTheme.typography.labelLarge, content = name)
 
             if (desc != null) {
                 ProvideContentColorTextStyle(
@@ -241,7 +241,7 @@ private fun SharedTransitionUserName(
         val levelColor = Color(getIconColorByLevel(userLevel))
         TextChip(
             text = userLevel.toString(),
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             color = levelColor,
             backgroundColor = levelColor.copy(0.25f),
         )
@@ -290,7 +290,7 @@ private fun TextChip(
 @Preview("SharedTransitionUserName")
 @Composable
 private fun SharedTransitionUserNamePreview() = TiebaLiteTheme {
-    ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+    ProvideMiuixTextStyle(MaterialTheme.typography.labelLarge) {
         SharedTransitionUserName(Modifier.padding(10.dp), name = "我是谁", userLevel = 5, isLz = true)
     }
 }

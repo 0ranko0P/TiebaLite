@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,17 +12,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,31 +34,39 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEachIndexed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
+import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.navigateDebounced
 import com.huanchengfly.tieba.post.plus
-import com.huanchengfly.tieba.post.ui.common.theme.compose.clickableNoIndication
-import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.huanchengfly.tieba.post.ui.models.SimpleForum
+import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.models.search.SearchThreadInfo
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadPrefetchCache
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadPreviewCache
 import com.huanchengfly.tieba.post.ui.page.Destination.SubPosts
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
 import com.huanchengfly.tieba.post.ui.page.Destination.UserProfile
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
+import com.huanchengfly.tieba.post.ui.page.LocalThreadOpener
 import com.huanchengfly.tieba.post.ui.page.search.SearchHistoryList
 import com.huanchengfly.tieba.post.ui.page.search.SearchUiEvent
-import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.SortMenuButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListItemCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -77,17 +82,24 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import kotlinx.collections.immutable.persistentMapOf
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixPinnedScrollBehavior
+import com.huanchengfly.tieba.post.ui.common.threadExpansionSource
+import com.huanchengfly.tieba.post.ui.miuix.SquircleCornerRadius
+import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
+import top.yukonga.miuix.kmp.nav.core.NavKey
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 
 @Composable
 fun ForumSearchPostPage(
     forumName: String,
-    navigator: NavController,
-    viewModel: ForumSearchPostViewModel = hiltViewModel(),
+    navigator: AppNavigator,
+    viewModel: ForumSearchPostViewModel,
 ) {
     val context = LocalContext.current
     val snackbarHostState = rememberSnackbarHostState()
     val scrollBehavior = rememberMiuixPinnedScrollBehavior()
+    // 结果瀑布流的状态外提：滚动位置跨重组稳定（刷新/翻页不丢位）。
+    val gridState = rememberLazyStaggeredGridState()
 
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -100,7 +112,11 @@ fun ForumSearchPostPage(
         }
     }
 
-    var inputKeyword by rememberSaveable { mutableStateOf("") }
+    var inputKeyword by rememberSaveable { mutableStateOf(viewModel.initialKeyword) }
+    // 覆盖层带入的词：进场即提交（搜索结果 + 历史），搜索框同步预填
+    LaunchedEffect(viewModel.initialKeyword) {
+        if (viewModel.initialKeyword.isNotBlank()) viewModel.onSubmitKeyword(viewModel.initialKeyword)
+    }
 
     val currentSortType by viewModel.uiState.collectPartialAsState(
         prop1 = ForumSearchPostUiState::sortType,
@@ -131,29 +147,51 @@ fun ForumSearchPostPage(
         scrollBehavior.state.contentOffset = 0f // reset
     }
 
-    val threadClickListener: (SearchThreadInfo) -> Unit = {
-        val route = when {
+    val openThread = LocalThreadOpener.current
+
+    // 一镜到底：点击这一刻注入首楼预览并发首屏请求，帖子页首帧才有共享目标。
+    val openWithPreview: (SearchThreadInfo, Thread) -> Unit = { item, route ->
+        ThreadPreviewCache.put(item.toPreviewThreadItem())
+        ThreadPrefetchCache.prefetch(route)
+        openThread(route)
+    }
+
+    val threadRoute: (SearchThreadInfo) -> Destination = {
+        when {
             it.postInfoContent != null -> SubPosts(threadId = it.tid, subPostId = it.cid)
 
             it.mainPostTitle != null -> Thread(threadId = it.tid, postId = it.pid, scrollToReply = true)
 
             else -> Thread(threadId = it.tid)
         }
-        navigator.navigateDebounced(route)
+    }
+
+    val threadClickListener: (SearchThreadInfo) -> Unit = {
+        val route = threadRoute(it)
+        if (route is Thread) {
+            openWithPreview(it, route)
+        } else {
+            // 楼中楼也要在导航前放入父楼预览；否则目标页首帧只有整页 Loading，
+            // 搜索卡已经注册的 sharedThreadCard 找不到目标，只能退化成普通页面滑动。
+            ThreadPreviewCache.put(it.toPreviewThreadItem(forSubPosts = true))
+            navigator.navigateDebounced(route)
+        }
+    }
+
+    val expansionSource: (NavKey, String) -> Modifier = { route, key ->
+        Modifier.navTransitionSource(
+            route = route,
+            cornerRadius = SquircleCornerRadius.Small,
+            corners = top.yukonga.miuix.kmp.nav.transition.NavTransitionCorners(SquircleCornerRadius.Small),
+            shape = SquircleShape(SquircleCornerRadius.Small),
+            sourceKey = key,
+        )
     }
 
     val barBackdrop = rememberMiuixBarBackdrop()
 
     MyScaffold(
         topBar = {
-            // The search field's glass samples the **Scaffold's** full-screen capture, read HERE:
-            // `MyScaffold` provides `LocalLiquidGlassBackdrop` around the Miuix Scaffold, so a read
-            // in the page body (above that provider) is always null and the capsule silently falls
-            // back to the flat `surfaceContainerHigh` fill. The Scaffold's capture is also recorded
-            // in every state (history list, results, empty), unlike a page-level capture that only
-            // the result list applies — this is the same arrangement `SearchPage` uses, so the two
-            // search bars stay identical.
-            val glassBackdrop = LocalLiquidGlassBackdrop.current
             TopAppBar(
                 title = {
                     MiuixSearchTopBar(
@@ -161,9 +199,11 @@ fun ForumSearchPostPage(
                         onKeywordChange = { inputKeyword = it },
                         onKeywordSubmit = onKeywordSubmit,
                         onBack = navigator::navigateUp,
-                        modifier = Modifier.padding(top = 8.dp, end = 18.dp, bottom = 8.dp),
+                        // 与覆盖层字段同一外边距规格（顶栏已提供水平 12dp，这里只留垂直 4dp 呼吸位）
+                        modifier = Modifier.padding(vertical = 4.dp),
                         label = stringResource(R.string.hint_search_in_ba, forumName),
-                        backdrop = glassBackdrop,
+                        // 内容区已用 miuixLayerBackdrop 录制，胶囊据此透出并模糊背后的结果列表。
+                        backdrop = barBackdrop,
                     )
                 },
                 scrollBehavior = scrollBehavior,
@@ -175,7 +215,8 @@ fun ForumSearchPostPage(
                         sortType = { currentSortType },
                         filterType = { currentFilterType },
                         onSortTypeChanged = viewModel::onSortTypeChanged,
-                        onFilterTypeChanged = viewModel::onFilterTypeChanged
+                        onFilterTypeChanged = viewModel::onFilterTypeChanged,
+                        backdrop = barBackdrop,
                     )
                 }
             }
@@ -223,7 +264,8 @@ fun ForumSearchPostPage(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .nestedScroll(scrollBehavior.nestedScrollConnection),
-                            columns = StaggeredGridCells.Adaptive(400.dp),
+                            state = gridState,
+                            columns = StaggeredGridCells.Adaptive(320.dp),
                             contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
                             verticalItemSpacing = 16.dp,
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -234,7 +276,22 @@ fun ForumSearchPostPage(
                             itemsIndexed(data) { _, item ->
                                 // Same treatment as the global 搜贴 tab: Miuix card surface
                                 // instead of a flat row plus a divider line.
-                                ListItemCard {
+                                val quoteRoute = Thread(
+                                    threadId = item.tid,
+                                    postId = item.pid,
+                                    scrollToReply = true,
+                                )
+                                val mainRoute = Thread(threadId = item.tid)
+                                ListItemCard(
+                                    modifier = when (val route = threadRoute(item)) {
+                                        is Thread -> Modifier.threadExpansionSource(route)
+                                        is SubPosts -> Modifier.navTransitionSource(
+                                            route = route,
+                                            sourceKey = "search-subposts-${item.lazyListKey}",
+                                        )
+                                        else -> Modifier
+                                    }
+                                ) {
                                     SearchThreadItem(
                                         item = item,
                                         onClick = threadClickListener,
@@ -246,17 +303,22 @@ fun ForumSearchPostPage(
                                         },
                                         onForumClick = null, // Hide forum info
                                         onQuotePostClick = {
-                                            navigator.navigateDebounced(
-                                                Thread(
-                                                    threadId = item.tid,
-                                                    postId = item.pid,
-                                                    scrollToReply = true
-                                                )
+                                            openWithPreview(
+                                                item,
+                                                quoteRoute
                                             )
                                         },
                                         onMainPostClick = {
-                                            navigator.navigateDebounced(Thread(threadId = item.tid))
-                                        }
+                                            openWithPreview(item, mainRoute)
+                                        },
+                                        quotePostModifier = expansionSource(
+                                            quoteRoute,
+                                            "search-quote-${item.lazyListKey}",
+                                        ),
+                                        mainPostModifier = expansionSource(
+                                            mainRoute,
+                                            "search-main-${item.lazyListKey}",
+                                        ),
                                     )
                                 }
                             }
@@ -275,7 +337,8 @@ private fun SortToolBar(
     sortType: () -> Int,
     filterType: () -> Int,
     onSortTypeChanged: (type: Int) -> Unit,
-    onFilterTypeChanged: (type: Int) -> Unit
+    onFilterTypeChanged: (type: Int) -> Unit,
+    backdrop: Backdrop? = null,
 ) {
     val sortTypes: Options<Int> = remember {
         persistentMapOf(
@@ -290,74 +353,76 @@ private fun SortToolBar(
             ForumSearchPostFilterType.ONLY_THREAD
         )
     }
-    val textColor = LocalContentColor.current
-    val selectedTextColor = MaterialTheme.colorScheme.primary
+    val filterLabels = filterTypes.map { type ->
+        stringResource(
+            id = when (type) {
+                ForumSearchPostFilterType.ALL -> R.string.title_search_filter_all
 
+                ForumSearchPostFilterType.ONLY_THREAD -> R.string.title_search_filter_only_thread
+
+                else -> throw RuntimeException("Invalid type: $type")
+            }
+        )
+    }
+
+    // 不要 height(IntrinsicSize.Min)：它会触发子项的 intrinsic 测量，而 GlassSegmentedTabRow
+    // 内部是带 weight(1f) 的 Row——intrinsic 查询的无限宽约束会把宽度算成 Int.MAX_VALUE，
+    // 在 Size 校验处崩溃（Size(2147483647 x 32767) is out of range）。组件自带 40dp
+    // 固定高度，垂直居中由 verticalAlignment 负责，效果不变。
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .height(IntrinsicSize.Min)
     ) {
-        val menuState = rememberMenuState()
-
-        val rotate by animateFloatAsState(
-            targetValue = if (menuState.expanded) 180f else 0f,
-            label = "ArrowIndicatorRotate"
+        SortMenuButton(
+            sortTypes = sortTypes,
+            currentSortType = sortType,
+            onSortTypeChanged = onSortTypeChanged,
         )
-
-        ClickMenu(
-            menuContent = {
-                ListPickerMenuItems(items = sortTypes, picked = sortType(), onItemPicked = onSortTypeChanged)
-            },
-            menuState = menuState,
-            indication = null
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(sortTypes[sortType()]!!),
-                    color = textColor,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Icon(
-                    imageVector = Icons.Rounded.ArrowDropDown,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(16.dp)
-                        .graphicsLayer { rotationZ = rotate }
-                )
-            }
-        }
         Spacer(modifier = Modifier.weight(1f))
 
-        filterTypes.fastForEachIndexed { index, type ->
-            val selected = type == filterType()
-
-            Text(
-                text = stringResource(
-                    id = when (type) {
-                        ForumSearchPostFilterType.ALL -> R.string.title_search_filter_all
-
-                        ForumSearchPostFilterType.ONLY_THREAD -> R.string.title_search_filter_only_thread
-
-                        else -> throw RuntimeException("Invalid type: $type")
-                    }
-                ),
-                color = if (selected) selectedTextColor else textColor,
-                fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                modifier = Modifier
-                    .clickableNoIndication(
-                        role = Role.RadioButton,
-                        enabled = !selected,
-                        onClick = { onFilterTypeChanged(type) }
-                    )
-            )
-
-            if (index != filterTypes.lastIndex) {
-                VerticalDivider(modifier = Modifier.padding(horizontal = 8.dp))
+        // 过滤切换：官方 miuix GlassSegmentedTabRow（与吧页顶部 tab 同款）。宽度按官方默认
+        // 槽内边距/间隙实测标签后收短，保持贴行右端；没有可用采样层时用实色底片兜底，
+        // 轨道、滑动选中块与描边动画都保留。
+        val tabMeasurer = rememberTextMeasurer()
+        val tabTextStyle = MiuixTheme.textStyles.subtitle
+        val tabDensity = LocalDensity.current
+        val filterTabWidth = remember(filterLabels, tabTextStyle, tabDensity) {
+            val maxLabel = filterLabels.maxOf {
+                tabMeasurer.measure(it, style = tabTextStyle, maxLines = 1).size.width
             }
+            val slot = maxLabel + with(tabDensity) {
+                (GlassSegmentedTabRowDefaults.TabPaddingHorizontal * 2).roundToPx()
+            }
+            val total = slot * filterLabels.size + with(tabDensity) {
+                (GlassSegmentedTabRowDefaults.TabGap * (filterLabels.size - 1).coerceAtLeast(0) +
+                    GlassSegmentedTabRowDefaults.TrackPadding * 2).roundToPx()
+            }
+            with(tabDensity) { total.toDp() }
         }
+        val surfaceColor = MiuixTheme.colorScheme.surface
+        val solidBackdrop = rememberLayerBackdrop {
+            drawRect(surfaceColor)
+        }
+        GlassSegmentedTabRow(
+            tabs = filterLabels,
+            selectedIndex = filterTypes.indexOf(filterType()),
+            onSelect = { onFilterTypeChanged(filterTypes[it]) },
+            backdrop = backdrop ?: solidBackdrop,
+            surfaceAlpha = 1f,
+            modifier = Modifier.width(filterTabWidth),
+        )
     }
 }
+
+/** 搜贴模型 → 共享卡片过渡的目标首帧数据（同 ThreadStore 的最小构造）。 */
+internal fun SearchThreadInfo.toPreviewThreadItem(forSubPosts: Boolean = false): ThreadItem = ThreadItem(
+    id = tid,
+    firstPostId = pid,
+    author = author,
+    // 楼中楼目标展示父楼，不应先闪一遍主贴标题；接口返回后再替换为完整父楼。
+    title = if (forSubPosts) "" else (mainPostTitle ?: content).text,
+    content = if (forSubPosts) postInfoContent ?: content else mainPostContent ?: content,
+    lastTimeMill = 0L,
+    simpleForum = SimpleForum(-1L, forumInfo.forumName, forumInfo.avatar),
+)

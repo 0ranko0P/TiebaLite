@@ -9,6 +9,8 @@ import com.huanchengfly.tieba.post.models.database.dao.AccountDao
 import com.huanchengfly.tieba.post.models.database.dao.BlockDao
 import com.huanchengfly.tieba.post.models.database.dao.DraftDao
 import com.huanchengfly.tieba.post.models.database.dao.ForumHistoryDao
+import com.huanchengfly.tieba.post.models.database.dao.ImMessageDao
+import com.huanchengfly.tieba.post.models.database.dao.ImSessionDao
 import com.huanchengfly.tieba.post.models.database.dao.LikedForumDao
 import com.huanchengfly.tieba.post.models.database.dao.SearchDao
 import com.huanchengfly.tieba.post.models.database.dao.SearchPostDao
@@ -16,6 +18,7 @@ import com.huanchengfly.tieba.post.models.database.dao.ThreadHistoryDao
 import com.huanchengfly.tieba.post.models.database.dao.TimestampDao
 import com.huanchengfly.tieba.post.models.database.dao.TransactionRunner
 import com.huanchengfly.tieba.post.models.database.dao.UserProfileDao
+import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.repository.source.local.ExploreAssetsDataSource
 import com.huanchengfly.tieba.post.repository.source.local.ExploreLocalDataSource
 import com.huanchengfly.tieba.post.repository.source.local.ExploreLocalFileDataSource
@@ -110,6 +113,12 @@ object DatabaseModule {
     fun likedForumDao(database: TbLiteDatabase): LikedForumDao = database.likedForumDao()
 
     @Provides
+    fun provideImMessageDao(database: TbLiteDatabase): ImMessageDao = database.imMessageDao()
+
+    @Provides
+    fun provideImSessionDao(database: TbLiteDatabase): ImSessionDao = database.imSessionDao()
+
+    @Provides
     fun searchDao(database: TbLiteDatabase): SearchDao = database.searchDao()
 
     @Provides
@@ -134,4 +143,6 @@ interface RepositoryEntryPoint {
     fun settingsRepository(): SettingsRepository
 
     fun okSignRepository(): OKSignRepository
+
+    fun pbPageRepository(): PbPageRepository
 }

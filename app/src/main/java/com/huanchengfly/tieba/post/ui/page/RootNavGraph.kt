@@ -6,36 +6,59 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import androidx.compose.animation.SizeTransform
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import top.yukonga.miuix.kmp.basic.VerticalDivider
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavDeepLink
-import androidx.navigation.NavGraph
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
-import androidx.navigation.NavType
-import androidx.navigation.compose.ComposeNavigator
-import androidx.navigation.compose.ComposeNavigatorDestinationBuilder
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.dialog
-import androidx.navigation.createGraph
-import androidx.navigation.get
-import androidx.navigation.navDeepLink
-import androidx.navigation.navigation
-import androidx.navigation.toRoute
-import com.huanchengfly.tieba.post.LocalUISettings
+
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+
+
+
+
+
+
+
+import androidx.window.core.layout.WindowSizeClass
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
+import com.huanchengfly.tieba.post.LocalWindowAdaptiveInfo
+import com.huanchengfly.tieba.post.findActivity
 import com.huanchengfly.tieba.post.repository.user.SettingsRepository
-import com.huanchengfly.tieba.post.theme.isTranslucent
 import com.huanchengfly.tieba.post.ui.common.LocalAnimatedVisibilityScope
 import com.huanchengfly.tieba.post.ui.common.LocalSharedTransitionScope
+import com.huanchengfly.tieba.post.ui.common.LocalSharedElementsEnabled
 import com.huanchengfly.tieba.post.ui.common.NavTransitions
-import com.huanchengfly.tieba.post.ui.page.Destination.Companion.navTypeOf
+import com.huanchengfly.tieba.post.ui.common.tryLaunchWithKit
+import com.huanchengfly.tieba.post.ui.common.canLaunchWithKit
+import kotlinx.coroutines.launch
 import com.huanchengfly.tieba.post.ui.page.dialogs.CopyTextDialogPage
 import com.huanchengfly.tieba.post.ui.page.forum.ForumPage
 import com.huanchengfly.tieba.post.ui.page.forum.detail.ForumDetailPage
@@ -44,14 +67,12 @@ import com.huanchengfly.tieba.post.ui.page.forum.searchpost.ForumSearchPostPage
 import com.huanchengfly.tieba.post.ui.page.history.HistoryPage
 import com.huanchengfly.tieba.post.ui.page.hottopic.detail.TopicDetailPage
 import com.huanchengfly.tieba.post.ui.page.hottopic.list.HotTopicListPage
-import com.huanchengfly.tieba.post.ui.page.login.LoginPage
+import com.huanchengfly.tieba.post.ui.page.login.LoginDialog
 import com.huanchengfly.tieba.post.ui.page.main.MainPage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.NotificationsPage
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPageBottomSheet
 import com.huanchengfly.tieba.post.ui.page.search.SearchPage
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsDestination
-import com.huanchengfly.tieba.post.ui.page.settings.settingsGraph
 import com.huanchengfly.tieba.post.ui.page.settings.theme.AppThemePage
 import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsPage
 import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsSheetPage
@@ -67,252 +88,166 @@ import com.huanchengfly.tieba.post.ui.page.welcome.WelcomeScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.LocalVideoPreviewState
 import kotlin.reflect.KClass
 import kotlin.reflect.KType
-import kotlin.reflect.typeOf
+import com.huanchengfly.tieba.post.ui.page.forum.ForumViewModel
+import com.huanchengfly.tieba.post.ui.page.forum.detail.ForumDetailViewModel
+import com.huanchengfly.tieba.post.ui.page.forum.rule.ForumRuleDetailViewModel
+import com.huanchengfly.tieba.post.ui.page.forum.searchpost.ForumSearchPostViewModel
+import com.huanchengfly.tieba.post.ui.page.hottopic.detail.TopicDetailViewModel
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyViewModel
+import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsViewModel
+import com.huanchengfly.tieba.post.ui.page.user.UserProfileViewModel
+import com.huanchengfly.tieba.post.ui.page.user.followlist.FansListViewModel
+import com.huanchengfly.tieba.post.ui.page.user.followlist.FollowListViewModel
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
+import com.huanchengfly.tieba.post.ui.common.NavDisplayAppNavigator
+import top.yukonga.miuix.kmp.nav.core.NavBackStack
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import com.huanchengfly.tieba.post.ui.page.settings.settingsDestinations
+import top.yukonga.miuix.kmp.nav.core.NavCornerClipMode
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 
 const val TB_LITE_DOMAIN = "tblite"
 
+/** 分栏阈值与帖子页内部双栏一致；再窄两栏都放不下。 */
+private const val SUPPORTING_PANE_MIN_WIDTH_DP = WIDTH_DP_EXPANDED_LOWER_BOUND
+
+/** 右栏占窗口的比例，和参考稿一致：列表略窄一点。 */
+private const val SUPPORTING_PANE_FRACTION = 0.48f
+
 @Composable
 fun RootNavGraph(
-    // bottomSheetNavigator: BottomSheetNavigator,
-    navController: NavHostController,
-    reduceMotion: Boolean,
+    backStack: NavBackStack,
+    navigator: AppNavigator,
     settingsRepo: SettingsRepository,
-    startDestination: Destination = Destination.Main
 ) {
-    val navTransitions = if (!reduceMotion || MaterialTheme.colorScheme.isTranslucent) {
-        NavTransitions.DefaultTransitions
+    val supportsSupportingPane = LocalWindowAdaptiveInfo.current.windowSizeClass
+        .isWidthAtLeastBreakpoint(SUPPORTING_PANE_MIN_WIDTH_DP)
+    // 右栏是独立的 NavDisplay：两条栈互不干扰，结果通过 AppResultBus 共享。
+    val paneBackStack = rememberNavBackStack<Destination>(Destination.DetailRoot)
+    val paneNavigator = remember(paneBackStack) { NavDisplayAppNavigator(paneBackStack) }
+    val paneOpen = supportsSupportingPane && paneBackStack.size > 1
+    val paneAlpha by animateFloatAsState(
+        targetValue = if (paneOpen) 1f else 0f,
+        animationSpec = tween(180),
+        label = "supporting-pane-alpha",
+    )
+    var lastThread by remember { mutableStateOf<Destination.Thread?>(null) }
+    // staticCompositionLocalOf 不会因值变化刷新读取方，所以走稳定 lambda + 最新值。
+    val supportsPane by rememberUpdatedState(supportsSupportingPane)
+    val context = LocalContext.current
+    val kitScope = rememberCoroutineScope()
+    val openThread: (Destination.Thread) -> Unit = remember(navigator, paneBackStack, context, kitScope) {
+        { route ->
+            val kitActivity = if (!supportsPane && canLaunchWithKit(route.threadId)) context.findActivity() else null
+            if (kitActivity != null) {
+                kitScope.launch {
+                    if (!tryLaunchWithKit(kitActivity, route)) navigator.navigate(route)
+                }
+            } else if (supportsPane) {
+                lastThread = route
+                // miuix-nav 要求栈内 key 唯一：切换帖子先回到空根，再压入新值。
+                while (paneBackStack.size > 1) paneBackStack.removeAt(paneBackStack.lastIndex)
+                paneBackStack.add(route)
+            } else {
+                navigator.navigate(route)
+            }
+        }
+    }
+
+    // 右栏收起：帖子页写入 AppResultBus 的结果与左侧共享，这里只需通知列表重新消费。
+    LaunchedEffect(paneOpen) {
+        if (supportsSupportingPane && !paneOpen) ThreadResultSignal.notifyChanged()
+    }
+
+    // 转到窄屏（旋转/分屏）：把右栏帖子交回根栈，别让它凭空消失。
+    LaunchedEffect(supportsSupportingPane) {
+        if (!supportsSupportingPane) {
+            if (paneOpen) {
+                lastThread?.let { navigator.navigate(it) }
+                while (paneBackStack.size > 1) paneBackStack.removeAt(paneBackStack.lastIndex)
+            }
+            lastThread = null
+        }
+    }
+
+    // Follow the platform's actual screen corners. An unknown radius is not evidence of a
+    // rounded display: keeping 0.dp lets Expansion finish flush with a rectangular window.
+    val navCornerClipRadius = if (context.findActivity()?.isInMultiWindowMode == true) {
+        0.dp
     } else {
-        NavTransitions.SlideTransitions
+        rememberNavSystemCornerRadius()
     }
     SharedTransitionLayout {
-        NavHost(
-            navController = navController,
-            graph = remember {
-                buildRootNavGraph(navController, settingsRepo, startDestination)
-            },
-            enterTransition = { navTransitions.enterTransition },
-            exitTransition = { navTransitions.exitTransition },
-            popEnterTransition = { navTransitions.popEnterTransition },
-            popExitTransition = { navTransitions.popExitTransition },
-        )
-    }
-}
-
-private fun SharedTransitionScope.buildRootNavGraph(
-    navController: NavHostController,
-    settingsRepo: SettingsRepository,
-    startDestination: Destination,
-): NavGraph {
-    return navController.createGraph(startDestination) {
-        animatedComposable<Destination.Main> {
-            MainPage(navController)
-        }
-
-        composable<Destination.AppTheme> {
-            AppThemePage(navController)
-        }
-
-        animatedComposable<Destination.History>(
-            deepLinks = listOf(navDeepLink<Destination.History>(basePath = "$TB_LITE_DOMAIN://history"))
-        ) {
-            HistoryPage(navController)
-        }
-
-        composable<Destination.Notification>(
-            deepLinks = listOf(navDeepLink<Destination.Notification>(basePath = "$TB_LITE_DOMAIN://notifications"))
-        ) { backStackEntry ->
-            val type = backStackEntry.toRoute<Destination.Notification>().type
-            NotificationsPage(initialPage = NotificationsType.entries[type], navigator = navController)
-        }
-
-        animatedComposable<Destination.Forum>(
-            deepLinks = listOf(navDeepLink<Destination.Forum>(basePath = "$TB_LITE_DOMAIN://forum"))
-        ) { backStackEntry ->
-            backStackEntry.toRoute<Destination.Forum>().run {
-                ForumPage(forumName, avatarUrl = avatar, transitionKey, navigator = navController)
-            }
-        }
-
-        composable<Destination.ForumDetail> { backStackEntry ->
-            ForumDetailPage(
-                onBack = navController::navigateUp,
-                onManagerClicked = { navController.navigate(Destination.UserProfile(uid = it)) }
-            )
-        }
-
-        animatedComposable<Destination.ForumRuleDetail> { backStackEntry ->
-            ForumRuleDetailPage(navController)
-        }
-
-        animatedComposable<Destination.ForumSearchPost> { backStackEntry ->
-            val params = backStackEntry.toRoute<Destination.ForumSearchPost>()
-            ForumSearchPostPage(params.forumName, navController)
-        }
-
-        animatedComposable<Destination.Thread>(
-            typeMap = mapOf(typeOf<ThreadFrom?>() to navTypeOf<ThreadFrom?>(isNullableAllowed = true))
-        ) { backStackEntry ->
-            with(backStackEntry.toRoute<Destination.Thread>()) {
-                val vm: ThreadViewModel = hiltViewModel()
-                ThreadPage(threadId, postId, from, navController, vm)
-            }
-        }
-
-        animatedComposable<Destination.ThreadStore>(
-            deepLinks = listOf(navDeepLink<Destination.ThreadStore>(basePath = "$TB_LITE_DOMAIN://favorite"))
-        ) {
-            ThreadStorePage(navController)
-        }
-
-        animatedComposable<Destination.SubPosts> { backStackEntry ->
-            val params = backStackEntry.toRoute<Destination.SubPosts>()
-            if (params.isSheet) {
-                SubPostsSheetPage(params, navController)
-            } else {
-                SubPostsPage(params, navController)
-            }
-        }
-
-        composable<Destination.HotTopicList> {
-            HotTopicListPage(navigator = navController)
-        }
-
-        composable<Destination.HotTopicDetail> {
-            TopicDetailPage(navigator = navController)
-        }
-
-        composable<Destination.Login> {
-            LoginPage(navController) {
-                if (navController.previousBackStackEntry == null) {
-                    navController.navigate(Destination.Main) {
-                        popUpTo(navController.graph.id) { inclusive = true }
-                    }
-                } else {
-                    navController.navigateUp()
-                }
-            }
-        }
-
-        animatedComposable<Destination.Search>(
-            deepLinks = listOf(navDeepLink<Destination.Search>(basePath = "$TB_LITE_DOMAIN://search"))
-        ) {
-            SearchPage(navController)
-        }
-
-        animatedComposable<Destination.UserFollowList> { backStackEntry ->
-            val params = backStackEntry.toRoute<Destination.UserFollowList>()
-            FollowListPage(uid = params.uid, navController)
-        }
-
-        animatedComposable<Destination.UserFansList> { backStackEntry ->
-            val params = backStackEntry.toRoute<Destination.UserFansList>()
-            FansListPage(uid = params.uid, navController)
-        }
-
-        animatedComposable<Destination.UserProfile> { backStackEntry ->
-            backStackEntry.toRoute<Destination.UserProfile>().run {
-                CompositionLocalProvider(LocalVideoPreviewState provides null) {
-                    UserProfilePage(uid, avatar, nickname, username, transitionKey, navController, showPostsTab)
-                }
-            }
-        }
-
-        composable<Destination.WebView> { backStackEntry ->
-            val params = backStackEntry.toRoute<Destination.WebView>()
-            WebViewPage(params.initialUrl, params.customClient, navController)
-        }
-
-        navigation<Destination.Settings>(startDestination = SettingsDestination.Settings) {
-            settingsGraph(navController, settingsRepo)
-        }
-
-        composable<Destination.CopyText> { backStackEntry ->
-            val params = backStackEntry.toRoute<Destination.CopyText>()
-            CopyTextDialogPage(text = params.text, onBack = navController::navigateUp)
-        }
-
-        // Bug: new MD3 ModalBottomSheet breaks our reply panel animation
-        // bottomSheet<Destination.Reply> { backStackEntry ->
-        dialog<Destination.Reply>(
-            dialogProperties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) { backStackEntry ->
-            val params = backStackEntry.toRoute<Destination.Reply>()
-            ReplyPageBottomSheet(params, navController::navigateUp)
-        }
-
-        composable<Destination.Welcome> {
-            WelcomeScreen(navController)
-        }
-    }
-}
-
-/**
- * Add the [Composable] to the [NavGraphBuilder]
- *
- * @param T route from a [KClass] for the destination
- * @param typeMap map of destination arguments' kotlin type [KType] to its respective custom
- *   [NavType]. May be empty if [T] does not use custom NavTypes.
- * @param deepLinks list of deep links to associate with the destinations
- * @param enterTransition callback to determine the destination's enter transition
- * @param exitTransition callback to determine the destination's exit transition
- * @param popEnterTransition callback to determine the destination's popEnter transition
- * @param popExitTransition callback to determine the destination's popExit transition
- * @param sizeTransform callback to determine the destination's sizeTransform.
- * @param content composable for the destination
- */
-context(sharedTransitionScope: SharedTransitionScope?)
-private inline fun <reified T : Any> NavGraphBuilder.animatedComposable(
-    typeMap: Map<KType, @JvmSuppressWildcards NavType<*>> = emptyMap(),
-    deepLinks: List<NavDeepLink> = emptyList(),
-    noinline enterTransition:
-        (AnimatedContentTransitionScope<NavBackStackEntry>.() -> @JvmSuppressWildcards
-            EnterTransition?)? =
-        null,
-    noinline exitTransition:
-        (AnimatedContentTransitionScope<NavBackStackEntry>.() -> @JvmSuppressWildcards
-            ExitTransition?)? =
-        null,
-    noinline popEnterTransition:
-        (AnimatedContentTransitionScope<NavBackStackEntry>.() -> @JvmSuppressWildcards
-            EnterTransition?)? =
-        enterTransition,
-    noinline popExitTransition:
-        (AnimatedContentTransitionScope<NavBackStackEntry>.() -> @JvmSuppressWildcards
-            ExitTransition?)? =
-        exitTransition,
-    noinline sizeTransform:
-        (AnimatedContentTransitionScope<NavBackStackEntry>.() -> @JvmSuppressWildcards
-            SizeTransform?)? =
-        null,
-    noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit
-) {
-    destination(
-        ComposeNavigatorDestinationBuilder(
-            provider[ComposeNavigator::class],
-            T::class,
-            typeMap
-        ) { backStackEntry ->
-            if (sharedTransitionScope != null && !LocalUISettings.current.reduceMotion) {
-                CompositionLocalProvider(
-                    LocalAnimatedVisibilityScope provides this@ComposeNavigatorDestinationBuilder,
-                    LocalSharedTransitionScope provides sharedTransitionScope,
+        CompositionLocalProvider(LocalThreadOpener provides openThread) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .weight(if (paneOpen) 1f - SUPPORTING_PANE_FRACTION else 1f)
+                        .fillMaxHeight()
                 ) {
-                    content(backStackEntry)
+                    NavDisplay(
+                        backStack = backStack,
+                        onBack = { navigator.navigateUp() },
+                        effects = NavDisplayEffects(
+                            // Expansion uses this only while moving; settled pages are unclipped.
+                            cornerClipRadius = navCornerClipRadius,
+                            cornerClipMode = NavCornerClipMode.All,
+                            backdropColor = MiuixTheme.colorScheme.surface,
+                        ),
+                    ) {
+                        allDestinations(
+                            navigator = navigator,
+                            settingsRepo = settingsRepo,
+                            isMainOnTop = { backStack.lastOrNull() is Destination.Main },
+                        )
+                    }
                 }
-            } else {
-                content(backStackEntry)
+
+                if (supportsSupportingPane) {
+                    if (paneOpen) {
+                        VerticalDivider(
+                            modifier = Modifier.fillMaxHeight(),
+                            thickness = 1.dp,
+                            color = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.6f),
+                        )
+                    }
+                    // 右栏一直参与组合：宿主先挂上，点击时才能直接压栈；关闭时权重近似 0。
+                    Box(
+                        modifier = Modifier
+                            .weight(if (paneOpen) SUPPORTING_PANE_FRACTION else 0.0001f)
+                            .fillMaxHeight()
+                            .graphicsLayer { alpha = paneAlpha }
+                    ) {
+                        CompositionLocalProvider(LocalSharedElementsEnabled provides false) {
+                            BoxWithConstraints {
+                                val paneSizeClass = remember(maxWidth, maxHeight) {
+                                    WindowSizeClass.compute(
+                                        maxWidth.value.coerceAtLeast(1f),
+                                        maxHeight.value.coerceAtLeast(1f),
+                                    )
+                                }
+                                CompositionLocalProvider(LocalPaneWindowSizeClass provides paneSizeClass) {
+                                    NavDisplay(
+                                        backStack = paneBackStack,
+                                        onBack = { paneNavigator.navigateUp() },
+                                        effects = NavDisplayEffects(
+                                            // The pane is an interior surface, not the full screen, so the
+                                            // official rule keeps its moving frame square: screen-corner
+                                            // clipping is reserved for full-window hosts.
+                                            cornerClipMode = NavCornerClipMode.All,
+                                            backdropColor = MiuixTheme.colorScheme.surface,
+                                        ),
+                                    ) {
+                                        allDestinations(paneNavigator, settingsRepo)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
-        .apply {
-            deepLinks.forEach { deepLink -> deepLink(deepLink) }
-            this.enterTransition = enterTransition
-            this.exitTransition = exitTransition
-            this.popEnterTransition = popEnterTransition
-            this.popExitTransition = popExitTransition
-            this.sizeTransform = sizeTransform
-        }
-    )
+    }
 }

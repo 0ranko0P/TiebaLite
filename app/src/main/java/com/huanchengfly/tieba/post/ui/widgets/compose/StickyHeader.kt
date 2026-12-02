@@ -9,13 +9,13 @@ import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarColors
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -50,7 +50,7 @@ fun StickyHeaderOverlay(state: LazyListState, header: @Composable () -> Unit) {
  * Workaround to ignore padding top changes when using [StickyHeaderOverlay].
  * */
 @Composable
-fun PaddingValues.fixedTopBarPadding(topBarHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight): PaddingValues {
+fun PaddingValues.fixedTopBarPadding(topBarHeight: Dp = MiuixTopBarRowHeight): PaddingValues {
     if (!useStickyHeaderWorkaround()) return this
 
     val statusBarWindowInsets = WindowInsets.statusBars
@@ -86,6 +86,18 @@ fun Modifier.stickyHeaderBackground(
             }
             drawRect(color)
         }
+    }
+}
+/**
+ * 用固定底色铺满粘性头，用于不希望跟着顶栏一起变灰的列表行（如帖子页的功能栏）。
+ *
+ * 顶栏的容器色（[TopAppBarColors.containerColor] / [TopAppBarColors.scrolledContainerColor]）
+ * 默认取 surfaceContainer，比页面底色深一档；铺在功能栏下面时就会和上下白底之间多出一条灰带。
+ * 传入页面自身的底色即可让这一行与内容无缝相连。
+ * */
+fun Modifier.stickyHeaderBackground(color: Color): Modifier {
+    return this.drawWithCache {
+        onDrawBehind { drawRect(color) }
     }
 }
 

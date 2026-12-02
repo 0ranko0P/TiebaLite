@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.components.dialogs
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import android.Manifest
 import android.app.Activity
 import android.app.Dialog
@@ -18,15 +19,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Android
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.FileOpen
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.preferencesDataStore
@@ -104,7 +101,7 @@ class WebPermissionDialog<Result>(): ResultDialog<Result>() {
 
     @Composable
     override fun ContentView() {
-        val colorScheme = MaterialTheme.colorScheme
+        val colorScheme = MiuixTheme.colorScheme
         val hideRetainBox = permission is File || permission is APP
 
         Column(
@@ -131,13 +128,13 @@ class WebPermissionDialog<Result>(): ResultDialog<Result>() {
             ) {
                 if (!hideRetainBox) {
                     Checkbox(
-                        checked = retainPermission,
-                        onCheckedChange = { retainPermission = it }
+                        state = ToggleableState(retainPermission),
+                        onClick = { retainPermission = !retainPermission }
                     )
 
                     Text(
                         text = stringResource(R.string.title_not_ask),
-                        style = MaterialTheme.typography.labelLarge
+                        style = MiuixTheme.textStyles.footnote1
                     )
                 }
 
@@ -231,10 +228,10 @@ class WebPermissionDialog<Result>(): ResultDialog<Result>() {
             class File(val intent: Intent): WebPermission<ActivityResult>(ordinal = 3)
 
             fun getIcon(): ImageVector = when(this) {
-                is LOCATION -> Icons.Rounded.LocationOn
-                is APP -> Icons.Rounded.Android
-                is CLIPBOARD -> Icons.Rounded.ContentPaste
-                is File -> Icons.Rounded.FileOpen
+                is LOCATION -> AppIcons.Location
+                is APP -> AppIcons.Phone
+                is CLIPBOARD -> AppIcons.Paste
+                is File -> AppIcons.Document
             }
 
             fun toKey(host: String): String {

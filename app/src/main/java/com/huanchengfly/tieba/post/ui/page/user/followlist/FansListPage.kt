@@ -1,13 +1,11 @@
 package com.huanchengfly.tieba.post.ui.page.user.followlist
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -16,7 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
@@ -33,14 +31,12 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.LocalAccount
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixPinnedScrollBehavior
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
 
 @Composable
 fun FansListPage(
     uid: Long = 0,
-    navigator: NavController,
-    viewModel: FansListViewModel = hiltViewModel(),
+    navigator: AppNavigator,
+    viewModel: FansListViewModel,
 ) {
     val showActions = (uid == 0L || uid == LocalAccount.current?.uid)
     val lazyListState = rememberLazyListState()
@@ -75,7 +71,7 @@ fun FansListPage(
                         menuContent = {
                             TextIconMenuItem(
                                 text = stringResource(R.string.btn_refresh),
-                                icon = MiuixIcons.Refresh
+                                icon = AppIcons.Refresh
                             ) {
                                 lazyListState.requestScrollToItem(0)
                                 scrollBehavior.state.contentOffset = 0f
@@ -84,16 +80,13 @@ fun FansListPage(
 
                             TextIconMenuItem(
                                 text = stringResource(R.string.btn_back_to_top),
-                                icon = Icons.Rounded.VerticalAlignTop,
+                                icon = AppIcons.PageUp,
                                 onClick = {
                                     lazyListState.requestScrollToItem(0)
                                     scrollBehavior.state.contentOffset = 0f
                                 }
                             )
                         },
-                        triggerShape = CircleShape,
-                        triggerIcon = Icons.Rounded.MoreVert,
-                        triggerContentDescription = stringResource(id = R.string.btn_more),
                         content = MoreMenuItem,
                     )
                 },

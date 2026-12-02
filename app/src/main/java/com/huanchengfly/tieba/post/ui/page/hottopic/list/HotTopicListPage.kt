@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.hottopic.list
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,12 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.topicList.NewTopicList
 import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
@@ -46,11 +46,8 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.BebasFamily
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.explore.hot.TopicTag
 import com.huanchengfly.tieba.post.ui.utils.rememberScrollOrientationConnection
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.miuix.SquircleCornerRadius
-import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
-import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarPaged
+import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixScaffoldBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultBackToTopFAB
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
@@ -62,26 +59,23 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 private fun TopicImage(
     index: Int,
     imageUri: String
 ) {
-    val boxModifier = if (index < 3) {
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(2.39f)
-            .squircleClip(SquircleCornerRadius.Medium)
-    } else {
-        Modifier
+    Box(
+        modifier = Modifier
             .size(Sizes.Medium)
             .aspectRatio(1f)
             .squircleClip(SquircleCornerRadius.ExtraSmall)
-    }
-    Box(
-        modifier = boxModifier
     ) {
         NetworkImage(
             modifier = Modifier.fillMaxSize(),
@@ -110,7 +104,6 @@ private fun TopicImage(
 
 @Composable
 private fun TopicBody(
-    index: Int,
     item: NewTopicList
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -131,7 +124,7 @@ private fun TopicBody(
         }
         Text(
             text = item.topic_desc,
-            maxLines = if (index < 3) 3 else 1,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyMedium
         )
@@ -160,29 +153,29 @@ private fun HotTopicList(
     ) {
         val lazyListState = rememberLazyListState()
         val scrollOrientationConnection = rememberScrollOrientationConnection()
-        val barBackdrop = rememberMiuixBarBackdrop()
+        val scrollBehavior = MiuixScrollBehavior()
 
         MyScaffold(
             topBar = {
-                TopAppBarPaged(
-                    title = {
-                        Text(text = stringResource(id = R.string.title_hot_message_list))
-                    },
-                    titleHorizontalAlignment = Alignment.CenterHorizontally,
+                GlassTopAppBar(
+                    title = stringResource(id = R.string.title_hot_message_list),
+                    progressiveBlur = true,
+                    backdrop = rememberMiuixScaffoldBackdrop(),
+                    scrollBehavior = scrollBehavior,
                     navigationIcon = {
-                        BackNavigationIcon(onBackPressed = navigateUp)
+                        GlassIconButton(onClick = navigateUp) {
+                            Icon(
+                                imageVector = AppIcons.ChevronBackward,
+                                contentDescription = stringResource(id = R.string.button_back),
+                                tint = MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
                     },
-                    // Counterweight matching the back button so the centered title stays on the
-                    // true screen center
-                    actions = {
-                        Spacer(modifier = Modifier.width(48.dp))
-                    },
-                    backdrop = barBackdrop,
                 )
             },
             floatingActionButton = {
                 val fabVisible by remember {
-                    derivedStateOf { lazyListState.canScrollBackward && scrollOrientationConnection.isScrollingForward }
+                    derivedStateOf { lazyListState.canScrollBackward && !lazyListState.isScrollInProgress }
                 }
                 DefaultBackToTopFAB(visible = fabVisible) {
                     coroutineScope.launch {
@@ -191,13 +184,8 @@ private fun HotTopicList(
                 }
             },
         ) { contentPaddings ->
-            // FULL-WIDTH blur capture — same rule as `ThreadPage`/`ExplorePage`. `Container` narrows
-            // its child to a centred column on wide screens (75% once the window is expanded, i.e.
-            // any landscape phone), while the app bar's progressive-blur band spans the whole screen
-            // width; a capture attached inside `Container` would be narrower than the band and
-            // `progressiveTextureBlur`'s shader would clamp out-of-bounds samples to the capture's
-            // edge, smearing the column's edge colour across the margins as flat slabs.
-            Box(modifier = Modifier.fillMaxWidth().miuixLayerBackdrop(barBackdrop)) {
+            // MyScaffold already records this full-width page into the same Backdrop used by
+            // GlassTopAppBar. Do not record that Backdrop again inside its own content.
             Container {
                 PullToRefreshBox(
                     modifier = Modifier
@@ -208,7 +196,10 @@ private fun HotTopicList(
                     contentPadding = contentPaddings,
                 ) {
                     MyLazyColumn(
-                        modifier = Modifier.nestedScroll(connection = scrollOrientationConnection),
+                        state = lazyListState,
+                        modifier = Modifier
+                            .nestedScroll(connection = scrollOrientationConnection)
+                            .nestedScroll(scrollBehavior.nestedScrollConnection),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         contentPadding = contentPaddings,
                     ) {
@@ -225,35 +216,21 @@ private fun HotTopicList(
                             // Each topic gets the same Miuix card surface the feed uses, so the topic
                             // ranking reads as one visual family with the rest of the app.
                             Card(modifier = Modifier.fillMaxWidth()) {
-                                if (index < 3) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable(onClick = topicClickedListener)
-                                            .padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        TopicImage(index = index, imageUri = item.topic_image)
-                                        TopicBody(index = index, item = item)
-                                    }
-                                } else {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable(onClick = topicClickedListener)
-                                            .padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        TopicImage(index = index, imageUri = item.topic_image)
-                                        TopicBody(index = index, item = item)
-                                    }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(onClick = topicClickedListener)
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    TopicImage(index = index, imageUri = item.topic_image)
+                                    TopicBody(item = item)
                                 }
                             }
                         }
                     }
                 }
-            }
             }
         }
     }
@@ -262,7 +239,7 @@ private fun HotTopicList(
 @Composable
 fun HotTopicListPage(
     viewModel: HotTopicListViewModel = hiltViewModel<HotTopicListViewModel>(),
-    navigator: NavController
+    navigator: AppNavigator
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 

@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.user
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -11,6 +12,9 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -27,54 +31,65 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material.icons.rounded.Warning
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import com.huanchengfly.tieba.post.ui.miuix.AppSegmentedTabRow
+import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.VerticalDivider
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.minimumInteractiveComponentSize
+import com.huanchengfly.tieba.post.theme.ProvideMiuixTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.LaunchedEffect
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -88,7 +103,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
@@ -96,8 +111,12 @@ import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.models.database.UserProfile
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.miuix.MiuixProgressiveBlurBar
+import com.huanchengfly.tieba.post.ui.miuix.ProvideRecordingBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixScaffoldBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.huanchengfly.tieba.post.ui.common.LocalAnimatedVisibilityScope
 import com.huanchengfly.tieba.post.ui.common.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.ui.common.animateEnterExit
@@ -115,26 +134,26 @@ import com.huanchengfly.tieba.post.ui.page.user.edit.EditProfileActivity
 import com.huanchengfly.tieba.post.ui.page.user.likeforum.UserLikeForumPage
 import com.huanchengfly.tieba.post.ui.page.user.post.UserPostPage
 import com.huanchengfly.tieba.post.ui.page.user.thread.UserThreadPage
-import com.huanchengfly.tieba.post.ui.widgets.compose.AlertDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import com.huanchengfly.tieba.post.ui.miuix.GlassTopBarScrollIcon
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarPaged
-import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.staticTopBarHeight
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MoreMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.PositiveButton
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Hide
-import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
 import com.huanchengfly.tieba.post.ui.widgets.compose.placeholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
@@ -142,7 +161,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPagerListStates
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPagerStaggeredGridStates
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.DefaultLoadingScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.MiuixTabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreenScope
 import com.huanchengfly.tieba.post.utils.LocalAccount
@@ -185,9 +203,9 @@ fun UserProfilePage(
     nickname: String?,
     username: String?,
     transitionKey: String?,
-    navigator: NavController,
+    navigator: AppNavigator,
     showPostsTab: Boolean = false,
-    viewModel: UserProfileViewModel = hiltViewModel(),
+    viewModel: UserProfileViewModel,
 ) {
     val context = LocalContext.current
     val onBack: () -> Unit = navigator::navigateUp
@@ -219,6 +237,10 @@ fun UserProfilePage(
         isLoading = uiState.isRefreshing || uiState.userProfile == null,
         error = uiState.error,
         onReload = viewModel::onRefresh,
+        // The loading page already draws an edge-to-edge background and its TopAppBar applies the
+        // status-bar inset. StateScreen's default systemBars padding would inset the entire page a
+        // second time, exposing the previous page above and below it during navigation.
+        screenPadding = PaddingValues.Zero,
         loadingScreen = {
             LoadingScreen(
                 modifier = Modifier,
@@ -277,21 +299,40 @@ fun UserProfilePage(
         val lazyListStates = rememberPagerListStates(tabs.size)
         // 帖子/回贴 are thread feeds and run on staggered grids; 关注吧 stays a plain list.
         val lazyGridStates = rememberPagerStaggeredGridStates(tabs.size)
+
+        // 竖屏：表头（资料卡 + 标签行）作为每页列表的首个 item 随列表滚动——经典个人页
+        // 形态，位置与列表天然同步。旧的"悬浮表头 + dispatchRawDelta/onPostScroll 双路
+        // 手工同步"在换页与惯性时会与各页列表位置脱钩，出现两份内容的重影。
+        // 标签行玻璃采一层纯页面底色（列表项内不能采含自己的整层录制层 → 自引用崩溃）。
+        // 资料卡（身份/统计/简介）是每页列表的首个 item：滚动时滑进玻璃顶栏下，
+        // 被顶栏的渐进模糊吃掉（官方 Glass 页形态）。标签行钉在顶栏里（见 profileTopBar）。
+        val profileHeader: @Composable () -> Unit = {
+            // 不再额外加 horizontal padding：各页列表的 contentPadding 已有 16dp 内缩，
+            // 双层叠加会让资料卡比列表项窄一圈（与下方吧卡片不同宽）。
+            ProfileHeaderBlock(
+                profile = userProfile,
+                block = blockState,
+                transitionKey = transitionKey,
+                onNavigateFollowList = onNavigateFollowList,
+                onNavigateFansList = onNavigateFansList,
+                onAppealClicked = onAppealClicked,
+            )
+        }
         val pagerContents: List<@Composable (Boolean, PaddingValues) -> Unit> = tabs.mapIndexed { i, (tab, _) ->
             { fluid: Boolean, contentPadding: PaddingValues ->
                 val lazyListState = lazyListStates[i]
                 val lazyGridState = lazyGridStates[i]
                 when (tab) {
-                    Tab.THREADS -> UserThreadPage(uid, fluid, lazyGridState, contentPadding)
+                    Tab.THREADS -> UserThreadPage(uid, fluid, lazyGridState, contentPadding, header = profileHeader)
 
-                    Tab.POSTS -> UserPostPage(uid, fluid, lazyGridState, contentPadding)
+                    Tab.POSTS -> UserPostPage(uid, fluid, lazyGridState, contentPadding, header = profileHeader)
 
                     Tab.FORUMS -> when {
                         !isSelf && userProfile.privateForum -> UserPageHide(hiddenTab = tab)
 
                         userProfile.forum == 0 -> UserPageEmpty()
 
-                        else -> UserLikeForumPage(uid, fluid, lazyListState, contentPadding)
+                        else -> UserLikeForumPage(uid, fluid, lazyListState, contentPadding, header = profileHeader)
                     }
                 }
             }
@@ -302,7 +343,8 @@ fun UserProfilePage(
         val movablePager = movableContentOf<Modifier, Boolean, PaddingValues> { modifier, fluid, contentPadding ->
             HorizontalPager(
                 pagerState,
-                (Modifier.fillMaxSize() then modifier).miuixLayerBackdrop(barBackdrop),
+                (Modifier.fillMaxSize() then modifier)
+                    .miuixLayerBackdrop(barBackdrop),
                 key = { it },
             ) {
                 ProvideNavigator(navigator) {
@@ -317,6 +359,12 @@ fun UserProfilePage(
         val scrollBehavior = MiuixScrollBehavior(
             state = rememberTopAppBarState(initialHeightOffsetLimit = 0f),
         )
+
+        // —— 竖屏：官方 Glass 顶栏形态 ——
+        // GlassTopAppBar：大标题昵称随滚动收进紧凑标题（官方 largeTitle 收起 + 模糊），
+        // 玻璃标签行钉在 bottomContent（单份、官方动效）；资料卡进各页列表，滑到栏下
+        // 被渐进模糊吃掉。无任何手写滚动同步。
+
         val onActionClicked = {
             when {
                 isSelf -> context.goToActivity<EditProfileActivity>()
@@ -327,107 +375,129 @@ fun UserProfilePage(
             }
         }.takeUnless { uiState.isRefreshing || account == null }
 
-        MyScaffold(
-            topBar = {
-                TopAppBarPaged(
-                    title = {},
-                    navigationIcon = { AnimatedBackButton(onBackPressed = onBack) },
-                    actions = {
-                        if (uiState.isRequestingFollow) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.minimumInteractiveComponentSize(),
-                                strokeWidth = 2.5.dp
-                            )
-                        } else if (onActionClicked != null) {
-                            TextButton(onClick = onActionClicked) {
-                                Text(
-                                    text = when {
-                                        isSelf -> stringResource(id = R.string.menu_edit_info)
-                                        userProfile.following -> stringResource(id = R.string.button_unfollow)
-                                        else -> stringResource(id = R.string.button_follow)
-                                    }
-                                )
-                            }
-                        }
-
-                        ClickMenu(
-                            menuContent = {
-                                TextMenuItem(
-                                    text = R.string.btn_refresh,
-                                    onClick = viewModel::onRefresh
-                                )
-                                if (!isSelf) {
-                                    val isInBlackList = blockState == UserBlockState.Blacklisted
-                                    val isInWhiteList = blockState == UserBlockState.Whitelisted
-                                    TextMenuItem (
-                                        text = if (isInBlackList) R.string.title_remove_black else R.string.title_add_black,
-                                        onClick = viewModel::onUserBlacklisted
-                                    )
-                                    TextMenuItem(
-                                        text = if (isInWhiteList) R.string.title_remove_white else R.string.title_add_white,
-                                        onClick = viewModel::onUserWhitelisted
-                                    )
-                                    if (permList != null) {
-                                        TextMenuItem(text = R.string.menu_ban_user, onClick = permissionDialogState::show)
-                                    }
-                                }
-                            },
-                            triggerShape = CircleShape,
-                            triggerIcon = Icons.Rounded.MoreVert,
-                            triggerContentDescription = stringResource(id = R.string.btn_more),
-                            content = MoreMenuItem,
+        // 顶栏只保留标题行。竖屏下它不再占据 Scaffold 的 topBar 槽，而是叠在内容层之上：
+        // 资料卡因此可以滑进栏下面，由渐进模糊吃掉。放进槽里时资料卡属于栏自己的子树，
+        // 模糊层采不到自己的兄弟内容，只能被硬边裁掉——这正是"滑到底才有模糊"的成因。
+        // 顶栏采样 Scaffold 的全屏捕获（栏本身在录制层之外，不会自引用）。
+        // 页面自建的 rememberMiuixBarBackdrop 在这里只用于列表层，供标签行玻璃采样。
+        val profileTopBar: @Composable () -> Unit = {
+            val barBlurBackdrop = rememberMiuixScaffoldBackdrop()
+            val barScope = rememberCoroutineScope()
+            GlassTopAppBar(
+                title = userProfile.nickname ?: userProfile.name,
+                largeTitle = userProfile.nickname ?: userProfile.name,
+                progressiveBlur = true,
+                backdrop = barBlurBackdrop,
+                scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    AnimatedBackButton(
+                        onBackPressed = onBack,
+                        isContentScrolled = { scrollBehavior.state.contentOffset < 0f },
+                        backdrop = barBlurBackdrop,
+                    )
+                },
+                actions = {
+                    if (uiState.isRequestingFollow) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.sizeIn(minWidth = 40.dp, minHeight = 40.dp),
+                            strokeWidth = 2.5.dp
                         )
-                    },
-                    backdrop = barBackdrop,
-                ) {
-                    if (!contentLandscapeLayout) {
-                        // The header cards sit between the title row and the tab row, inside the
-                        // blurred bar region, and collapse away as a list scrolls up
-                        Box(
-                            modifier = Modifier
-                                // clip wraps the layout node: the clip region follows the
-                                // shrunken bounds, so slid-away content is cut at the bar edge
-                                .clipToBounds()
-                                .layout { measurable, constraints ->
-                                    val placeable = measurable.measure(constraints)
-                                    val collapsed = (-scrollBehavior.state.heightOffset)
-                                        .roundToInt()
-                                        .coerceIn(0, placeable.height)
-                                    layout(placeable.width, placeable.height - collapsed) {
-                                        placeable.placeRelative(0, -collapsed)
-                                    }
-                                }
-                        ) {
-                            // onSizeChanged observes the NATURAL height here (inside the collapsing
-                            // node): observing the shrunken outer size would feed back into
-                            // heightOffsetLimit and make the header jitter mid-collapse
-                            Column(
-                                modifier = Modifier.onSizeChanged {
-                                    scrollBehavior.state.heightOffsetLimit = -it.height.toFloat()
-                                },
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                ProfileHeaderBlock(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    profile = userProfile,
-                                    block = blockState,
-                                    transitionKey = transitionKey,
-                                    onNavigateFollowList = onNavigateFollowList,
-                                    onNavigateFansList = onNavigateFansList,
-                                    onAppealClicked = onAppealClicked,
-                                )
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                // Inside the collapsing header so it scrolls away with it
-                                // instead of floating over the feed. Landscape renders its own
-                                // copy in the content column.
-                                UserProfileTabRow(tabs, pagerState, backdrop = barBackdrop)
-                            }
-                        }
+                    } else if (onActionClicked != null && !isSelf) {
+                        // 自己主页的「编辑资料」挪进 ⋮ 菜单；关注/取消关注仍是顶栏动作
+                        TextButton(
+                            text = if (userProfile.following) {
+                                stringResource(id = R.string.button_unfollow)
+                            } else {
+                                stringResource(id = R.string.button_follow)
+                            },
+                            onClick = onActionClicked
+                        )
                     }
-                }
-            },
+
+                    ClickMenu(
+                        menuContent = {
+                            TextMenuItem(
+                                text = R.string.btn_refresh,
+                                onClick = viewModel::onRefresh
+                            )
+                            if (isSelf && onActionClicked != null) {
+                                TextMenuItem(
+                                    text = R.string.menu_edit_info,
+                                    onClick = onActionClicked
+                                )
+                            }
+                            if (!isSelf) {
+                                if (account != null) {
+                                    TextMenuItem(
+                                        text = R.string.chat_send_message,
+                                        onClick = {
+                                            navigator.navigate(
+                                                Destination.Chat(
+                                                    peerUid = uid,
+                                                    peerName = userProfile.nickname ?: userProfile.name,
+                                                    peerPortrait = userProfile.portrait,
+                                                )
+                                            )
+                                        }
+                                    )
+                                }
+                                val isInBlackList = blockState == UserBlockState.Blacklisted
+                                val isInWhiteList = blockState == UserBlockState.Whitelisted
+                                TextMenuItem (
+                                    text = if (isInBlackList) R.string.title_remove_black else R.string.title_add_black,
+                                    onClick = viewModel::onUserBlacklisted
+                                )
+                                TextMenuItem(
+                                    text = if (isInWhiteList) R.string.title_remove_white else R.string.title_add_white,
+                                    onClick = viewModel::onUserWhitelisted
+                                )
+                                if (permList != null) {
+                                    TextMenuItem(text = R.string.menu_ban_user, onClick = permissionDialogState::show)
+                                }
+                            }
+                        },
+                        glassBackdrop = barBlurBackdrop,
+                        isContentScrolled = { scrollBehavior.state.contentOffset < 0f },
+                        content = MoreMenuItem,
+                    )
+                },
+                bottomContent = {
+                    // 官方玻璃标签行：钉在顶栏 bottomContent，玻璃采样走 GlassTopAppBar
+                    // 自己的 context（栏内自带 backdrop 与模糊，无需页面层传参）。
+                    // AGSL 不可用的设备回退官方 miuix-ui TabRow 平面态。
+                    val profileTabLabels = tabs.map { it.second }
+                    if (barBlurBackdrop != null) {
+                        GlassSegmentedTabRow(
+                            tabs = profileTabLabels,
+                            selectedIndex = pagerState.currentPage,
+                            onSelect = { i ->
+                                barScope.launch { pagerState.animateScrollToPage(i) }
+                            },
+                            backdrop = barBlurBackdrop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 8.dp),
+                        )
+                    } else {
+                        TabRow(
+                            tabs = profileTabLabels,
+                            selectedTabIndex = pagerState.currentPage,
+                            onTabSelected = { i ->
+                                barScope.launch { pagerState.animateScrollToPage(i) }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 8.dp),
+                        )
+                    }
+                },
+            )
+        }
+
+        MyScaffold(
+            topBar = { profileTopBar() },
             snackbarHostState = snackbarHostState,
         ) { paddingValues ->
             if (contentLandscapeLayout) {
@@ -445,6 +515,7 @@ fun UserProfilePage(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(0.5f)
+                                .overScrollVertical()
                                 .verticalScroll(rememberScrollState())
                                 .padding(
                                     start = 16.dp,
@@ -474,7 +545,7 @@ fun UserProfilePage(
                                 Modifier.fillMaxSize(),
                                 true,
                                 PaddingValues(
-                                    top = TabRowDefaults.TabRowHeight,
+                                    top = 40.dp, // GlassSegmentedTabRow 默认高度
                                     bottom = paddingValues.calculateBottomPadding(),
                                 ),
                             )
@@ -496,19 +567,18 @@ fun UserProfilePage(
                     }
                 }
             } else {
-                // Fullscreen pager: the lists start below the (dynamically padded) bar and slide
-                // under it once the header has collapsed, where the bar blurs them. The pager
-                // itself runs to the bottom edge so content scrolls behind the translucent
-                // navigation bar; the lists' content padding keeps the last row clear of it.
-                Box(modifier = Modifier.fillMaxSize()) {
-                    movablePager(
-                        Modifier
-                            .fillMaxSize()
-                            .nestedScroll(scrollBehavior.nestedScrollConnection),
-                        false,
-                        paddingValues,
-                    )
-                }
+                // 竖屏：资料卡在每页列表首 item，滚动时滑进玻璃顶栏下被渐进模糊吃掉；
+                // pager 挂 scrollBehavior 链，列表滚动驱动大标题收起。
+                movablePager(
+                    Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    false,
+                    PaddingValues(
+                        top = paddingValues.calculateTopPadding(),
+                        bottom = paddingValues.calculateBottomPadding(),
+                    ),
+                )
             }
         }
     }
@@ -516,8 +586,9 @@ fun UserProfilePage(
 
 /**
  * Static profile header, matching the "我的" page structure. The information is split across
- * three separate Miuix group cards to keep the layout airy: identity (avatar + names), stats,
- * and intro details.
+ * separate Miuix group cards to keep the layout airy: stats and intro details. The identity card
+ * (avatar + nickname) is intentionally gone — the Glass top bar's large title already shows the
+ * nickname right above the tab row, and keeping the card duplicated it directly below.
  */
 @Composable
 private fun ProfileHeaderBlock(
@@ -533,40 +604,6 @@ private fun ProfileHeaderBlock(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Identity card: large avatar with the names beside it
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                UserAvatar(
-                    modifier = Modifier.size(UserAvatarSize),
-                    avatar = remember { StringUtil.getBigAvatarUrl(profile.portrait) },
-                    uid = profile.uid,
-                    transitionKey = transitionKey,
-                )
-
-                Spacer(modifier = Modifier.width(20.dp))
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
-                        Nickname(
-                            nickname = profile.nickname ?: profile.name,
-                            transitionKey = transitionKey,
-                            block = block,
-                        )
-                    }
-
-                    if (profile.nickname != null && profile.name.isNotEmpty()) {
-                        Username(username = profile.name, transitionKey = transitionKey, block = block)
-                    }
-                }
-            }
-        }
-
         ProfileStatCard(
             profile = profile,
             onNavigateFollowList = onNavigateFollowList,
@@ -639,7 +676,7 @@ private fun ProfileStatCard(
                         .onNotNull(onClick) { clickable(onClick = it) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
+                    MiuixText(
                         text = value,
                         style = MiuixTheme.textStyles.title3,
                         maxLines = 1,
@@ -647,7 +684,7 @@ private fun ProfileStatCard(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    Text(
+                    MiuixText(
                         text = label,
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -663,14 +700,17 @@ private fun UserProfileTabRow(
     tabs: List<TabWithTitle>,
     pagerState: PagerState,
     modifier: Modifier = Modifier,
-    backdrop: LayerBackdrop? = null,
+    backdrop: Backdrop? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
 
-    MiuixTabRow(
-        tabs = tabs.map { it.second },
-        selectedTabIndex = pagerState.currentPage,
-        onTabSelected = { i ->
+    val profileTabs = tabs.map { it.second }
+    // 官方 miuix-glass GlassSegmentedTabRow（miuix 默认高度，与动态页同款）；AGSL 不可用时
+    // 回退官方 miuix-ui TabRow 平面态
+    AppSegmentedTabRow(
+        tabs = profileTabs,
+        selectedIndex = pagerState.currentPage,
+        onSelect = { i ->
             coroutineScope.launch {
                 if (abs(pagerState.currentPage - i) > 1) {
                     pagerState.scrollToPage(i)
@@ -679,11 +719,8 @@ private fun UserProfileTabRow(
                 }
             }
         },
-        // No fillMaxWidth: the row is sized to its content so the surrounding centred parent can
-        // centre the tabs. Forcing it to fill made the pills hug the leading edge instead.
-        modifier = modifier
-            .padding(horizontal = 16.dp),
         backdrop = backdrop,
+        modifier = modifier.padding(horizontal = 16.dp),
     )
 }
 
@@ -705,8 +742,13 @@ private fun UserAvatar(modifier: Modifier = Modifier, avatar: String?, uid: Long
 }
 
 @Composable
-private fun AnimatedBackButton(modifier: Modifier = Modifier, onBackPressed: () -> Unit) {
-    BackNavigationIcon(
+private fun AnimatedBackButton(
+    modifier: Modifier = Modifier,
+    onBackPressed: () -> Unit,
+    isContentScrolled: () -> Boolean,
+    backdrop: Backdrop? = null,
+) {
+    GlassTopBarScrollIcon(
         modifier = modifier.animateEnterExit(
             zIndexInOverlay = 0f,
             animatedVisibilityScope = LocalAnimatedVisibilityScope.current,
@@ -716,8 +758,16 @@ private fun AnimatedBackButton(modifier: Modifier = Modifier, onBackPressed: () 
                 animationSpec = tween(durationMillis = 150)
             ) + slideOutHorizontally { -it }
         ),
-        onBackPressed = onBackPressed
-    )
+        onClick = onBackPressed,
+        isContentScrolled = isContentScrolled,
+        backdrop = backdrop,
+    ) {
+        Icon(
+            imageVector = AppIcons.ChevronBackward,
+            contentDescription = stringResource(id = com.huanchengfly.tieba.post.R.string.button_back),
+            tint = MiuixTheme.colorScheme.onSurface,
+        )
+    }
 }
 
 @NonRestartableComposable
@@ -728,7 +778,7 @@ private fun NameText(
     block: UserBlockState = UserBlockState.None,
     style: TextStyle = LocalTextStyle.current
 ) {
-    Text(
+    MiuixText(
         text = name,
         modifier = modifier,
         color = MaterialTheme.colorScheme.onSurface,
@@ -782,9 +832,9 @@ private fun StatText(modifier: Modifier = Modifier, title: String, num: String) 
         verticalArrangement = Arrangement.spacedBy(2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text = title, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        MiuixText(text = title, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        Text(text = num, color = LocalContentColor.current, fontWeight = FontWeight.Bold)
+        MiuixText(text = num, color = LocalContentColor.current, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -800,12 +850,12 @@ private fun VerifiedText(modifier: Modifier = Modifier, verify: String) {
     ) {
         val tintColor = MaterialTheme.colorScheme.primary
         Icon(
-            imageVector = Icons.Rounded.Verified,
+            imageVector = AppIcons.SecurityStatus,
             contentDescription = null,
             modifier = Modifier.size(16.dp),
             tint = tintColor,
         )
-        Text(
+        MiuixText(
             text = verify,
             style = MaterialTheme.typography.bodyMedium,
             color = tintColor
@@ -865,7 +915,7 @@ private fun UserProfileDetail(
                 Username(username = profile.name, transitionKey = transitionKey, block = block)
             }
 
-            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+            ProvideMiuixTextStyle(MaterialTheme.typography.bodyMedium) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(
                         space = 8.dp,
@@ -901,18 +951,18 @@ private fun UserAccountBlockedTip(
     days: Int,
     onAppealClicked: (() -> Unit)? = null
 ) {
-    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+    ProvideMiuixTextStyle(MaterialTheme.typography.bodyMedium) {
         Row(
             modifier = modifier,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Rounded.Warning,
+                imageVector = AppIcons.Error,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = Color.Red,
             )
-            Text(
+            MiuixText(
                 text = if (days < 36500) {
                     stringResource(R.string.profile_account_blocked, days)
                 } else {
@@ -923,7 +973,7 @@ private fun UserAccountBlockedTip(
                 color = MaterialTheme.colorScheme.error,
             )
             if (onAppealClicked != null) {
-                Text(
+                MiuixText(
                     text = "申诉",
                     modifier = Modifier.clickableNoIndication(onClick = onAppealClicked),
                     textDecoration = TextDecoration.Underline,
@@ -952,7 +1002,7 @@ private fun UserIntro(
             UserAccountBlockedTip(days = profile.blockDays, onAppealClicked = onAppealClicked)
         }
 
-        Text(
+        MiuixText(
             text = profile.intro ?: stringResource(id = R.string.tip_no_intro),
             style = MaterialTheme.typography.bodyMedium,
             maxLines = if (landscape) Int.MAX_VALUE else 3,
@@ -985,7 +1035,7 @@ private fun UserIntro(
                 text = stringResource(id = R.string.text_profile_user_id, profile.tiebaUid),
                 appendIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
+                        imageVector = AppIcons.Copy,
                         contentDescription = stringResource(R.string.menu_copy)
                     )
                 },
@@ -1006,8 +1056,9 @@ private fun StateScreenScope.LoadingScreen(
     Column(
         modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
     ) {
-        TopAppBar(
-            title = {},
+        GlassTopAppBar(
+            title = "",
+            expandable = false,
             navigationIcon = { BackNavigationIcon(onBackPressed = onBack) },
         )
 
@@ -1025,14 +1076,14 @@ private fun UserPageHide(hiddenTab: Tab) {
             val hiddenText = remember {
                 context.getString(R.string.profile_title_hidden, hiddenTab.formatTitle(0, context))
             }
-            Text(text = hiddenText)
+            MiuixText(text = hiddenText)
         },
         modifier = Modifier.fillMaxSize(),
         image = {
             // MIUI-style outline glyph, matching `DefaultEmptyScreen`. The Lottie illustration was
             // not a Miuix asset, so it read as a foreign graphic in the middle of a Miuix page.
             Icon(
-                imageVector = MiuixIcons.Hide,
+                imageVector = AppIcons.Hide,
                 contentDescription = null, // Decorative: the title below already says it
                 modifier = Modifier.size(48.dp),
                 tint = MiuixTheme.colorScheme.onBackgroundVariant,
@@ -1044,13 +1095,13 @@ private fun UserPageHide(hiddenTab: Tab) {
 @Composable
 private fun UserPageEmpty() {
     TipScreen(
-        title = { Text(text = stringResource(id = R.string.title_empty)) },
+        title = { MiuixText(text = stringResource(id = R.string.title_empty)) },
         modifier = Modifier.fillMaxSize(),
         image = {
             // Same treatment as `UserPageHide` / `DefaultEmptyScreen`: a Miuix outline glyph
             // instead of the Lottie box illustration, which is not a Miuix asset.
             Icon(
-                imageVector = MiuixIcons.ListView,
+                imageVector = AppIcons.ListView,
                 contentDescription = null, // Decorative: the title below already says it
                 modifier = Modifier.size(48.dp),
                 tint = MiuixTheme.colorScheme.onBackgroundVariant,
@@ -1100,67 +1151,85 @@ private fun PermissionSettingDialog(
     // 维护对话框内部的临时状态
     var current by remember { mutableStateOf(initialPermissionList.copy()) }
 
-    AlertDialog(
-        modifier = modifier,
-        dialogState = dialogState,
-        dialogProperties = AnyPopDialogProperties(
-            direction = DirectionState.CENTER,
-            dismissOnBackPress = !isLoading, // 强控用户直到请求完成
-            dismissOnClickOutside = !isLoading,
-        ),
-        title = {
-            val titleRes = if (isLoading) R.string.dialog_ban_requesting else R.string.dialog_ban
-            Text(text = stringResource(titleRes))
+    GlassDialog(
+        show = dialogState.show,
+        onDismissRequest = {
+            // 强控用户直到请求完成
+            if (!isLoading) dialogState.show = false
         },
-        content = {
-            if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.padding(16.dp))
-                Text(stringResource(id = R.string.dialog_content_wait))
-            }
+        modifier = modifier,
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
+        title = stringResource(if (isLoading) R.string.dialog_ban_requesting else R.string.dialog_ban),
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+            MiuixText(stringResource(id = R.string.dialog_content_wait))
+        }
 
-            AnimatedVisibility(
-                visible = !isLoading,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
+        AnimatedVisibility(
+            visible = !isLoading,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            Column {
+                // 1. 禁止关注
+                SwitchPreference(
+                    checked = current.follow,
+                    title = R.string.ban_follow,
+                    leadingIcon = AppIcons.Prohibit,
+                    onCheckedChange = { current = current.copy(follow = it) }
+                )
+                // 2. 禁止互动
+                SwitchPreference(
+                    checked = current.interact,
+                    title = R.string.ban_interact,
+                    summary = R.string.ban_interact_summary,
+                    leadingIcon = AppIcons.Prohibit,
+                    onCheckedChange = { current = current.copy(interact = it) }
+                )
+                // 3. 禁止私信
+                SwitchPreference(
+                    checked = current.chat,
+                    title = R.string.ban_chat,
+                    leadingIcon = AppIcons.Prohibit,
+                    onCheckedChange = { current = current.copy(chat = it) }
+                )
+            }
+        }
+
+        if (!isLoading) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Column {
-                    // 1. 禁止关注
-                    SwitchPreference(
-                        checked = current.follow,
-                        title = R.string.ban_follow,
-                        leadingIcon = Icons.Outlined.Block,
-                        onCheckedChange = { current = current.copy(follow = it) }
+                GlassDialogButton(
+                    onClick = { dialogState.show = false },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    MiuixText(
+                        text = stringResource(R.string.button_cancel),
+                        style = MiuixTheme.textStyles.button,
                     )
-                    // 2. 禁止互动
-                    SwitchPreference(
-                        checked = current.interact,
-                        title = R.string.ban_interact,
-                        summary = R.string.ban_interact_summary,
-                        leadingIcon = Icons.Outlined.Block,
-                        onCheckedChange = { current = current.copy(interact = it) }
-                    )
-                    // 3. 禁止私信
-                    SwitchPreference(
-                        checked = current.chat,
-                        title = R.string.ban_chat,
-                        leadingIcon = Icons.Outlined.Block,
-                        onCheckedChange = { current = current.copy(chat = it) }
+                }
+                GlassDialogButton(
+                    onClick = {
+                        onConfirm(current)
+                        dialogState.show = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                    enabled = current != initialPermissionList,
+                ) {
+                    MiuixText(
+                        text = stringResource(R.string.button_sure),
+                        style = MiuixTheme.textStyles.button,
                     )
                 }
             }
-        },
-        buttons = {
-            if (isLoading) return@AlertDialog
-
-            DialogNegativeButton(text = stringResource(R.string.button_cancel))
-
-            PositiveButton(
-                text = stringResource(R.string.button_sure),
-                enabled = current != initialPermissionList,
-                onClick = { onConfirm(current) }
-            )
-        },
-    )
+        }
+    }
 }
 
 

@@ -2,9 +2,6 @@
 <resources>
     <string name="app_name">贴吧 Lite</string>
     <string name="activity_translucent">透明主题</string>
-    <string name="icon_new">新图标</string>
-    <string name="icon_new_invert">新图标（反色）</string>
-    <string name="icon_old">旧图标</string>
     <string name="title_notifications">消息</string>
     <string name="title_explore">动态</string>
     <string name="title_user">我</string>
@@ -28,6 +25,8 @@
     <string name="summary_app_link">允许浏览器跳转至贴吧Lite.\n单击此处打开应用设置</string>
     <string name="summary_clipboard_link">读取并打开剪贴板中的贴吧链接</string>
     <string name="title_settings">设置</string>
+    <string name="hint_search_settings">搜索设置项</string>
+    <string name="settings_search_no_results">未找到相关设置项</string>
     <string name="title_settings_custom">个性化</string>
     <string name="title_settings_privacy">隐私</string>
     <string name="tip_signed">已签</string>
@@ -64,8 +63,26 @@
     <string name="title_default">贴吧 Lite</string>
     <string name="title_my_collect">我的收藏</string>
     <string name="title_at_me">提到我的</string>
+    <!-- 顶栏四个页签放不下时的短标签 -->
+    <string name="title_at_me_short">提到</string>
+    <string name="title_agree_me">赞</string>
+    <string name="title_private_messages">私信</string>
+    <string name="chat_empty_title">暂无私信</string>
+    <string name="chat_empty_subtitle">吧友发来新私信后会显示在这里</string>
+    <string name="chat_empty_login_title">登录后查看私信</string>
+    <string name="chat_empty_login_subtitle">登录账号即可与吧友进行一对一文字交流</string>
+    <string name="chat_user_fallback">用户%1$s</string>
+    <string name="chat_input_hint">发私信…</string>
+    <string name="chat_connecting">私信连接中…</string>
+    <string name="chat_send_message">发送私信</string>
+    <string name="chat_message_read">已读</string>
+    <string name="toast_chat_send_failed">私信发送失败：%1$s</string>
+    <string name="text_liked_one">赞了你 · %1$s</string>
+    <string name="text_likes_me">等 %1$d 人赞了你 · %2$s</string>
+    <string name="text_liked_deleted">内容已删除</string>
     <string name="text_message_list_item_reply_my_thread">回复我的主题：%1$s</string>
     <string name="title_reply_me">回复我的</string>
+    <string name="title_reply_me_short">回复</string>
     <string name="title_send_to_desktop">发送到桌面</string>
     <string name="toast_send_to_desktop_success">已尝试发送快捷方式</string>
     <string name="toast_send_to_desktop_failed">快捷方式创建失败：%1$s</string>
@@ -186,7 +203,6 @@
     <string name="title_settings_default_sort_type">吧默认排序方式</string>
     <string name="toast_load_failed">加载失败</string>
     <string name="button_undo">撤销</string>
-    <string name="title_reduce_motion">减弱动态效果</string>
     <string name="title_theme_mode">主题模式</string>
     <string name="title_image_load_type_smart_origin">智能省流量</string>
     <string name="title_image_load_type_smart_load">智能无图</string>
@@ -225,7 +241,7 @@
     <string name="title_search_concern_num">关注 · %1$s</string>
     <string name="title_exact_match">推荐</string>
     <string name="title_fuzzy_match">相关吧</string>
-    <string name="title_search_filter_only_thread">只看主题贴</string>
+    <string name="title_search_filter_only_thread">主题贴</string>
     <string name="title_search_order_new">新贴在前</string>
     <string name="title_search_order_old">旧贴在前</string>
     <string name="title_search_order_relevant">相关度</string>
@@ -361,6 +377,14 @@
     <string name="title_personalized">推荐</string>
     <string name="desc_download_pic">下载图片</string>
     <string name="hot_topic_rank">话题榜</string>
+    <string name="hot_thread_daily_rank">帖子日榜</string>
+    <string name="hot_forum_daily_rank">贴吧日榜</string>
+    <string name="hot_measure_read">阅读</string>
+    <string name="hot_measure_like">点赞</string>
+    <string name="hot_measure_follow">关注</string>
+    <string name="hot_measure_post">发帖</string>
+    <string name="hot_measure_answer">回答</string>
+    <string name="hot_member_count">%1$d 成员</string>
     <string name="topic_tag_hot">热</string>
     <string name="topic_tag_new">新</string>
     <string name="title_hot">热榜</string>
@@ -368,7 +392,6 @@
     <string name="hot_thread_rank_rule">(按内容热度排序，每小时更新一次)</string>
     <string name="tab_all_hot_thread">总榜</string>
     <string name="hot_num">热度 %s</string>
-    <string name="settings_app_icon">应用图标</string>
     <string name="text_stat_threads">贴子</string>
     <string name="snackbar_agree_fail">点赞失败(%1$d)：%2$s</string>
     <string name="button_signed_in">已签%d天</string>
@@ -473,8 +496,6 @@
     <string name="button_clear_all">清除全部</string>
     <string name="settings_image_darken_when_night_mode">夜间模式压暗缩略图</string>
     <string name="title_hide_reply">隐藏回贴入口</string>
-    <string name="title_settings_use_themed_icon">应用图标使用动态取色</string>
-    <string name="tip_themed_icon_unsupported">当前正在使用的应用图标暂不支持动态取色</string>
     <string name="btn_copy_all">复制全部</string>
     <string name="btn_open_photos">查看图片 (%d)</string>
     <string name="title_hide_explore">隐藏「动态」入口</string>
@@ -551,7 +572,6 @@
     <string name="settings_group_account_edit">账号修改</string>
     <string name="settings_group_account_expire">登录状态失效</string>
     <string name="settings_group_cache">缓存</string>
-    <string name="settings_group_icon">应用图标</string>
     <string name="settings_group_battery_op">后台限制</string>
     <string name="settings_group_block">屏蔽内容与视频</string>
     <string name="settings_group_block_rule">屏蔽规则</string>
@@ -572,7 +592,6 @@
     <string name="summary_settings_incognito_mode">浏览贴子和吧不再写入历史记录</string>
     <string name="settings_group_reply">@string/title_reply</string>
     <string name="settings_nav_floating">悬浮底部导航栏</string>
-    <string name="settings_nav_label">底部导航栏标签</string>
     <string name="settings_sticky_header_off">跟随帖子滚动</string>
     <string name="settings_sticky_header_on">保持固定</string>
     <string name="settings_video_autoplay">动态页视频自动播放</string>
@@ -589,9 +608,6 @@
     <string name="profile_account_blocked_forever">该账号已被永久封禁</string>
     <string name="profile_account_blocked">该账号处于%d 天封禁套餐中</string>
     <string name="title_hide_reply_warning">忽略回贴风险提示</string>
-    <string name="title_nav_label_always">始终显示</string>
-    <string name="title_nav_label_selected">显示当前</string>
-    <string name="title_nav_label_none">隐藏</string>
     <string name="title_restore_forum">吧黑名单</string>
     <string name="title_restore_keyword">关键词</string>
     <string name="title_restore_user">用户</string>
@@ -613,6 +629,8 @@
     <string name="toast_block_rule_updated">本地屏蔽规则已更新</string>
     <string name="toast_preview_image_too_large">无法预览超大图</string>
     <string name="toast_video_downloaded">视频保存在 %1$s</string>
+    <string name="welcome_start">开始使用</string>
+    <string name="welcome_disclaimer_subtitle">请阅读以下条款，阅读到底后即可继续</string>
     <string name="welcome_intro">欢迎使用贴吧 Lite</string>
     <string name="welcome_intro_subtitle">极简的贴吧第三方客户端</string>
     <string name="welcome_permission">隐私与权限</string>
@@ -624,4 +642,21 @@
     <string name="welcome_custom_subtitle">个性化你的贴吧 Lite</string>
     <string name="welcome_completed">一切就绪！</string>
     <string name="welcome_completed_subtitle">接下来，登录您的百度账号，然后开始使用吧</string>
+
+    <!-- 不感兴趣 / 屏蔽菜单（移植自 Oolong） -->
+    <string name="menu_block">屏蔽</string>
+    <string name="menu_block_reasons">屏蔽原因</string>
+    <string name="menu_block_user">屏蔽用户</string>
+    <string name="menu_block_forum">屏蔽吧</string>
+    <string name="menu_block_keywords">关键词…</string>
+    <string name="menu_block_back">返回</string>
+    <string name="dialog_block_keyword_title">添加屏蔽关键词</string>
+
+    <!-- 服务端记录的「推荐中屏蔽的吧」 -->
+    <string name="settings_disliked_forums">不感兴趣的吧</string>
+    <string name="title_disliked_forums">推荐中屏蔽的吧</string>
+    <string name="disliked_forums_empty">没有屏蔽的吧</string>
+    <string name="btn_cancel_dislike">取消屏蔽</string>
+    <string name="toast_cancel_dislike_failed">取消屏蔽失败</string>
+    <string name="btn_load_more">加载更多</string>
 </resources>

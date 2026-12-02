@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.photoview
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -21,6 +22,8 @@ import androidx.media3.common.MimeTypes
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.models.PhotoViewData
+import com.huanchengfly.tieba.post.ui.page.photoview.editor.ImageEditorOverlay
+import com.huanchengfly.tieba.post.ui.page.photoview.editor.loadEditorBitmap
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.widgets.compose.morph.LocalMorphState
 import com.huanchengfly.tieba.post.ui.widgets.compose.morph.MorphAnchor
@@ -73,6 +76,8 @@ object PhotoViewer {
         if (!hostAttached || morphState == null) return false
         token += 1
         val urls = data.originUrls()
+        // 空图集交给调用方退回 Activity：下面的 index 取值以 urls 非空为前提。
+        if (urls.isEmpty()) return false
         session = Session(id = token, data = data, initialUrls = urls)
 
         // 页码按图集顺序定位：优先用被点那张的地址；地址与图片列表对不上时用接口给的 picIndex 兜底，
@@ -85,14 +90,23 @@ object PhotoViewer {
                 " index=" + index + " picIndex=" + data.data?.picIndex +
                 " picItems=" + data.picItems.size
         )
-        val startBounds = anchor?.bounds ?: screenCenterBounds(morphState)
+        val openedUrl = urls.getOrNull(index)
+        // 起点优先级：点击瞬间的 anchor → 缩略图自己在布局阶段登记的槽位 → 屏幕中心。
+        // 中间这层是必需的：调用链拿不到点击坐标时（anchor == null），槽位仍然在，
+        // 收拢动画才能飞回那张缩略图，而不是缩到屏幕中央一个小方块。
+        val startBounds = anchor?.bounds?.takeIf { !it.isEmpty }
+            ?: morphState.slotBoundsOf(openedUrl)
+            ?: screenCenterBounds(morphState)
+        val startCornerRadius = anchor?.cornerRadiusPx
+            ?: morphState.slotCornerRadiusOf(openedUrl)
+            ?: 0f
         morphState.open(
             urls = urls,
             index = index,
             bounds = startBounds,
-            cornerRadiusPx = anchor?.cornerRadiusPx ?: 0f,
+            cornerRadiusPx = startCornerRadius,
             imageRatio = anchor?.ratio,
-            thumbUrls = anchor?.thumbUrl?.let { mapOf(urls[index] to it) },
+            thumbUrls = anchor?.thumbUrl?.let { url -> openedUrl?.let { mapOf(it to url) } },
         )
         return true
     }
@@ -138,6 +152,9 @@ fun PhotoViewerHost() {
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    // 编辑一张图：加载位图 → 全屏编辑器；关掉编辑器回到看图页本身，不退出会话
+    var editingItem by remember(session.id) { mutableStateOf<PhotoViewItem?>(null) }
 
     // 每次打开一份独立的 ViewModel，随会话结束一起清掉：看图页会被反复打开，
     // 挂在 Activity 的 Store 上会一直攒着上一次的图片列表。
@@ -195,7 +212,64 @@ fun PhotoViewerHost() {
                 }
             },
             onSave = { url -> ImageUtil.download(context, url = url) },
+            onEdit = { item -> editingItem = item },
         )
+
+        val editing = editingItem
+        if (editing != null) {
+            PhotoEditorHost(
+                item = editing,
+                onClose = { editingItem = null },
+            )
+        }
+    }
+}
+
+/**
+ * 看图页里打开的编辑器：先把这张图取到位图，再交给编辑界面。
+ *
+ * 取图走 Coil 的缓存，所以刚看完的那张通常瞬间就有；取不到时退回看图页并提示。
+ * */
+@Composable
+private fun PhotoEditorHost(
+    item: PhotoViewItem,
+    onClose: () -> Unit,
+) {
+    val context = LocalContext.current
+    var bitmap by remember(item.originUrl) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var failed by remember(item.originUrl) { mutableStateOf(false) }
+
+    LaunchedEffect(item.originUrl) {
+        loadEditorBitmap(context, item.originUrl)
+            .onSuccess { bitmap = it }
+            .onFailure {
+                failed = true
+                context.toastShort(it.getErrorMessage())
+                onClose()
+            }
+    }
+
+    val picture = bitmap
+    if (picture != null) {
+        ImageEditorOverlay(
+            bitmap = picture,
+            onCancel = onClose,
+            onSaved = { uri ->
+                context.toastShort(R.string.toast_photo_saved, uri.toString())
+                onClose()
+            },
+        )
+    } else if (!failed) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(androidx.compose.ui.graphics.Color.Black),
+            contentAlignment = androidx.compose.ui.Alignment.Center,
+        ) {
+            androidx.compose.material3.CircularProgressIndicator(
+                color = androidx.compose.ui.graphics.Color.White
+            )
+        }
     }
 }
 

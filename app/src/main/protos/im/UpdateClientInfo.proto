@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package tieba.im;
+
+option java_package = "com.huanchengfly.tieba.post.api.models.protos.im";
+
+import "im/ImCommon.proto";
+
+// CMD 1001：上线鉴权，首包明文发送；响应携带当前账号的消息组。
+message UpdateClientInfoReqIdl {
+    message DataReq {
+        string bduss = 1;
+        string device = 2;
+        bytes secretKey = 3;
+        string stoken = 12;
+    }
+    DataReq data = 2;
+    string cuid = 1;
+}
+
+message UpdateClientInfoResIdl {
+    message GroupInfo {
+        int64 groupId = 1;
+        int32 groupType = 20;
+        int64 lastMsgId = 21;
+    }
+    ImError error = 1;
+    message DataRes {
+        repeated GroupInfo groupInfo = 1;
+    }
+    DataRes data = 2;
+}

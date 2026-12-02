@@ -8,7 +8,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
 import androidx.core.net.toUri
-import androidx.navigation.NavController
+
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.retrofit.doIfFailure
@@ -26,6 +26,7 @@ import com.huanchengfly.tieba.post.workers.OKSignWorker
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 
 object TiebaUtil {
     private fun ClipData.setIsSensitive(isSensitive: Boolean): ClipData = apply {
@@ -92,7 +93,7 @@ object TiebaUtil {
 
     suspend fun reportPost(
         context: Context,
-        navigator: NavController,
+        navigator: AppNavigator,
         postId: String,
     ) {
         val dialog = LoadingDialog(context).apply { show() }

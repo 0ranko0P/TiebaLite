@@ -19,27 +19,22 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.material3.FabPosition
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import com.kyant.backdrop.backdrops.layerBackdrop as kyantLayerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop as kyantRememberLayerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop as kyantRememberCombinedBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.GlassPopupHostOverlay
+import com.huanchengfly.tieba.post.ui.miuix.GlassPopupHostState
+import com.huanchengfly.tieba.post.ui.miuix.LocalGlassPopupHost
 import com.huanchengfly.tieba.post.ui.miuix.ProvideRecordingBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.LocalLiquidGlassPopupBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarOnlyBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixPopupBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.basic.SnackbarHost as MiuixSnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.contentColorFor
+import top.yukonga.miuix.kmp.basic.FabPosition
+import top.yukonga.miuix.kmp.basic.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -120,21 +115,20 @@ fun MyScaffold(
         if (isTranslucent) Color.Transparent else top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surface
     },
     contentColor: Color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackground,
-    contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
+    contentWindowInsets: WindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
+    // Android WebView can blank while its hardware content is recorded into an offscreen layer.
+    // Web pages disable this capture; all native pages retain the glass backdrop.
+    captureGlassBackdrop: Boolean = true,
     content: @Composable (PaddingValues) -> Unit
 ) {
     // HyperOS shell: the Miuix Scaffold renders the page structure; the Material-style API above
     // is preserved so page call sites stay unchanged. useMD2Layout/bottomBarAtop are accepted for
     // compatibility; the Miuix layout is MD2-style and no caller relies on bottomBarAtop with a
     // real (non-placeholder) bottom bar.
-    val miuixFabPosition = when (floatingActionButtonPosition) {
-        androidx.compose.material3.FabPosition.Start -> top.yukonga.miuix.kmp.basic.FabPosition.Start
-        androidx.compose.material3.FabPosition.Center -> top.yukonga.miuix.kmp.basic.FabPosition.Center
-        else -> top.yukonga.miuix.kmp.basic.FabPosition.End
-    }
     CompositionLocalProvider(
         LocalSnackbarHostState provides snackbarHostState,
         androidx.compose.material3.LocalContentColor provides contentColor,
+        top.yukonga.miuix.kmp.theme.LocalContentColor provides contentColor,
     ) {
         // Liquid-glass sampling source for this page's dropdowns.
         //
@@ -143,50 +137,40 @@ fun MyScaffold(
         // *around* the Scaffold (or around the whole NavHost) would also record the open popup —
         // and because a popup panel is an opaque surface, the glass sheet would then blur its own
         // panel: flat white, no visible highlight, and the effect only faintly showing at the edges.
-        // `Modifier.layerBackdrop` records into an offscreen layer and never changes what is drawn
-        // on screen, so this is visually inert.
-        val glassBackdrop = rememberMiuixBarBackdrop()
-        // Kyant twin of the capture above. The vendored reference dropdowns paint their glass
-        // through Kyant's `drawBackdrop`/`blur` (that is what hyper_schedule itself does), and a
-        // Kyant `Backdrop` is a SEPARATE recording layer from the Miuix one —
-        // `rememberMiuixBarBackdrop` cannot feed it. Recorded on the same box, for the same
-        // reason: the dropdown renders in the Scaffold's popup layer, painted outside `content`.
-        val popupLayerBackdrop = if (isRuntimeShaderSupported()) kyantRememberLayerBackdrop() else null
-        // Second Kyant capture, for the TopBar slot.
+        // `Modifier.layerBackdrop` records native Compose content into an offscreen layer without
+        // changing what is drawn on screen. Hardware WebView pages opt out via captureGlassBackdrop.
+        val glassBackdrop = if (captureGlassBackdrop) rememberMiuixBarBackdrop() else null
+        // Second miuix capture, for the TopBar slot.
         //
         // The Scaffold measures its slots as siblings (Body, TopBar, Snackbar, BottomBar, Popup)
         // and places Body at (0, 0), so the capture above spans the whole screen - but the pixels
         // under the bar are the page's own, because the bar itself is a sibling drawn on top of it
         // and never enters the recorded layer. A dropdown that drops from the toolbar therefore
         // samples a transparent strip exactly where the bar is: the bar shows through the panel's
-        // 0.72 (light) / 0.8 (dark) tint *unblurred*, which reads as "half-transparent sheet, no
-        // blur". hyper_schedule has the same blind spot (its capture also sits inside
-        // `Scaffold { content }`), but Kyant ships the fix: `rememberCombinedBackdrop` composites
-        // several recording layers, each aligned to the consumer's own coordinates, so page + bar
-        // arrive as one backdrop.
-        val barLayerBackdrop = if (isRuntimeShaderSupported()) kyantRememberLayerBackdrop() else null
-        // Handed to the dropdowns as-is: Kyant's `LayerBackdrop` tracks its own recording node's
-        // coordinates, exactly as in hyper_schedule (which passes the raw backdrop too).
-        val popupBackdrop = if (popupLayerBackdrop != null && barLayerBackdrop != null) {
-            kyantRememberCombinedBackdrop(popupLayerBackdrop, barLayerBackdrop)
-        } else {
-            popupLayerBackdrop
-        }
+        // tint *unblurred*, which reads as "half-transparent sheet, no blur".
+        val barGlassBackdrop = if (glassBackdrop != null) rememberMiuixBarOnlyBackdrop() else null
+        // The dropdowns sample page + bar as ONE backdrop (see [rememberMiuixPopupBackdrop]).
+        val popupBackdrop = rememberMiuixPopupBackdrop(glassBackdrop, barGlassBackdrop)
+        val popupHost = remember { GlassPopupHostState() }
         CompositionLocalProvider(
             LocalLiquidGlassBackdrop provides glassBackdrop,
             LocalLiquidGlassPopupBackdrop provides popupBackdrop,
+            LocalGlassPopupHost provides popupHost,
         ) {
+            // 弹层宿主覆盖层是 Scaffold 的兄弟节点：画在整页之上、两个捕获层之外，
+            // 官方 root-Box 构成，glass 弹层不再套 PopupEntry 的包装动画。
+            Box(modifier = Modifier.fillMaxSize()) {
             top.yukonga.miuix.kmp.basic.Scaffold(
                 modifier = modifier,
                 topBar = {
-                    // Recorded by `barLayerBackdrop` above. `Modifier.layerBackdrop` only fills an
+                    // Recorded by `barGlassBackdrop` above. `Modifier.layerBackdrop` only fills an
                     // offscreen layer, so the bar still draws on screen exactly as before.
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(
-                                if (barLayerBackdrop != null) {
-                                    Modifier.kyantLayerBackdrop(barLayerBackdrop)
+                                if (barGlassBackdrop != null) {
+                                    Modifier.layerBackdrop(barGlassBackdrop)
                                 } else {
                                     Modifier
                                 }
@@ -197,7 +181,7 @@ fun MyScaffold(
                 },
                 bottomBar = bottomBar,
                 floatingActionButton = floatingActionButton,
-                floatingActionButtonPosition = miuixFabPosition,
+                floatingActionButtonPosition = floatingActionButtonPosition,
                 snackbarHost = snackbarHost,
                 containerColor = backgroundColor,
                 contentWindowInsets = rememberGestureAwareInsets(contentWindowInsets),
@@ -226,13 +210,6 @@ fun MyScaffold(
                                     } else {
                                         Modifier
                                     }
-                                )
-                                .then(
-                                    if (popupLayerBackdrop != null) {
-                                        Modifier.kyantLayerBackdrop(popupLayerBackdrop)
-                                    } else {
-                                        Modifier
-                                    }
                                 ),
                         ) {
                             // Opaque base INSIDE the recorded subtree.
@@ -254,6 +231,8 @@ fun MyScaffold(
                     }
                 },
             )
+            GlassPopupHostOverlay(popupHost)
+            }
         }
     }
 }
@@ -314,7 +293,7 @@ fun Scaffold(
     floatingActionButton: @Composable () -> Unit = {},
     floatingActionButtonPosition: FabPosition = FabPosition.End,
     containerColor: Color = MaterialTheme.colorScheme.background,
-    contentColor: Color = contentColorFor(containerColor),
+    contentColor: Color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackground,
     contentWindowInsets: WindowInsets = rememberGestureAwareInsets(),
     content: @Composable (PaddingValues) -> Unit,
 ) {

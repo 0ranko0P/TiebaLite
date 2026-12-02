@@ -49,7 +49,7 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="windowSplashScreenBackground">@color/colorSplashBg</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_screen_anim</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
         <item name="windowSplashScreenAnimationDuration">1000</item>
         <item name="postSplashScreenTheme">@style/Theme.Transparent.NewAppTheme</item>
     </style>

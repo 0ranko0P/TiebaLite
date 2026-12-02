@@ -1,7 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.forum.searchpost
 
-import androidx.lifecycle.SavedStateHandle
-import androidx.navigation.toRoute
 import com.huanchengfly.tieba.post.arch.BaseStateViewModel
 import com.huanchengfly.tieba.post.arch.TbLiteExceptionHandler
 import com.huanchengfly.tieba.post.arch.UiState
@@ -17,7 +15,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
-import javax.inject.Inject
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 
 /**
  * UiState for the ForumSearchPostPage
@@ -37,19 +37,33 @@ data class ForumSearchPostUiState(
     val isKeywordNotEmpty: Boolean = keyword.isNotEmpty() && keyword.isNotBlank()
 }
 
-@HiltViewModel
-class ForumSearchPostViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = ForumSearchPostViewModel.Factory::class)
+class ForumSearchPostViewModel @AssistedInject constructor(
     private val searchRepo: SearchRepository,
-    savedStateHandle: SavedStateHandle
+    @Assisted private val params: Destination.ForumSearchPost,
 ) : BaseStateViewModel<ForumSearchPostUiState>() {
 
-    private val params = savedStateHandle.toRoute<Destination.ForumSearchPost>()
+    @AssistedFactory
+    interface Factory {
+        fun create(params: Destination.ForumSearchPost): ForumSearchPostViewModel
+    }
+
+
+
 
     val forumName: String = params.forumName
     val forumId: Long = params.forumId
+    // glass 搜索覆盖层带入的关键词：进场预填搜索框并自动搜索
+    val initialKeyword: String = params.keyword.trim()
 
+    // 声明顺序决定初始化顺序：errorHandler 必须先于 init 块就绪，
+    // 否则 init 里 launchInVM 默认参数会读到未初始化的 errorHandler 导致 NPE
     override val errorHandler = TbLiteExceptionHandler(TAG) { _, e, _ ->
         _uiState.update { it.copy(isRefreshing = false, isLoadingMore = false, error = e) }
+    }
+
+    init {
+        if (initialKeyword.isNotBlank()) onSubmitKeyword(initialKeyword)
     }
 
     val searchHistories: StateFlow<List<String>> = searchRepo.getPostHistoryFlow(forumId)

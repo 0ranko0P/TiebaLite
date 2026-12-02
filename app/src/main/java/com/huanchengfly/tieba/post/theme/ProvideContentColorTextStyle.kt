@@ -20,8 +20,11 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * ProvideContentColorTextStyle
@@ -40,7 +43,26 @@ fun ProvideContentColorTextStyle(
     val mergedStyle = LocalTextStyle.current.merge(textStyle)
     CompositionLocalProvider(
         LocalContentColor provides contentColor,
+        MiuixLocalContentColor provides contentColor,
         LocalTextStyle provides mergedStyle,
+    ) {
+        ProvideMiuixTextStyle(mergedStyle, content)
+    }
+}
+
+@Composable
+fun ProvideMiuixTextStyle(
+    value: TextStyle,
+    content: @Composable () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val textStyles = MiuixTheme.textStyles
+    val mergedTextStyles = remember(textStyles, value) {
+        textStyles.copy(main = textStyles.main.merge(value))
+    }
+    MiuixTheme(
+        colors = colors,
+        textStyles = mergedTextStyles,
         content = content,
     )
 }

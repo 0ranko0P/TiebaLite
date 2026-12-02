@@ -3,8 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- miuix-blur declares minSdk 33; all blur code paths are gated by
-         isRuntimeShaderSupported() and fall back to opaque bars below API 33 -->
-    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
+         isRuntimeShaderSupported() and fall back to opaque bars below API 33.
+         miuix-glass likewise minSdk 33; Glass components are API-gated at call sites. -->
+    <!-- miuix-blur/glass 声明 minSdk 33、ITGSA SharedView Kit 声明 minSdk 26（应用 24）：
+         全部调用处按 Build.VERSION + isViewAnimationSupported() 双重门控，
+         API 24/25 设备不会触达这些库的代码路径。 -->
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur, top.yukonga.miuix.kmp.glass, com.itgsa.animation.sharedview" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -103,7 +107,7 @@
 
         <activity
             android:name=".MainActivityV2"
-            android:configChanges="uiMode|screenSize|screenLayout|orientation|smallestScreenSize|keyboard|navigation|keyboardHidden"
+            android:configChanges="uiMode|screenSize|screenLayout|orientation|smallestScreenSize|keyboard|navigation|keyboardHidden|density"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_new"
@@ -257,6 +261,16 @@
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.Transparent.PhotoView"
             android:exported="false" />
+
+        <!-- ITGSA 一镜到底的帖子承载窗口：Kit 的动画契约是跨 Activity 的 ActivityOptions，
+             主窗口是 singleTask 的单 Activity 架构，只能由这个二级窗口承载帖子页。
+             能力不支持的设备在入口处直接走根导航，本窗口不会被启动。 -->
+        <activity
+            android:name=".ui.page.thread.ThreadActivity"
+            android:configChanges="uiMode|screenSize|screenLayout|orientation|smallestScreenSize|keyboard|navigation|keyboardHidden|density"
+            android:exported="false"
+            android:theme="@style/Theme.Transparent.NewAppTheme"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".activities.OKSignActivity"

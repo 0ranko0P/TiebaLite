@@ -1,14 +1,15 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.dialogs
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -18,11 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DoubleArrow
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -43,16 +42,18 @@ import androidx.core.graphics.toColorInt
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.isWindowHeightCompact
-import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
-import com.huanchengfly.tieba.post.ui.widgets.compose.NegativeButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.PositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.extension.toHexString
 import top.yukonga.miuix.kmp.basic.ColorPalette
 import top.yukonga.miuix.kmp.basic.ColorPicker
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -66,35 +67,14 @@ fun ColorPickerDialog(
     var color by remember { mutableStateOf(initial) }
     val isHeightCompat = isWindowHeightCompact()
 
-    Dialog(
-        dialogState = state,
-        title = if (!isHeightCompat && title != null) {
-            { Text(text = stringResource(title)) }
-        } else {
-            null
-        },
-        buttons = {
-            Row (
-                Modifier.fillMaxWidth()
-            ) {
-                NegativeButton(
-                    text = stringResource(id = R.string.button_cancel),
-                    onClick = this@Dialog::dismiss
-                )
-
-                Spacer(Modifier.weight(1.0f))
-
-                PositiveButton(
-                    text = stringResource(id = R.string.button_finish),
-                    onClick = {
-                        onColorChanged(color); dismiss()
-                    }
-                )
-            }
-        }
+    GlassDialog(
+        show = state.show,
+        onDismissRequest = { state.show = false },
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
+        title = if (!isHeightCompat && title != null) stringResource(title) else null,
     ) {
         val density = LocalDensity.current
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.overScrollVertical().verticalScroll(rememberScrollState())) {
             val focusManager = LocalFocusManager.current
 
             // Paddings to align widgets with button visually
@@ -131,6 +111,36 @@ fun ColorPickerDialog(
 
             if (!isKeyboardOpen) { // Clear focus on soft keyboard close
                 focusManager.clearFocus()
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GlassDialogButton(
+                onClick = { state.show = false },
+                modifier = Modifier.weight(1f),
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_cancel),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+            GlassDialogButton(
+                onClick = {
+                    onColorChanged(color)
+                    state.show = false
+                },
+                modifier = Modifier.weight(1f),
+                role = GlassDialogButtonRole.Primary,
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_finish),
+                    style = MiuixTheme.textStyles.button,
+                )
             }
         }
     }
@@ -176,7 +186,7 @@ private fun ColorHexTextField(
                     .border(border),
             )
 
-            Icon(imageVector = Icons.Rounded.DoubleArrow, contentDescription = null)
+            Icon(imageVector = AppIcons.ChevronForward, contentDescription = null)
 
             // Color box for picked color
             Box(
@@ -211,7 +221,7 @@ private fun ColorHexTextField(
         }
 
         if (isError) {
-            Text(
+            MiuixText(
                 text = stringResource(id = R.string.color_picker_invalid_color),
                 color = MiuixTheme.colorScheme.error,
                 modifier = Modifier.padding(start = 6.dp, top = 4.dp),

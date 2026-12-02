@@ -1,8 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.hottopic.detail
 
 import androidx.compose.runtime.Stable
-import androidx.lifecycle.SavedStateHandle
-import androidx.navigation.toRoute
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import com.huanchengfly.tieba.post.api.models.TopicInfoBean
 import com.huanchengfly.tieba.post.arch.BaseStateViewModel
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
@@ -24,17 +25,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
 
 @Stable
-@HiltViewModel
-class TopicDetailViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = TopicDetailViewModel.Factory::class)
+class TopicDetailViewModel @AssistedInject constructor(
+    @Assisted private val param: Destination.HotTopicDetail,
     private val hotTopicRepo: HotTopicRepository,
     settingsRepo: SettingsRepository,
-    savedStateHandle: SavedStateHandle
 ) : BaseStateViewModel<TopicDetailUiState>() {
 
-    private val param = savedStateHandle.toRoute<Destination.HotTopicDetail>()
+    @AssistedFactory
+    interface Factory {
+        fun create(param: Destination.HotTopicDetail): TopicDetailViewModel
+    }
+
+
     val topicId: Long = param.topicId
     val topicName: String = param.topicName
 

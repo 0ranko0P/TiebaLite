@@ -14,11 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,7 +26,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultDialogMargin
+import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogAdaptiveFraction
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 
@@ -60,8 +61,7 @@ class LoadingDialog(context: Context, @StyleRes themeResId: Int): AlertDialog(co
 @Composable
 fun LoadingDialogContent(modifier: Modifier = Modifier, @StringRes tipText: Int = R.string.text_loading) {
     Surface(
-        shape = AlertDialogDefaults.shape,
-        tonalElevation = 6.dp,
+        shape = SquircleShape(Sizes.DialogCornerRadius),
         modifier = modifier,
     ) {
         Row(
@@ -69,11 +69,11 @@ fun LoadingDialogContent(modifier: Modifier = Modifier, @StringRes tipText: Int 
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LoadingIndicator(modifier = Modifier.padding(start = 32.dp))
+            CircularProgressIndicator(modifier = Modifier.padding(start = 32.dp))
 
             Text(
                 text = stringResource(tipText),
-                style = MaterialTheme.typography.bodyLarge
+                style = MiuixTheme.textStyles.body2
             )
         }
     }

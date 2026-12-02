@@ -12,8 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import top.yukonga.miuix.kmp.basic.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -57,6 +56,7 @@ class CrashActivity : ComponentActivity() {
                     )
 
                     TextButton(
+                        text = stringResource(id = R.string.title_share),
                         onClick = {
                             dumpLogJob = lifecycleScope
                                 .launch {
@@ -66,9 +66,7 @@ class CrashActivity : ComponentActivity() {
                         },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = dumpLogJob == null
-                    ) {
-                        Text(text = stringResource(id = R.string.title_share))
-                    }
+                    )
                 }
             }
         }

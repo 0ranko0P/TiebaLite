@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.user.edit
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
@@ -25,14 +26,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -62,7 +59,6 @@ import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.FadedVisibility
 import com.huanchengfly.tieba.post.ui.common.theme.compose.clickableNoIndication
-import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
@@ -76,14 +72,20 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.DropdownImpl
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.ListPopupColumn
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.PopupPositionProvider
+import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.TextField
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.LocalLiquidGlassPopupBackdrop
-import com.huanchengfly.tieba.post.ui.miuix.liquidGlassDropdownColors
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.OverlayListPopup
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.huanchengfly.tieba.post.ui.miuix.GlassPopupExitKeepAliveMs
+import com.huanchengfly.tieba.post.ui.miuix.GlassPopupPortal
+import com.huanchengfly.tieba.post.ui.miuix.GlassTopBarScrollIcon
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTopBarScrolled
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixPinnedScrollBehavior
@@ -210,12 +212,17 @@ private fun EditProfileScaffold(
                         }
                     }
                     FadedVisibility(visible = allowSubmit) {
-                        ActionItem(
-                            icon = Icons.Rounded.Save,
-                            contentDescription = R.string.button_save_profile,
-                            enabled = allowSubmit,
-                            onClick = { viewModel.onSubmitProfile(newProfile = editProfile!!) }
-                        )
+                        GlassTopBarScrollIcon(
+                            onClick = { if (allowSubmit) viewModel.onSubmitProfile(newProfile = editProfile!!) },
+                            isContentScrolled = LocalTopBarScrolled.current,
+                            backdrop = LocalLiquidGlassBackdrop.current,
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Save,
+                                contentDescription = stringResource(R.string.button_save_profile),
+                                tint = MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -243,6 +250,7 @@ private fun EditProfileScaffold(
                         .imePadding()
                         .imeNestedScroll()
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .overScrollVertical()
                         .verticalScroll(rememberScrollState()),
                 ) {
                     EditProfileCard(
@@ -273,9 +281,9 @@ private fun EditProfileScaffold(
 /**
  * Sex selector rendered as a Miuix [TextField].
  *
- * The field itself is `readOnly`; a transparent click layer on top routes every tap to a Miuix
- * [OverlayListPopup] so the row keeps the same "tap the field, pick from a list" interaction the
- * Material dropdown had, without the field ever taking focus or opening the IME.
+ * The field itself is `readOnly`; a transparent click layer on top routes every tap to the official
+ * miuix-glass [GlassDropdownPopup] so the row keeps the same "tap the field, pick from a list"
+ * interaction the Material dropdown had, without the field ever taking focus or opening the IME.
  */
 @Composable
 private fun SexDropdownField(modifier: Modifier = Modifier, sex: Int, onSexChange: (Int) -> Unit) {
@@ -289,17 +297,22 @@ private fun SexDropdownField(modifier: Modifier = Modifier, sex: Int, onSexChang
     val selectedIndex = options.indexOfFirst { it.first == sex }.coerceAtLeast(0)
     var expanded by remember { mutableStateOf(false) }
 
+    // 弹层挂在整块字段上；GlassDropdownPopup 按官方 placeGlassPopup 规则对齐并防出屏。
+    var fieldBounds by remember { mutableStateOf(Rect.Zero) }
+
     Box(modifier = modifier) {
         TextField(
             value = options.getOrNull(selectedIndex)?.second ?: "",
             onValueChange = {/* ReadOnly */ },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { fieldBounds = it.boundsInWindow() },
             label = stringResource(id = R.string.profile_sex),
             readOnly = true,
             singleLine = true,
             trailingIcon = {
                 Icon(
-                    imageVector = Icons.Rounded.ArrowDropDown,
+                    imageVector = AppIcons.ExpandMore,
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.onSecondaryContainer,
                 )
@@ -311,31 +324,35 @@ private fun SexDropdownField(modifier: Modifier = Modifier, sex: Int, onSexChang
                 .matchParentSize()
                 .clickableNoIndication { expanded = true }
         )
+    }
 
-        OverlayListPopup(
-            show = expanded,
-            liquidGlassBackdrop = LocalLiquidGlassPopupBackdrop.current,
-            enableWindowDim = false,
-            // Miuix's own dropdown popup (OverlayDropdownPopup) anchors with Align.End so the menu
-            // hangs off the trailing edge of its anchor. OverlayListPopup defaults to Align.Start,
-            // which left-flushes the menu against the page edge and looks detached from the field.
-            alignment = PopupPositionProvider.Align.End,
-            onDismissRequest = { expanded = false },
-        ) {
-            ListPopupColumn {
+    // 宿主挂载播完 glass 收起动画后必须复位，否则 PopupEntry 的全屏遮罩永久吞掉页面触摸。
+    val mounted = remember { mutableStateOf(false) }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            mounted.value = true
+        } else {
+            delay(GlassPopupExitKeepAliveMs)
+            mounted.value = false
+        }
+    }
+
+    GlassPopupPortal(visible = mounted) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            GlassDropdownPopup(
+                show = expanded,
+                onDismissRequest = { expanded = false },
+                anchorBounds = fieldBounds,
+                backdrop = LocalLiquidGlassPopupBackdrop.current,
+                sizing = GlassPopupSizing(),
+            ) {
                 options.forEachIndexed { index, (value, title) ->
-                    val isSelected = value == sex
-                    DropdownImpl(
-                        item = DropdownItem(text = title, selected = isSelected),
-                        optionSize = options.size,
-                        isSelected = isSelected,
-                        index = index,
-                        // Translucent rows, same as every other glass dropdown: miuix's default
-                        // row colour is an opaque `surfaceContainer` that would cover the sheet.
-                        dropdownColors = liquidGlassDropdownColors(),
-                        onSelectedIndexChange = {
+                    GlassPopupItem(
+                        text = title,
+                        selected = value == sex,
+                        onClick = {
                             expanded = false
-                            if (!isSelected) onSexChange(value)
+                            if (value != sex) onSexChange(value)
                         },
                     )
                 }
@@ -365,9 +382,10 @@ private fun UserAvatarPicker(modifier: Modifier = Modifier, avatar: String, onPi
                 .align(Alignment.BottomEnd),
             shape = CircleShape,
             color = MiuixTheme.colorScheme.primary,
+            contentColor = MiuixTheme.colorScheme.onPrimary,
         ) {
             Icon(
-                imageVector = Icons.Rounded.PhotoCamera,
+                imageVector = AppIcons.CameraOutline,
                 contentDescription = null,
                 modifier = Modifier
                     .matchParentSize()

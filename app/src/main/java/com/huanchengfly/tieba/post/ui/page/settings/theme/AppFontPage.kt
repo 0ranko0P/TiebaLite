@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Text
+import com.huanchengfly.tieba.post.theme.ProvideMiuixTextStyle
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -33,7 +33,7 @@ import com.huanchengfly.tieba.post.theme.FloatProducer
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.miuix.SquircleCornerRadius
-import com.huanchengfly.tieba.post.ui.widgets.compose.MiuixBackNavigationIcon
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.NegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.PositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGestureAwareInsets
@@ -41,9 +41,10 @@ import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
-import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
 
 private const val FONT_SCALE_MIN = 0.8f
 private const val FONT_SCALE_MAX = 1.6f // Maximum 2.0f
@@ -87,13 +88,18 @@ fun AppFontPage(
     paneMode: Boolean = false,
     vm: AppFontViewModel = hiltViewModel(),
 ) {
+    // 紧凑顶栏（无大标题）+ 页面级捕获
+    val backdrop = rememberMiuixBarBackdrop()
     MiuixScaffold(
         topBar = {
             if (!paneMode) {
-                // Miuix large title bar: the enlarged title matches the HyperOS sub-page header
-                MiuixTopAppBar(
+                // 与其余设置页同一紧凑栏；字号页内容不滚动，静止态返回钮保持透明，
+                // 只有下拉回弹时才浮起玻璃胶囊（scrolled = false 覆盖 GlassTopAppBar 的默认推断）。
+                SettingsTopBar(
                     title = stringResource(id = R.string.title_custom_font_size),
-                    navigationIcon = { MiuixBackNavigationIcon(onBackPressed = onBack) },
+                    backdrop = backdrop,
+                    onBack = onBack,
+                    scrolled = false,
                 )
             }
         },
@@ -104,7 +110,9 @@ fun AppFontPage(
         val fontScaleChanged by vm.fontScaleChanged.collectAsStateWithLifecycle()
 
         AppFontContent(
-            modifier = Modifier.padding(paddingValues),
+            modifier = Modifier
+                .padding(paddingValues)
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
             fontScale = fontScale,
             onFontScaleChanged = vm::onFontScaleChanged,
             isFontScaleChanged = fontScaleChanged,
@@ -133,7 +141,7 @@ private fun AppFontContent(
     val fontSize = chatTextStyle.fontSize / LocalDensity.current.fontScale * fontScale
 
     Column(modifier.padding(18.dp)) {
-        ProvideTextStyle(chatTextStyle) {
+        ProvideMiuixTextStyle(chatTextStyle) {
             ChatBubbleText(
                 modifier = Modifier.align(Alignment.End),
                 text = stringResource(id = R.string.bubble_want_change_font_size),
@@ -141,7 +149,10 @@ private fun AppFontContent(
             )
             Spacer(modifier = Modifier.height(12.dp))
             ChatBubbleText(
-                modifier = modifier.padding(end = 32.dp),
+                // 必须是全新 Modifier：外层 modifier 带 layerBackdrop(页面捕获录制)，
+                // 传给子组件会让同一 LayerBackdrop 嵌套 beginRecording 两次（RenderNode
+                // "Recording currently in progress" 崩溃），还会把外层 padding 叠两遍。
+                modifier = Modifier.padding(end = 32.dp),
                 text = stringResource(id = R.string.bubble_change_font_size),
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 fontSize = fontSize

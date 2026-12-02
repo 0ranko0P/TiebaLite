@@ -58,4 +58,6 @@ message DislikeReason {
   string dislikeReason = 1;
   uint32 dislikeId = 2;
   string extra = 3;
+  // 带跳转地址的选项（如「去举报」）：客户端打开网页而不提交 dislike
+  string schema = 4;
 }

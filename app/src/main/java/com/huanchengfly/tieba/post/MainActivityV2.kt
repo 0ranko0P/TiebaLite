@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,10 +36,6 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.NavController
-import androidx.navigation.NavDeepLinkRequest
-import androidx.navigation.NavOptions
-import androidx.navigation.compose.rememberNavController
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant.EXTRA_WELCOME_SETUP
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity
@@ -54,6 +48,7 @@ import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.LocalPbInlineContentCache
 import com.huanchengfly.tieba.post.ui.common.PbInlineContentCache.Companion.rememberPbInlineContentCache
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onCase
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.SquircleCornerRadius
 import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
 import com.huanchengfly.tieba.post.ui.models.settings.HabitSettings
@@ -65,14 +60,9 @@ import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewerHost
 import com.huanchengfly.tieba.post.ui.page.videoview.VideoViewerHost
 import com.huanchengfly.tieba.post.ui.page.settings.theme.TranslucentThemeBackground
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
 import com.huanchengfly.tieba.post.ui.widgets.compose.morph.LocalMorphState
 import com.huanchengfly.tieba.post.ui.widgets.compose.morph.rememberMorphState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
@@ -88,6 +78,19 @@ import com.huanchengfly.tieba.post.utils.requestIgnoreBatteryOptimizations
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.Color
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.runtime.remember
+import com.huanchengfly.tieba.post.ui.common.NavDisplayAppNavigator
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
+import com.huanchengfly.tieba.post.ui.page.deepLinkDestination
 
 val LocalWindowAdaptiveInfo = staticCompositionLocalOf<WindowAdaptiveInfo> { error("No WindowAdaptiveInfo provided!") }
 
@@ -100,7 +103,7 @@ class MainActivityV2 : BaseComposeActivity() {
 
     private var pendingAppLink by mutableStateOf<Destination?>(null)
 
-    private var pendingDeepLink by mutableStateOf<NavDeepLinkRequest?>(null)
+    private var pendingDeepLink by mutableStateOf<android.net.Uri?>(null)
 
     private val viewModel: MainViewModel by viewModels()
 
@@ -150,7 +153,7 @@ class MainActivityV2 : BaseComposeActivity() {
             val uri = intent.data?.normalizeScheme() ?: return
             // Is TbLite DeepLink
             if (uri.scheme == TB_LITE_DOMAIN) {
-                pendingDeepLink = NavDeepLinkRequest.Builder.fromUri(uri).build()
+                pendingDeepLink = uri
             } else {
                 pendingAppLink = appLinkToNavRoute(uri)
             }
@@ -165,29 +168,37 @@ class MainActivityV2 : BaseComposeActivity() {
 
     @Composable
     override fun Content() {
-        val navController = rememberNavController()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-        val reduceMotion = uiState.uiSettings?.reduceMotion == true
 
-        TiebaExtendedTheme(colorsExt = uiState.themeColor, reduceMotion) {
+        TiebaExtendedTheme(colorsExt = uiState.themeColor) {
             TiebaLiteLocalProvider(
                 habit = uiState.habitSettings ?: return@TiebaExtendedTheme, // Initializing ...
                 uiSettings = uiState.uiSettings ?: return@TiebaExtendedTheme,
             ) {
+                // 根级 Scaffold：官方 GlassDialog/OverlayDialog 的 renderInRootScaffold 契约要求
+                // 存在根 Scaffold 渲染弹窗通道——剪贴板识别/电池优化等根级弹窗在它之外会注册进
+                // 无人渲染的孤儿列表（点了没反应）。透明底，不改变视觉。
+                MiuixScaffold(containerColor = Color.Transparent) {
                 val setupFinished = if (welcomeScreen == null) {
                     uiState.uiSettings!!.setupFinished
                 } else {
                     welcomeScreen == false // Override by Macrobenchmark
                 }
+                // Seed the root stack from the setup state: the wizard is a destination now, not a
+                // separate activity, so an unfinished setup starts there.
+                val rootBackStack = rememberNavBackStack<Destination>(
+                    if (setupFinished) Destination.Main else Destination.Welcome
+                )
+                val rootNavigator = remember(rootBackStack) { NavDisplayAppNavigator(rootBackStack) }
 
                 if (setupFinished) {
-                    LaunchedDeepLinkEffect(navController)
+                    LaunchedDeepLinkEffect(rootNavigator)
 
                     StrongBox {
                         val preview by viewModel.previewInfoFlow.collectAsStateWithLifecycle()
                         ClipBoardDetectDialog(preview, viewModel::onClipBoardDetectDialogDismiss) {
                             val route: Destination = it.clipBoardLink.toRoute(avatarUrl = it.icon?.url)
-                            navController.navigate(route = route)
+                            rootNavigator.navigate(route)
                         }
 
                         if (uiState.autoSignRestricted) {
@@ -204,10 +215,9 @@ class MainActivityV2 : BaseComposeActivity() {
                 CompositionLocalProvider(LocalMorphState provides morphState) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         RootNavGraph(
-                            navController = navController,
-                            reduceMotion = reduceMotion,
+                            backStack = rootBackStack,
+                            navigator = rootNavigator,
                             settingsRepo = viewModel.settingsRepository,
-                            startDestination = if (setupFinished) Destination.Main else Destination.Welcome
                         )
                         // 看图页是主窗口里的一层形变叠层，不是独立 Activity：这样返回手势走的是
                         // 本窗口的分发链，图片还在加载时也能正常退出。
@@ -216,6 +226,7 @@ class MainActivityV2 : BaseComposeActivity() {
                         VideoViewerHost()
                     }
                 }
+                }
             }
         }
     }
@@ -223,11 +234,11 @@ class MainActivityV2 : BaseComposeActivity() {
     @Composable
     private fun TiebaExtendedTheme(
         colorsExt: ExtendedColorScheme,
-        reduceMotion: Boolean,
         content: @Composable () -> Unit
     ) {
         val backgroundImage by viewModel.translucentThemeBackground.collectAsStateWithLifecycle()
-        val motionScheme = if (!reduceMotion) MotionScheme.expressive() else MotionScheme.standard()
+        // Reduced motion is the only style now that the toggle is gone.
+        val motionScheme = MotionScheme.standard()
 
         Box(
             modifier = Modifier
@@ -242,21 +253,19 @@ class MainActivityV2 : BaseComposeActivity() {
     }
 
     @Composable
-    private fun LaunchedDeepLinkEffect(navController: NavController) {
+    private fun LaunchedDeepLinkEffect(navigator: AppNavigator) {
         LaunchedEffect(pendingDeepLink) {
-            pendingDeepLink?.let {
-                val navOptions = NavOptions.Builder().setLaunchSingleTop(true).build()
-                runCatching {
-                    navController.navigate(request = it, navOptions = navOptions)
-                }
-                .onFailure { e -> e.printStackTrace() }
+            pendingDeepLink?.let { request ->
+                runCatching { deepLinkDestination(request) }
+                    .getOrNull()
+                    ?.let(navigator::navigate)
                 pendingDeepLink = null
             }
         }
 
         LaunchedEffect(pendingAppLink) {
             pendingAppLink?.let {
-                navController.navigateDebounced(route = it)
+                navigator.navigate(it)
                 pendingAppLink = null
             }
         }
@@ -310,26 +319,16 @@ class MainActivityV2 : BaseComposeActivity() {
                 if (!dialogState.show) dialogState.show()
             }
 
-            Dialog(
-                dialogState = dialogState,
-                dialogProperties = AnyPopDialogProperties(
-                    direction = DirectionState.CENTER,
-                    dismissOnClickOutside = false
-                ),
-                onDismiss = onDismiss,
-                title = {
-                    Text(text = stringResource(id = R.string.title_dialog_clip_board_tieba_url))
-                },
-                buttons = {
-                    DialogNegativeButton(text = stringResource(id = R.string.btn_close))
-                    DialogPositiveButton(text = stringResource(id = R.string.button_open)) {
-                        onOpen(preview)
-                    }
-                },
+            GlassDialog(
+                show = dialogState.show,
+                onDismissRequest = { dialogState.show = false },
+                onDismissFinished = onDismiss,
+                backdrop = LocalLiquidGlassPopupBackdrop.current,
+                title = stringResource(id = R.string.title_dialog_clip_board_tieba_url),
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(1.dp, MiuixTheme.colorScheme.outline),
                     shape = SquircleShape(SquircleCornerRadius.Medium)
                 ) {
                     Row(
@@ -349,12 +348,42 @@ class MainActivityV2 : BaseComposeActivity() {
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             preview.title?.let { title ->
-                                Text(text = title, style = MaterialTheme.typography.titleMedium)
+                                MiuixText(text = title, style = MaterialTheme.typography.titleMedium)
                             }
                             preview.subtitle?.let { subtitle ->
-                                Text(text = subtitle, style = MaterialTheme.typography.bodySmall)
+                                MiuixText(text = subtitle, style = MaterialTheme.typography.bodySmall)
                             }
                         }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    GlassDialogButton(
+                        onClick = { dialogState.show = false },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        MiuixText(
+                            text = stringResource(id = R.string.btn_close),
+                            style = MiuixTheme.textStyles.button,
+                        )
+                    }
+                    GlassDialogButton(
+                        onClick = {
+                            onOpen(preview)
+                            dialogState.show = false
+                        },
+                        modifier = Modifier.weight(1f),
+                        role = GlassDialogButtonRole.Primary,
+                    ) {
+                        MiuixText(
+                            text = stringResource(id = R.string.button_open),
+                            style = MiuixTheme.textStyles.button,
+                        )
                     }
                 }
             }
@@ -373,26 +402,45 @@ class MainActivityV2 : BaseComposeActivity() {
                 delay(2000L)
                 dialogState.show()
             }
-            if (!dialogState.show) return
 
-            Dialog(
-                dialogState = dialogState,
-                onDismiss = {
-                    dismissed = true
-                },
-                title = { Text(text = stringResource(id = R.string.title_ignore_battery_optimization)) },
-                content = {
-                    Text(text = stringResource(id = R.string.tip_auto_sign))
-                },
-                buttons = {
-                    DialogNegativeButton(text = stringResource(id = R.string.button_cancel))
-
-                    DialogPositiveButton(
-                        text = stringResource(id = R.string.btn_open_settings),
-                        onClick = onOpenSettings
-                    )
+            GlassDialog(
+                show = dialogState.show,
+                onDismissRequest = { dialogState.show = false },
+                onDismissFinished = { dismissed = true },
+                backdrop = LocalLiquidGlassPopupBackdrop.current,
+                title = stringResource(id = R.string.title_ignore_battery_optimization),
+                summary = stringResource(id = R.string.tip_auto_sign),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    GlassDialogButton(
+                        onClick = { dialogState.show = false },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        MiuixText(
+                            text = stringResource(id = R.string.button_cancel),
+                            style = MiuixTheme.textStyles.button,
+                        )
+                    }
+                    GlassDialogButton(
+                        onClick = {
+                            onOpenSettings()
+                            dialogState.show = false
+                        },
+                        modifier = Modifier.weight(1f),
+                        role = GlassDialogButtonRole.Primary,
+                    ) {
+                        MiuixText(
+                            text = stringResource(id = R.string.btn_open_settings),
+                            style = MiuixTheme.textStyles.button,
+                        )
+                    }
                 }
-            )
+            }
         }
     }
 }

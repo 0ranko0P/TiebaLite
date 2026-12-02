@@ -3,9 +3,7 @@ package com.huanchengfly.tieba.post.ui.page.user
 import android.content.Context
 import android.os.Build
 import androidx.compose.runtime.Immutable
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import com.huanchengfly.tieba.post.api.models.FollowBean
 import com.huanchengfly.tieba.post.api.retrofit.exception.TiebaNotLoggedInException
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
@@ -36,7 +34,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 
 sealed interface UserBlockState {
 
@@ -67,15 +67,21 @@ data class UserProfileUiState(
     val error: Throwable? = null,
 ) : UiState
 
-@HiltViewModel
-class UserProfileViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = UserProfileViewModel.Factory::class)
+class UserProfileViewModel @AssistedInject constructor(
     @param:ApplicationContext val context: Context,
     private val userProfileRepo: UserProfileRepository,
     private val blockRepo: BlockRepository,
-    savedStateHandle: SavedStateHandle
+    @Assisted private val params: Destination.UserProfile,
 ) : BaseStateViewModel<UserProfileUiState>() {
 
-    private val params = savedStateHandle.toRoute<Destination.UserProfile>()
+    @AssistedFactory
+    interface Factory {
+        fun create(params: Destination.UserProfile): UserProfileViewModel
+    }
+
+
+
     val uid: Long = params.uid
 
     val blockState: StateFlow<UserBlockState> = blockRepo.observeUser(uid)

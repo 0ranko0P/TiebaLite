@@ -1,32 +1,32 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.hot
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Surface
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant.testColumn
 import com.huanchengfly.tieba.post.R
@@ -47,29 +46,41 @@ import com.huanchengfly.tieba.post.theme.OrangeA700
 import com.huanchengfly.tieba.post.theme.RedA700
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.theme.YellowA700
+import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
+import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
+import com.huanchengfly.tieba.post.ui.common.localSharedBounds
 import com.huanchengfly.tieba.post.ui.common.theme.compose.BebasFamily
 import com.huanchengfly.tieba.post.ui.common.theme.compose.clickableNoIndication
+import com.huanchengfly.tieba.post.ui.common.threadExpansionSource
 import com.huanchengfly.tieba.post.ui.miuix.SquircleCornerRadius
-import com.huanchengfly.tieba.post.ui.models.explore.HotTab
+import com.huanchengfly.tieba.post.ui.models.explore.ForumMeasure
+import com.huanchengfly.tieba.post.ui.models.explore.RankedForum
+import com.huanchengfly.tieba.post.ui.models.explore.ThreadMeasure
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.explore.ConsumeThreadPageResult
 import com.huanchengfly.tieba.post.ui.page.main.explore.LaunchedFabStateEffect
+import com.huanchengfly.tieba.post.ui.page.LocalThreadOpener
 import com.huanchengfly.tieba.post.ui.page.main.explore.createThreadClickListeners
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
+import top.yukonga.miuix.kmp.glass.GlassTabRow
+import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.MiuixLoadingIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
-import com.huanchengfly.tieba.post.ui.widgets.compose.itemsIndexed
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.trace
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 
 private enum class HotType {
-    TopicHeader, TopicList, ThreadTabs, ThreadListTip, Thread, PlaceHolder
+    TopicHeader, TopicList, ThreadTabs, ThreadListTip, Thread, PlaceHolder, ForumHeader, Forum
 }
 
 @Composable
@@ -77,7 +88,7 @@ fun HotPage(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues,
     listState: LazyListState = rememberLazyListState(),
-    navigator: NavController,
+    navigator: AppNavigator,
     onHideFab: (Boolean) -> Unit,
     viewModel: HotViewModel = hiltViewModel()
 ) {
@@ -96,8 +107,12 @@ fun HotPage(
 
     LaunchedFabStateEffect(listState, onHideFab, isRefreshing, isError)
 
-    val threadClickListeners = remember(navigator) {
-        createThreadClickListeners(onNavigate = navigator::navigateDebounced)
+    val openThread = LocalThreadOpener.current
+    val threadClickListeners = remember(navigator, openThread) {
+        createThreadClickListeners(
+            onNavigate = navigator::navigateDebounced,
+            onOpenThread = openThread,
+        )
     }
 
     ConsumeThreadPageResult<Destination.Main>(navigator, viewModel::onThreadResult)
@@ -119,7 +134,7 @@ fun HotPage(
             val threadList = uiState.threads
 
             LazyColumn(
-                modifier = modifier.fillMaxSize().testColumn(),
+                modifier = modifier.fillMaxSize().overScrollVertical().testColumn(),
                 state = listState,
                 contentPadding = contentPadding,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -131,29 +146,50 @@ fun HotPage(
                     // boundary separates the two groups on its own.
                     item(key = HotType.TopicHeader, contentType = HotType.TopicHeader) {
                         Card(modifier = Modifier.fillMaxWidth()) {
-                            Chip(
-                                text = stringResource(id = R.string.hot_topic_rank),
-                                modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
-                            )
-
-                            VerticalGrid(
-                                column = 2,
-                                // fillMaxWidth: inside Card the grid would otherwise shrink to its
-                                // intrinsic width, which collapses the two-column layout.
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    .padding(start = 16.dp, top = 12.dp, end = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                itemsIndexed(items = topicList) { index, (topicId, topicName, topicTag) ->
+                                Chip(text = stringResource(id = R.string.hot_topic_rank))
+                                Spacer(modifier = Modifier.weight(1f))
+                                ProvideContentColor(color = colorScheme.secondary) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         modifier = Modifier
+                                            .clickableNoIndication(onClick = threadClickListeners.onNavigateHotTopicList)
                                             .padding(vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(id = R.string.tip_more_topic),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Icon(
+                                            imageVector = AppIcons.ChevronForward,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                            ) {
+                                topicList.take(5).forEachIndexed { index, (topicId, topicName, topicTag) ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
                                             .clickable {
                                                 navigator.navigateDebounced(Destination.HotTopicDetail(topicId, topicName))
                                             }
+                                            .padding(vertical = 8.dp)
                                     ) {
                                         Text(
                                             text = (index + 1).toString(),
@@ -177,30 +213,6 @@ fun HotPage(
                                             2 -> TopicTag(isHot = true)
 
                                             1 -> TopicTag(isHot = false)
-
-                                            // else ->
-                                        }
-                                    }
-                                }
-                                item {
-                                    ProvideContentColor(color = colorScheme.secondary) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickableNoIndication(onClick = threadClickListeners.onNavigateHotTopicList)
-                                                .padding(bottom = 8.dp)
-                                        ) {
-                                            Text(
-                                                text = stringResource(id = R.string.tip_more_topic),
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
                                         }
                                     }
                                 }
@@ -209,13 +221,16 @@ fun HotPage(
                     }
                 }
 
-                if (uiState.tabs.isNotEmpty()) {
-                    item(key = HotType.ThreadTabs, contentType = HotType.ThreadTabs) {
-                        ThreadTabs(uiState.tabs, uiState.selectedTab, viewModel::onTabSelected)
-                    }
+                item(key = HotType.ThreadTabs, contentType = HotType.ThreadTabs) {
+                    // 独立胶囊 tabrow 直接铺在列表里，不再包卡片框（列表自带 16dp 边距与 12dp 间距）。
+                    MeasureChips(
+                        labels = ThreadMeasure.entries.map { stringResource(it.labelRes) },
+                        selectedIndex = ThreadMeasure.entries.indexOf(uiState.threadMeasure),
+                        onSelect = { viewModel.onThreadMeasureSelected(ThreadMeasure.entries[it]) },
+                    )
                 }
 
-                if (threadList.isNullOrEmpty()) {
+                if (threadList == null) {
                     // One centred ring instead of four shimmer cards (see ForumThreadsPlaceholder).
                     item(contentType = { HotType.PlaceHolder }) {
                         Box(
@@ -227,40 +242,80 @@ fun HotPage(
                             MiuixLoadingIndicator()
                         }
                     }
-                    return@LazyColumn
-                }
-
-                item(key = HotType.ThreadListTip, contentType = HotType.ThreadListTip) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    ) {
-                        Text(
-                            text = stringResource(id = R.string.hot_thread_rank_rule),
-                            color = colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                } else {
+                    itemsIndexed(
+                        items = threadList,
+                        key = { _, ranked -> ranked.thread.id },
+                        contentType = { _, _ -> HotType.Thread }
+                    ) { _, ranked ->
+                        trace(MacrobenchmarkConstant.TRACE_FEED_CARD) {
+                            // One Miuix group card per feed item, no divider lines between them
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .threadExpansionSource(ranked.thread)
+                                    .threadExpansionSource(ranked.thread, scrollToReply = true)
+                            ) {
+                                FeedCard(
+                                    thread = ranked.thread,
+                                    onClick = threadClickListeners.onClicked,
+                                    onLike = { viewModel.onThreadLikeClicked(ranked) },
+                                    onClickReply = threadClickListeners.onReplyClicked,
+                                    onClickUser = threadClickListeners.onAuthorClicked,
+                                    onClickForum = threadClickListeners.onForumClicked,
+                                ) {
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        HotRankText(rank = ranked.rank, hotNum = ranked.thread.hotNum)
+                                        if (ranked.reason.isNotEmpty()) {
+                                            Text(
+                                                text = ranked.reason,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
-                itemsIndexed(
-                    items = threadList,
-                    key = { _, thread -> thread.id },
-                    contentType = { _,_ -> HotType.Thread }
-                ) { index, thread ->
-                    trace(MacrobenchmarkConstant.TRACE_FEED_CARD) {
-                        // One Miuix group card per feed item, no divider lines between them
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            FeedCard(
-                                thread = thread,
-                                onClick = threadClickListeners.onClicked,
-                                onLike = viewModel::onThreadLikeClicked,
-                                onClickReply = threadClickListeners.onReplyClicked,
-                                onClickUser = threadClickListeners.onAuthorClicked,
-                                onClickForum = threadClickListeners.onForumClicked,
-                            ) {
-                                HotRankText(rank = index + 1, hotNum = thread.hotNum)
-                            }
+                // 贴吧日榜（Oolong forumbang 同款）
+                item(key = HotType.ForumHeader, contentType = HotType.ForumHeader) {
+                    MeasureChips(
+                        labels = ForumMeasure.entries.map { stringResource(it.labelRes) },
+                        selectedIndex = ForumMeasure.entries.indexOf(uiState.forumMeasure),
+                        onSelect = { viewModel.onForumMeasureSelected(ForumMeasure.entries[it]) },
+                    )
+                }
+
+                val forumList = uiState.forums
+                if (forumList == null) {
+                    item(contentType = { HotType.PlaceHolder }) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            MiuixLoadingIndicator()
                         }
+                    }
+                } else {
+                    itemsIndexed(
+                        items = forumList,
+                        key = { _, forum -> forum.id },
+                        contentType = { _, _ -> HotType.Forum }
+                    ) { _, forum ->
+                        ForumRankRow(
+                            forum = forum,
+                            onFollow = viewModel::onFollowForum,
+                            onClick = {
+                                navigator.navigateDebounced(Destination.Forum(forum.name, forum.avatar))
+                            },
+                        )
                     }
                 }
             }
@@ -284,25 +339,97 @@ fun TopicTag(modifier: Modifier = Modifier, isHot: Boolean) {
 }
 
 @Composable
-private fun ThreadTabs(
-    tabs: List<HotTab>,
-    selected: HotTab,
-    onTabSelected: (HotTab) -> Unit,
+private fun MeasureChips(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyRow(
-        modifier = modifier
-            .padding(8.dp)
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        items(items = tabs, key = { it.tabCode }) {
-            Chip(
-                // Default TAB has empty name, get name from resource
-                text = it.name.ifEmpty { stringResource(id = R.string.tab_all_hot_thread) },
-                invertColor = selected.tabCode == it.tabCode,
-                onClick = { onTabSelected(it) }
+    // 官方 GlassTabRow：每个 tab 独立胶囊（miuix uitest「Sound / Haptics」同款），
+    // 选中项主色填充，无游标动画；backdrop=null 用静息填充（平色胶囊）。
+    GlassTabRow(
+        tabs = labels,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        backdrop = null,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun ForumRankRow(
+    forum: RankedForum,
+    onFollow: (RankedForum) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .clickable(onClick = onClick)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = forum.rank.toString(),
+                fontWeight = FontWeight.Bold,
+                fontFamily = BebasFamily,
+                color = when (forum.rank) {
+                    1 -> RedA700
+                    2 -> OrangeA700
+                    3 -> YellowA700
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
+            // 与首页吧列表、ForumPage 顶栏使用同一组 key；路由的 transitionKey 也是 null。
+            Avatar(
+                data = forum.avatar,
+                size = Sizes.Small,
+                modifier = Modifier.localSharedBounds(
+                    key = ForumAvatarSharedBoundsKey(forum.name, null)
+                ),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = forum.name,
+                    modifier = Modifier.localSharedBounds(
+                        key = ForumTitleSharedBoundsKey(forum.name, null)
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = stringResource(id = R.string.hot_member_count, forum.members) +
+                        (if (forum.reason.isNotEmpty()) " · ${forum.reason}" else ""),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Button(
+                onClick = { onFollow(forum) },
+                colors = if (forum.liked) {
+                    ButtonDefaults.buttonColors()
+                } else {
+                    ButtonDefaults.buttonColorsPrimary()
+                },
+            ) {
+                Text(
+                    text = stringResource(id = if (forum.liked) R.string.text_followed else R.string.button_follow),
+                    color = if (forum.liked) {
+                        MiuixTheme.colorScheme.onSecondaryVariant
+                    } else {
+                        MiuixTheme.colorScheme.onPrimary
+                    },
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
         }
     }
 }

@@ -7,17 +7,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,37 +51,45 @@ fun TipScreen(
 ) {
     val widthFraction = if (isWindowWidthCompact() || isWindowHeightCompact()) 0.9f else 0.5f
 
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .fillMaxWidth(fraction = widthFraction)
-            .padding(horizontal = 16.dp)
-            .onCase(scrollable) { verticalScroll(rememberScrollState()) },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp, alignment = Alignment.CenterVertically)
+    // The caller may already provide fillMaxSize/fillMaxWidth. Keep those sizing modifiers on a
+    // full-width host, then constrain only the content; otherwise the fractional width can leave
+    // the whole empty state aligned to the start of a pager or pull-to-refresh container.
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
     ) {
-        if (image != null) {
-            Box(modifier = Modifier.requiredWidthIn(max = 400.dp)) {
-                image()
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(fraction = widthFraction)
+                .padding(horizontal = 16.dp)
+                .onCase(scrollable) { Modifier.overScrollVertical().verticalScroll(rememberScrollState()) },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp, alignment = Alignment.CenterVertically)
+        ) {
+            if (image != null) {
+                Box(modifier = Modifier.requiredWidthIn(max = 400.dp)) {
+                    image()
+                }
             }
-        }
-        // MIUI type ramp: title2 for the headline, body2 dimmed for the supporting line.
-        ProvideContentColorTextStyle(
-            contentColor = MiuixTheme.colorScheme.onBackground,
-            textStyle = MiuixTheme.textStyles.title2,
-            content = title
-        )
-
-        if (message != null) {
+            // MIUI type ramp: title2 for the headline, body2 dimmed for the supporting line.
             ProvideContentColorTextStyle(
-                contentColor = MiuixTheme.colorScheme.onBackgroundVariant,
-                textStyle = MiuixTheme.textStyles.body2,
-                content = message
+                contentColor = MiuixTheme.colorScheme.onBackground,
+                textStyle = MiuixTheme.textStyles.title2,
+                content = title
             )
-        }
 
-        if (actions != null) {
-            actions()
+            if (message != null) {
+                ProvideContentColorTextStyle(
+                    contentColor = MiuixTheme.colorScheme.onBackgroundVariant,
+                    textStyle = MiuixTheme.textStyles.body2,
+                    content = message
+                )
+            }
+
+            if (actions != null) {
+                actions()
+            }
         }
     }
 }
@@ -185,6 +195,7 @@ fun ErrorStackTraceScreen(
             text = stackTrace ?: stringResource(id = R.string.message_unknown_error),
             modifier = Modifier
                 .weight(1.0f)
+                .overScrollVertical()
                 .verticalScroll(rememberScrollState())
                 .horizontalScroll(rememberScrollState()),
             color = MaterialTheme.colorScheme.onSurfaceVariant,

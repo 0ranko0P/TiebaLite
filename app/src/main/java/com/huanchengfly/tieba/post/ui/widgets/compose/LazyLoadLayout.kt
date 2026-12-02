@@ -21,8 +21,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -93,6 +94,7 @@ private const val LoadMoreContentType = "LoadMore"
 fun SwipeUpLazyLoadColumn(
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
+    onOverscrollOffsetChanged: ((Float) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues.Zero,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
@@ -110,6 +112,9 @@ fun SwipeUpLazyLoadColumn(
         LazyColumn(
             modifier = Modifier
                 .matchParentSize()
+                // miuix 规范（官方 pageScrollModifiers 同款）：超出边界时的弹簧位移与回弹；
+                // 可选回调把阻尼位移交给顶栏，驱动 GlassTopAppBar 的渐进模糊与玻璃材质。
+                .overScrollVertical(onOffsetChanged = onOverscrollOffsetChanged)
                 .graphicsLayer {
                     this.translationY = refreshState.position
                 },
@@ -176,7 +181,7 @@ fun SwipeUpLazyLoadColumn(
 fun SwipeUpLazyLoadStaggeredGrid(
     modifier: Modifier = Modifier,
     state: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
-    columns: StaggeredGridCells = StaggeredGridCells.Adaptive(400.dp),
+    columns: StaggeredGridCells = StaggeredGridCells.Adaptive(320.dp),
     contentPadding: PaddingValues = PaddingValues.Zero,
     verticalItemSpacing: Dp = 16.dp,
     horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(16.dp),
@@ -195,6 +200,7 @@ fun SwipeUpLazyLoadStaggeredGrid(
             columns = columns,
             modifier = Modifier
                 .matchParentSize()
+                .overScrollVertical()
                 .graphicsLayer {
                     this.translationY = refreshState.position
                 },

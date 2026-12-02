@@ -1,13 +1,14 @@
 package com.huanchengfly.tieba.post.ui.page.settings.blocklist
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,25 +18,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemElevation
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Text
-import androidx.compose.material3.animateFloatingActionButton
-import androidx.compose.material3.minimumInteractiveComponentSize
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
@@ -49,14 +39,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEachIndexed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
@@ -65,30 +54,48 @@ import com.huanchengfly.tieba.post.models.database.BlockKeyword
 import com.huanchengfly.tieba.post.models.database.BlockUser
 import com.huanchengfly.tieba.post.plus
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import top.yukonga.miuix.kmp.basic.FloatingActionButtonDefaults
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
+import top.yukonga.miuix.kmp.glass.GlassMotion
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop as kyantLayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop as kyantRememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.huanchengfly.tieba.post.ui.common.FadedVisibility
 import com.huanchengfly.tieba.post.ui.icons.RegularExpression
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultFloatingActionButtonMenuItem
-import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultToggleFloatingActionButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassFabMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.DeleteIconButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PlainTooltipBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedListItemColors
-import com.huanchengfly.tieba.post.ui.widgets.compose.MiuixTabRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import com.huanchengfly.tieba.post.ui.miuix.AppSegmentedTabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixPinnedScrollBehavior
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Notes
 
 private sealed class BlockType(val title: Int, val contentDescription: Int) {
     object Blacklist: BlockType(R.string.title_black_list, R.string.title_add_black)
@@ -98,9 +105,15 @@ private sealed class BlockType(val title: Int, val contentDescription: Int) {
 
 private class BlockKeywordOption(val isRegex: Boolean, val isWhitelisted: Boolean)
 
-// FAB Menu has extra padding, offset FAB to make them aligned
-// See FloatingActionButtonMenu.FabMenuButtonPaddingBottom
+// Keep the standalone block FAB optically aligned with the list inset.
 private fun Modifier.fabMenuOffset(): Modifier = this then Modifier.offset(x = -(16).dp, y = -(16).dp)
+
+/**
+ * Inner padding of one block-list card: the same 16.dp horizontal inset the Material list rows
+ * used, with a slightly tighter vertical rhythm so one-line (keyword / forum) and two-line (user)
+ * rows read evenly.
+ */
+private val BlockRowInsideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 
 @Composable
 private fun KeywordBlockDialog(
@@ -111,29 +124,90 @@ private fun KeywordBlockDialog(
     onConfirm: (String) -> Unit,
     onCancel: () -> Unit
 ) {
-    if (option == null) return
     LaunchedEffect(option) {
-        dialogState.show()
+        if (option != null) dialogState.show()
     }
 
-    PromptDialog(
-        onConfirm = onConfirm,
-        modifier = modifier,
-        dialogState = dialogState,
-        isError = isError,
-        onCancel = onCancel,
-        title = {
-            val blockType = if (option.isWhitelisted) BlockType.Whitelist else BlockType.Blacklist
-            Text(text = stringResource(id = blockType.contentDescription))
-        }
-    ) {
-        val dialogContent = when {
-            option.isWhitelisted && option.isRegex -> R.string.dialog_add_whitelist_regex
-            option.isWhitelisted && !option.isRegex -> R.string.dialog_add_whitelist
-            !option.isWhitelisted && option.isRegex -> R.string.dialog_add_blocklist_regex
+    var keywordText by remember { mutableStateOf("") }
+    LaunchedEffect(dialogState.show) {
+        if (dialogState.show) keywordText = ""
+    }
+    val keywordError by remember { derivedStateOf { isError?.invoke(keywordText) == true } }
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val titleRes = option?.let { (if (it.isWhitelisted) BlockType.Whitelist else BlockType.Blacklist).contentDescription }
+    val contentRes = option?.let {
+        when {
+            it.isWhitelisted && it.isRegex -> R.string.dialog_add_whitelist_regex
+            it.isWhitelisted && !it.isRegex -> R.string.dialog_add_whitelist
+            !it.isWhitelisted && it.isRegex -> R.string.dialog_add_blocklist_regex
             else -> R.string.dialog_add_blocklist
         }
-        Text(text = stringResource(dialogContent))
+    }
+
+    GlassDialog(
+        show = dialogState.show && option != null,
+        onDismissRequest = { dialogState.show = false },
+        onDismissFinished = { if (option == null) onCancel() },
+        modifier = modifier,
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
+        title = titleRes?.let { stringResource(id = it) },
+        summary = contentRes?.let { stringResource(id = it) },
+    ) {
+        MiuixTextField(
+            value = keywordText,
+            onValueChange = { keywordText = it },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    keyboardController?.hide()
+                    if (!keywordError) {
+                        dialogState.show = false
+                        onConfirm(keywordText)
+                    }
+                }
+            ),
+            modifier = Modifier
+                .focusRequester(focusRequester)
+                .fillMaxWidth(),
+        )
+        LaunchedEffect(dialogState.show) {
+            if (dialogState.show) focusRequester.requestFocus()
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GlassDialogButton(
+                onClick = {
+                    dialogState.show = false
+                    onCancel()
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_cancel),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+            GlassDialogButton(
+                onClick = {
+                    dialogState.show = false
+                    onConfirm(keywordText)
+                },
+                modifier = Modifier.weight(1f),
+                role = GlassDialogButtonRole.Primary,
+                enabled = !keywordError,
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_sure),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+        }
     }
 }
 
@@ -146,21 +220,81 @@ private fun ForumBlockDialog(
     onConfirm: (String) -> Unit,
     onCancel: () -> Unit
 ) {
-    if (type == null) return
     LaunchedEffect(type) {
-        dialogState.show()
+        if (type != null) dialogState.show()
     }
 
-    PromptDialog(
-        onConfirm = onConfirm,
+    var keywordText by remember { mutableStateOf("") }
+    LaunchedEffect(dialogState.show) {
+        if (dialogState.show) keywordText = ""
+    }
+    val keywordError by remember { derivedStateOf { isError?.invoke(keywordText) == true } }
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    GlassDialog(
+        show = dialogState.show && type != null,
+        onDismissRequest = { dialogState.show = false },
+        onDismissFinished = { if (type == null) onCancel() },
         modifier = modifier,
-        dialogState = dialogState,
-        onValueChange = { new, _ -> !new.contains(' ') },
-        isError = isError,
-        onCancel = onCancel,
-        title = { Text(text = stringResource(id = type.contentDescription)) }
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
+        title = type?.let { stringResource(id = it.contentDescription) },
+        summary = stringResource(id = R.string.dialog_add_blocklist_forum),
     ) {
-        Text(text = stringResource(id = R.string.dialog_add_blocklist_forum))
+        MiuixTextField(
+            value = keywordText,
+            onValueChange = { if (!it.contains(' ')) keywordText = it },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    keyboardController?.hide()
+                    if (!keywordError) {
+                        dialogState.show = false
+                        onConfirm(keywordText)
+                    }
+                }
+            ),
+            modifier = Modifier
+                .focusRequester(focusRequester)
+                .fillMaxWidth(),
+        )
+        LaunchedEffect(dialogState.show) {
+            if (dialogState.show) focusRequester.requestFocus()
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GlassDialogButton(
+                onClick = {
+                    dialogState.show = false
+                    onCancel()
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_cancel),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+            GlassDialogButton(
+                onClick = {
+                    dialogState.show = false
+                    onConfirm(keywordText)
+                },
+                modifier = Modifier.weight(1f),
+                role = GlassDialogButtonRole.Primary,
+                enabled = !keywordError,
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_sure),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+        }
     }
 }
 
@@ -198,15 +332,26 @@ fun ForumBlockListPage(
             PlainTooltipBox(
                 contentDescription = stringResource(blockType.contentDescription),
             ) {
-                FloatingActionButton(
-                    modifier = Modifier
-                        .fabMenuOffset()
-                        .animateFloatingActionButton(visible, alignment = Alignment.Center),
-                    onClick = {
-                        setBlockForum(blockType) // Launch PromptDialog
-                    }
+                AnimatedVisibility(
+                    visible = visible,
+                    enter = fadeIn(animationSpec = GlassMotion.default()) +
+                        slideInVertically(animationSpec = GlassMotion.default()) { it / 2 },
+                    exit = fadeOut(animationSpec = GlassMotion.default()) +
+                        slideOutVertically(animationSpec = GlassMotion.default()) { it / 2 },
                 ) {
-                    Icon(imageVector = MiuixIcons.Add, contentDescription = null)
+                    GlassFloatingActionButton(
+                        modifier = Modifier.fabMenuOffset(),
+                        backdrop = LocalLiquidGlassBackdrop.current,
+                        onClick = {
+                            setBlockForum(blockType)
+                        }
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Add,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onPrimary,
+                        )
+                    }
                 }
             }
         }
@@ -304,9 +449,14 @@ private fun <T> BlockListScaffold(
     val scrollBehavior = rememberMiuixPinnedScrollBehavior()
     val pagerState = rememberPagerState { pages.size }
 
-    val listItemColors = SegmentedListItemColors
-    val listItemElevation = ListItemElevation(Dp.Hairline, Dp.Hairline)
-    val listContentPadding = PaddingValues(start = 8.dp, top = 16.dp, end = 8.dp, bottom = 48.dp + FloatingActionButtonDefaults.MinHeight)
+    // Miuix cards are separate surfaces, so consecutive rows need air between them; the Material
+    // segmented list this replaced packed the rows 1.dp apart (its inner corners were square).
+    val listContentPadding = PaddingValues(
+        start = 16.dp,
+        top = 16.dp,
+        end = 16.dp,
+        bottom = 48.dp + FloatingActionButtonDefaults.MinHeight,
+    )
 
     val selectedItems = remember { mutableStateSetOf<T>() }
     var selectMode by remember { mutableStateOf(false) }
@@ -316,6 +466,8 @@ private fun <T> BlockListScaffold(
     }
     // Feeds the liquid glass fill of the tab row's pills
     val tabBackdrop = rememberMiuixBarBackdrop()
+    // 底栏同款液态玻璃走 Kyant 捕获：只包内容区，顶栏在外面采样。
+    val glassBackdrop = if (isRuntimeShaderSupported()) kyantRememberLayerBackdrop() else null
 
     MyScaffold(
         topBar = {
@@ -339,10 +491,10 @@ private fun <T> BlockListScaffold(
             ) {
                 if (pagerState.pageCount <= 1) return@CenterAlignedTopAppBar
                 AnimatedVisibility(visible = !selectMode) {
-                    MiuixTabRow(
+                    AppSegmentedTabRow(
                         tabs = pages.map { stringResource(id = it.title) },
-                        selectedTabIndex = pagerState.currentPage,
-                        onTabSelected = { i ->
+                        selectedIndex = pagerState.currentPage,
+                        onSelect = { i ->
                             coroutineScope.launch { pagerState.animateScrollToPage(i) }
                         },
                         backdrop = tabBackdrop,
@@ -361,7 +513,15 @@ private fun <T> BlockListScaffold(
     ) { contentPadding ->
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.miuixLayerBackdrop(tabBackdrop),
+            modifier = Modifier
+                .miuixLayerBackdrop(tabBackdrop)
+                .then(
+                    if (glassBackdrop != null) {
+                        Modifier.kyantLayerBackdrop(glassBackdrop)
+                    } else {
+                        Modifier
+                    }
+                ),
             key = { it },
             userScrollEnabled = !selectMode
         ) { index ->
@@ -374,41 +534,70 @@ private fun <T> BlockListScaffold(
             ) {
                 if (items == null) return@StateScreen
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = contentPadding + listContentPadding,
-                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    itemsIndexed(items, key = itemKeyProvider) { i, item ->
-                        val interactionSource = remember { MutableInteractionSource() }
+                    itemsIndexed(items, key = itemKeyProvider) { _, item ->
                         val selected = selectedItems.contains(item)
-                        SegmentedListItem(
-                            selected = selected,
-                            onClick = {
-                                if (selectMode) {
+                        // One Miuix card per row (`CardDefaults.CornerRadius` = 16.dp, drawn with
+                        // squircleSurface's continuous curvature). The Material `SegmentedListItem`
+                        // this replaces rendered a ~4.dp circular arc, which read as a flat
+                        // rectangle next to the rest of the HyperOS UI.
+                        // Card's clickable overload owns tap and long-press together, so select
+                        // mode keeps working without a hand-built gesture wrapper.
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem(fadeInSpec = null, fadeOutSpec = null),
+                            insideMargin = BlockRowInsideMargin,
+                            colors = if (selected) {
+                                CardDefaults.defaultColors(
+                                    color = MiuixTheme.colorScheme.secondaryContainer,
+                                )
+                            } else {
+                                CardDefaults.defaultColors()
+                            },
+                            showIndication = true,
+                            onClick = if (selectMode) {
+                                {
                                     if (selected) selectedItems -= item else selectedItems += item
                                 }
+                            } else {
+                                null
                             },
-                            shapes = ListItemDefaults.segmentedShapes(i, count = items.size),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .animateItem(fadeInSpec = null, fadeOutSpec = null),
-                            trailingContent = {
-                                if (selectMode) {
-                                    Checkbox(selected, onCheckedChange = null, interactionSource = interactionSource)
-                                }
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                            onLongClick = {
+                            onLongPress = {
                                 if (!isUpdating() && !selectMode) {
                                     selectedItems += item
                                     selectMode = true
                                 }
                             },
-                            colors = listItemColors,
-                            elevation = listItemElevation,
-                            interactionSource = interactionSource,
-                            content = { itemContent(item) },
-                        )
+                        ) {
+                            // fillMaxWidth: Card's inner Column hands children minWidth = 0, so
+                            // without it the row would collapse to its intrinsic width.
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    itemContent(item)
+                                }
+                                if (selectMode) {
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    MiuixCheckbox(
+                                        state = if (selected) {
+                                            ToggleableState.On
+                                        } else {
+                                            ToggleableState.Off
+                                        },
+                                        onClick = null,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -422,59 +611,58 @@ private fun BlockFloatingActionButtonMenu(
     visible: Boolean,
     onAdd: (isRegex: Boolean) -> Unit
 ) {
-    val context = LocalContext.current
     var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
-    val items = remember {
-        listOf(
-            MiuixIcons.Notes to context.getString(R.string.button_add_keyword),
-            Icons.Rounded.RegularExpression to context.getString(R.string.button_add_regex)
-        )
-    }
-
-    BackHandler(fabMenuExpanded) { fabMenuExpanded = false }
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn() + slideInHorizontally { it },
-        exit = fadeOut() + slideOutHorizontally { it }
-    ) {
-        FloatingActionButtonMenu(
-            modifier = modifier,
-            expanded = fabMenuExpanded,
-            button = {
-                DefaultToggleFloatingActionButton(
-                    checked = fabMenuExpanded,
-                    onCheckedChange = { fabMenuExpanded = !fabMenuExpanded },
+    val items = listOf(
+        DropdownItem(
+            text = stringResource(R.string.button_add_keyword),
+            icon = { iconModifier ->
+                Icon(
+                    imageVector = AppIcons.NotesOutline,
+                    contentDescription = null,
+                    modifier = iconModifier,
                 )
             },
-        ) {
-            items.fastForEachIndexed { i, (icon, menuText) ->
-                val isRegex = i != 0
-                DefaultFloatingActionButtonMenuItem(
-                    onClick = {
-                        fabMenuExpanded = false
-                        onAdd(isRegex)
-                    },
-                    icon = { Icon(imageVector = icon, contentDescription = null) },
-                    text = { Text(text = menuText) },
+            onClick = { onAdd(false) },
+        ),
+        DropdownItem(
+            text = stringResource(R.string.button_add_regex),
+            icon = { iconModifier ->
+                Icon(
+                    imageVector = Icons.Rounded.RegularExpression,
+                    contentDescription = null,
+                    modifier = iconModifier,
                 )
-            }
-        }
-    }
+            },
+            onClick = { onAdd(true) },
+        ),
+    )
 
-    if (!visible && fabMenuExpanded) {
-        LaunchedEffect(Unit) { fabMenuExpanded = false }
-    }
+    GlassFabMenu(
+        modifier = modifier,
+        expanded = fabMenuExpanded,
+        onExpandedChange = { fabMenuExpanded = it },
+        visible = visible,
+        items = items,
+    )
 }
 
+/**
+ * One row inside a block-list card.
+ *
+ * The title runs on the Miuix type scale (`headline1`) and `MiuixText` resolves its color from the
+ * card's `onSurfaceContainer`; both replace the Material `titleMedium` + `LocalContentColor` pair
+ * this page used while it was still a Material list.
+ */
 @NonRestartableComposable
 @Composable
 private fun BaseBlockRuleItem(
     modifier: Modifier = Modifier,
     contentDescription: String,
     icon: @Composable RowScope.() -> Unit,
-    content: @Composable RowScope.() -> Unit = { Text(text = contentDescription) },
+    content: @Composable RowScope.() -> Unit = {
+        MiuixText(text = contentDescription, style = MiuixTheme.textStyles.headline1)
+    },
 ) {
     Row(
         modifier = modifier
@@ -487,9 +675,7 @@ private fun BaseBlockRuleItem(
     ) {
         icon()
 
-        ProvideTextStyle(MaterialTheme.typography.titleMedium) {
-            content()
-        }
+        content()
     }
 }
 
@@ -499,7 +685,7 @@ private fun ForumItem(modifier: Modifier = Modifier, forumName: String) {
         modifier = modifier,
         contentDescription = forumName,
         icon = {
-            Icon(imageVector = Icons.Outlined.Forum, contentDescription = null)
+            Icon(imageVector = AppIcons.Community, contentDescription = null)
         },
     )
 }
@@ -511,16 +697,20 @@ private fun UserItem(modifier: Modifier = Modifier, user: BlockUser) {
         modifier = modifier,
         contentDescription = user.name ?: uidText,
         icon = {
-            Icon(imageVector = Icons.Outlined.AccountCircle, contentDescription = null)
+            Icon(imageVector = AppIcons.ContactsCircle, contentDescription = null)
         },
         content = {
             Column {
                 if (!user.name.isNullOrEmpty()) {
-                    Text(text = user.name)
+                    MiuixText(text = user.name, style = MiuixTheme.textStyles.headline1)
                     Spacer(modifier = Modifier.height(2.dp))
                 }
 
-                Text(text = uidText, style = MaterialTheme.typography.bodyMedium)
+                MiuixText(
+                    text = uidText,
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
         }
     )
@@ -535,7 +725,7 @@ private fun KeywordItem(modifier: Modifier = Modifier, keyword: String, isRegex:
             if (isRegex) {
                 Icon(imageVector = Icons.Rounded.RegularExpression, contentDescription = null)
             } else {
-                Icon(imageVector = MiuixIcons.Notes, contentDescription = null)
+                Icon(imageVector = AppIcons.NotesOutline, contentDescription = null)
             }
         },
     )

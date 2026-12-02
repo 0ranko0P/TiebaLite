@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.video
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -17,14 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeGestures
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.BrightnessLow
-import androidx.compose.material.icons.rounded.BrightnessMedium
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -53,9 +47,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Formatter
 import java.util.Locale
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.VolumeOff
-import top.yukonga.miuix.kmp.icon.extended.VolumeUp
 
 @Composable
 fun MediaControlGestures(
@@ -278,7 +269,7 @@ private fun QuickSeekAnimation(
                 .fillMaxHeight()
         ) {
             ShadowedIcon(
-                Icons.Filled.FastRewind,
+                AppIcons.JumpPrevious,
                 modifier = Modifier
                     .alpha(alphaRewind.value)
                     .align(Alignment.Center)
@@ -291,7 +282,7 @@ private fun QuickSeekAnimation(
                 .fillMaxHeight()
         ) {
             ShadowedIcon(
-                Icons.Filled.FastForward,
+                AppIcons.JumpNext,
                 modifier = Modifier
                     .alpha(alphaForward.value)
                     .align(Alignment.Center)
@@ -360,11 +351,11 @@ private val VolumeAndBrightnessState.brightnessIconState: State<ImageVector>
     @Composable get() = remember {
         derivedStateOf {
             if (currentBrightness > 0.8f) {
-                Icons.Rounded.BrightnessHigh
+                AppIcons.DisplayBrightness
             } else if (currentBrightness < 0.3f) {
-                Icons.Rounded.BrightnessLow
+                AppIcons.DisplayBrightness
             } else {
-                Icons.Rounded.BrightnessMedium
+                AppIcons.DisplayBrightness
             }
         }
     }
@@ -373,11 +364,11 @@ private val VolumeAndBrightnessState.volumeIconState: State<ImageVector>
     @Composable get() = remember {
         derivedStateOf {
             if (currentVolume == 0f) {
-                MiuixIcons.VolumeOff
+                AppIcons.VolumeOff
             } else if (currentVolume > 0.6f) {
-                MiuixIcons.VolumeUp
+                AppIcons.VolumeUp
             } else {
-                Icons.AutoMirrored.Rounded.VolumeDown
+                AppIcons.VolumeUp
             }
         }
     }

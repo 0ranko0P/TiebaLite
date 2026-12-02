@@ -1,32 +1,17 @@
 package com.huanchengfly.tieba.post.ui.page.main
 
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuite
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import com.huanchengfly.tieba.post.ui.widgets.compose.isNavigationBar
 
 /**
- * Extended [NavigationSuiteType] for main navigation
- * */
+ * Extended [NavigationSuiteType] for main navigation.
+ */
 enum class MainNavigationSuiteType {
 
-    /**
-     * A navigation suite type that instructs the [NavigationSuite] to expect a
-     * [FloatingIconNavigationBarOverride] with vertical [ShortNavigationBarItem]s that will be
-     * displayed at the bottom of the screen in floating style.
-     *
-     * @see [ShortNavigationBar]
-     */
+    /** Floating navigation bar rendered by Miuix Glass. */
     FloatingNavigationBar,
 
-    /**
-     * A navigation suite type that instructs the [NavigationSuite] to expect a
-     * [FloatingNavigationBarOverride] with icon only [IconNavigationItem]s that will be displayed
-     * at the bottom of the screen in floating style.
-     *
-     * @see [ShortNavigationBar]
-     */
+    /** Compact floating navigation bar rendered by Miuix Glass. */
     FloatingNavigationBarCompact,
 
     /** @see [NavigationSuiteType.ShortNavigationBarCompact] */
@@ -54,15 +39,9 @@ enum class MainNavigationSuiteType {
     None;
 
     companion object {
-        fun fromNavigationSuiteType(type: NavigationSuiteType, floating: Boolean, noLabel: Boolean): MainNavigationSuiteType {
-            if (type.isNavigationBar) {
-                if (floating && noLabel) {
-                    return FloatingNavigationBarCompact
-                } else if (floating) {
-                    return FloatingNavigationBar
-                } else if (noLabel) {
-                    return ShortNavigationBarCompact
-                }
+        fun fromNavigationSuiteType(type: NavigationSuiteType, floating: Boolean): MainNavigationSuiteType {
+            if (type.isNavigationBar && floating) {
+                return FloatingNavigationBar
             }
             return when (type) {
                 NavigationSuiteType.ShortNavigationBarCompact -> ShortNavigationBarCompact

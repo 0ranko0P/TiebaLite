@@ -19,16 +19,21 @@ import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
 import com.huanchengfly.tieba.post.navigateDebounced
 import com.huanchengfly.tieba.post.plus
 import com.huanchengfly.tieba.post.ui.models.search.SearchThreadInfo
-import com.huanchengfly.tieba.post.ui.widgets.compose.ListItemCard
 import com.huanchengfly.tieba.post.ui.page.Destination.Forum
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
 import com.huanchengfly.tieba.post.ui.page.Destination.UserProfile
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
+import com.huanchengfly.tieba.post.ui.page.LocalThreadOpener
+import com.huanchengfly.tieba.post.ui.page.forum.searchpost.toPreviewThreadItem
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadPrefetchCache
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadPreviewCache
+import com.huanchengfly.tieba.post.ui.widgets.compose.ListItemCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchThreadItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadStaggeredGrid
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
+import com.huanchengfly.tieba.post.ui.common.threadExpansionSource
 
 @Composable
 fun SearchThreadPage(
@@ -61,10 +66,15 @@ fun SearchThreadPage(
         onReload = viewModel::onRefresh,
         screenPadding = contentPadding,
     ) {
-        val navigator = LocalNavController.current
+        val navigator = currentAppNavigator
+        val openThread = LocalThreadOpener.current
 
-        val threadClickListener: (SearchThreadInfo) -> Unit = {
-            navigator.navigateDebounced(Thread(threadId = it.tid))
+        val threadClickListener: (SearchThreadInfo) -> Unit = { item ->
+            val route = Thread(threadId = item.tid)
+            // 点击即提供首楼和首屏数据，详情首帧才能立即接住搜索卡的共享边界。
+            ThreadPreviewCache.put(item.toPreviewThreadItem())
+            ThreadPrefetchCache.prefetch(route)
+            openThread(route)
         }
         val forumClickListener: (ForumInfo, String) -> Unit = { forum, transitionKey ->
             navigator.navigateDebounced(Forum(forum.forumName, forum.avatar, transitionKey))
@@ -85,7 +95,7 @@ fun SearchThreadPage(
             SwipeUpLazyLoadStaggeredGrid(
                 modifier = modifier.fillMaxSize(),
                 state = gridState,
-                columns = StaggeredGridCells.Adaptive(400.dp),
+                columns = StaggeredGridCells.Adaptive(320.dp),
                 contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
                 verticalItemSpacing = 16.dp,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -100,7 +110,7 @@ fun SearchThreadPage(
                     // The app's own Card is only a padded Column with no surface, so the search
                     // results rendered flat. Wrapping it in ListItemCard gives them the same Miuix
                     // surface, corner radius and spacing as the feed cards.
-                    ListItemCard {
+                    ListItemCard(modifier = Modifier.threadExpansionSource(Thread(threadId = item.tid))) {
                         SearchThreadItem(
                             item = item,
                             onClick = threadClickListener,

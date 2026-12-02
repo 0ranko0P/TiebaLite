@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -9,12 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,14 +48,16 @@ import com.huanchengfly.tieba.post.ui.icons.License
 import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
 import com.huanchengfly.tieba.post.ui.miuix.effect.FlowingLightBackground
 import com.huanchengfly.tieba.post.ui.page.welcome.UaWebView
-import com.huanchengfly.tieba.post.ui.widgets.compose.AlertDialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.NegativeButton
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceGroupPosition
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurBlendMode
 import top.yukonga.miuix.kmp.blur.BlurDefaults
@@ -65,8 +68,6 @@ import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.graphics.BlendMode as ComposeBlendMode
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Info
 
 private const val URL_PROJECT_GITHUB = "https://github.com/chenbiwei520-alt/TiebaLite/tree/miuix"
 
@@ -172,7 +173,7 @@ fun AboutPage(
                     colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant)
                 )
 
-                Text(
+                MiuixText(
                     text = stringResource(R.string.welcome_intro_subtitle),
                     modifier = Modifier.offset(y = (-24).dp),
                     style = MaterialTheme.typography.titleMedium
@@ -202,7 +203,7 @@ fun AboutPage(
                 AboutGlassCard(backdrop = lightBackdrop) {
                     SegmentedPreference(
                         title = context.getString(R.string.title_disclaimer),
-                        leadingIcon = MiuixIcons.Info,
+                        leadingIcon = AppIcons.Info,
                         position = PreferenceGroupPosition.First,
                         containerColor = rowContainer,
                         onClick = onDisclaimerClicked,
@@ -309,7 +310,7 @@ private fun BoxScope.AboutFlowingBackground(lightBackdrop: LayerBackdrop?) {
 
 /**
  * Gaussian radius, in dp, applied to the light band. Large enough that the four lights read as one
- * soft ribbon rather than four blobs; well under `BlurDefaults.MaxBlurRadius` (150f).
+ * soft ribbon rather than four blobs; well under `BlurDefaults.MaxBlurRadius` (100f).
  */
 private const val AboutBackgroundBlurRadius = 48f
 
@@ -382,7 +383,8 @@ private fun AboutGlassCard(
             ),
         colors = CardDefaults.defaultColors(
             color = if (backdrop != null) Color.Transparent else colors.surfaceContainer,
-            contentColor = Color.Transparent,
+            // Keep the glass background transparent, not the foreground content.
+            contentColor = colors.onSurface,
         ),
         content = content,
     )
@@ -443,15 +445,23 @@ fun AboutPage(onBack: () -> Unit, paneMode: Boolean = false) {
         onLicenseClicked = { launchCustomTab("${URL_PROJECT_GITHUB}/blob/main/LICENSE") },
     )
 
-    AlertDialog(
-        dialogState = disclaimerDialogState,
-        buttons = {
-            NegativeButton(text = stringResource(R.string.btn_close)) {
-                disclaimerDialogState.show = false
-            }
-        }
+    GlassDialog(
+        show = disclaimerDialogState.show,
+        onDismissRequest = { disclaimerDialogState.show = false },
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
     ) {
         UaWebView(modifier = Modifier.height(480.dp))
+        GlassDialogButton(
+            onClick = { disclaimerDialogState.show = false },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+        ) {
+            MiuixText(
+                text = stringResource(R.string.btn_close),
+                style = MiuixTheme.textStyles.button,
+            )
+        }
     }
 }
 

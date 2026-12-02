@@ -14,6 +14,8 @@ import com.huanchengfly.tieba.post.repository.ThreadStoreRepository
 import com.huanchengfly.tieba.post.ui.models.ThreadStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,6 +49,8 @@ class ThreadStoreViewModel @Inject constructor(
         }
     }
 
+    private var loadMoreJob: Job? = null
+
     init {
         refreshInternal()
     }
@@ -54,9 +58,12 @@ class ThreadStoreViewModel @Inject constructor(
     override fun createInitialState(): ThreadStoreUiState = ThreadStoreUiState()
 
     private fun refreshInternal(): Unit = launchInVM {
-        _uiState.update { ThreadStoreUiState(isRefreshing = true) }
+        loadMoreJob?.cancel()
+        // Preserve the current page while refreshing so PullToRefresh can animate above it.
+        _uiState.update { it.copy(isRefreshing = true, isLoadingMore = false, error = null) }
         val data = threadStoreRepo.load()
         _uiState.update { ThreadStoreUiState(data = data, hasMore = data.hasMore) }
+        sendUiEvent(ThreadStoreUiEvent.RefreshSuccess)
     }
 
     fun onRefresh() {
@@ -65,14 +72,15 @@ class ThreadStoreViewModel @Inject constructor(
 
     fun onLoadMore() {
         val oldState = currentState
-        if (oldState.isLoadingMore || !oldState.hasMore) {
+        if (oldState.isLoadingMore || oldState.isRefreshing || !oldState.hasMore) {
             return
         } else {
             _uiState.update { oldState.copy(isLoadingMore = true) }
         }
-        launchInVM {
+        loadMoreJob = launchJobInVM {
             val nextPage = oldState.currentPage + 1
             val data = threadStoreRepo.load(page = nextPage)
+            ensureActive()
             if (data.isEmpty()) {
                 _uiState.update { it.copy(isLoadingMore = false, hasMore = false) }
             } else {
@@ -91,6 +99,13 @@ class ThreadStoreViewModel @Inject constructor(
                 oldThreads.fastFilter { it.id != thread.id }
             }
             _uiState.update { it.copy(data = newThreads) }
+
+            // 帖子已被删除：服务端取消收藏必然失败（帖子不存在），失败回滚会让这一条
+            // 又冒回来，看起来就是"删不掉的收藏"。这类只做本地移除即可。
+            if (thread.isDeleted) {
+                emitUiEvent(ThreadStoreUiEvent.Delete.Success)
+                return@launch
+            }
 
             threadStoreRepo.remove(thread)
                 .onFailure { e ->

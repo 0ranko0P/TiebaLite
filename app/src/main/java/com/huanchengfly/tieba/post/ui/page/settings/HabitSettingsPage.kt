@@ -1,16 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.BrandingWatermark
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.CalendarViewDay
-import androidx.compose.material.icons.outlined.PhotoSizeSelectActual
-import androidx.compose.material.icons.outlined.SecurityUpdateWarning
-import androidx.compose.material.icons.outlined.SpeakerNotesOff
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.rounded.UnfoldLess
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.compose.runtime.Composable
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.repository.user.Settings
@@ -24,8 +14,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.toggleablePreference
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import kotlinx.collections.immutable.persistentMapOf
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Sort
 
 @Composable
 fun HabitSettingsPage(
@@ -53,19 +41,16 @@ fun HabitSettingsPage(
                     WaterType.USER_NAME to R.string.title_image_watermark_user_name,
                     WaterType.FORUM_NAME to R.string.title_image_watermark_forum_name
                 ),
-                leadingIcon = Icons.AutoMirrored.Outlined.BrandingWatermark
             )
 
             toggleablePreference(
                 property = HabitSettings::hideMedia,
                 title = R.string.title_hide_media,
-                leadingIcon = Icons.Rounded.UnfoldLess
             )
 
             toggleablePreference(
                 property = HabitSettings::videoAutoplay,
                 title = R.string.settings_video_autoplay,
-                leadingIcon = Icons.Rounded.Autoplay,
                 enabled = !currentPreference.hideMedia,
             )
         }
@@ -74,8 +59,6 @@ fun HabitSettingsPage(
             toggleablePreference(
                 property = HabitSettings::incognitoMode,
                 title = R.string.settings_incognito_mode,
-                summary = R.string.summary_settings_incognito_mode,
-                leadingIcon = Icons.Outlined.VisibilityOff
             )
         }
 
@@ -87,15 +70,12 @@ fun HabitSettingsPage(
             toggleablePreference(
                 property = HabitSettings::showBothName,
                 title = R.string.title_show_both_username_and_nickname,
-                leadingIcon = Icons.Outlined.Verified
             )
 
             preference(
                 title = R.string.title_settings_sticky_header,
-                summary = R.string.tip_sticky_header,
                 onClick = onStickyHeaderClicked,
-                leadingIcon = Icons.Rounded.PageHeader,
-                trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                trailingIcon = AppIcons.ChevronForward,
             )
 
             collectSeeLzPreference() // 收藏贴自动只看楼主
@@ -103,9 +83,6 @@ fun HabitSettingsPage(
             toggleablePreference(
                 property = HabitSettings::collectedDesc,
                 title = R.string.settings_collect_thread_desc_sort,
-                leadingIcon = MiuixIcons.Sort,
-                summaryOn = R.string.tip_collect_thread_desc_sort_on,
-                summaryOff = R.string.tip_collect_thread_desc_sort
             )
         }
 
@@ -116,7 +93,6 @@ fun HabitSettingsPage(
                 property = HabitSettings::hideReplyWarning,
                 title = R.string.title_hide_reply_warning,
                 enabled = !currentPreference.hideReply,
-                leadingIcon = Icons.Outlined.SecurityUpdateWarning
             )
         }
     }
@@ -131,7 +107,6 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.imageLoadPreference() {
             ImageUtil.SETTINGS_SMART_LOAD to R.string.title_image_load_type_smart_load,
             ImageUtil.SETTINGS_ALL_ORIGIN to R.string.title_image_load_type_all_origin,
         ),
-        leadingIcon = Icons.Outlined.PhotoSizeSelectActual
     )
 }
 
@@ -143,7 +118,6 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.forumSortPreference() {
             ForumSortType.BY_REPLY to R.string.title_sort_by_reply,
             ForumSortType.BY_SEND to R.string.title_sort_by_send,
         ),
-        leadingIcon = Icons.Outlined.CalendarViewDay
     )
 }
 
@@ -151,9 +125,6 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.collectSeeLzPreference() {
     toggleablePreference(
         property = HabitSettings::collectedDesc,
         title = R.string.settings_collect_thread_see_lz,
-        leadingIcon = Icons.Outlined.StarOutline,
-        summaryOn = R.string.tip_collect_thread_see_lz_on,
-        summaryOff = R.string.tip_collect_thread_see_lz
     )
 }
 
@@ -161,6 +132,5 @@ fun SettingsSegmentedPrefsScope<HabitSettings>.hideReplyPreference() {
     toggleablePreference(
         property = HabitSettings::hideReply,
         title = R.string.title_hide_reply,
-        leadingIcon = Icons.Outlined.SpeakerNotesOff
     )
 }

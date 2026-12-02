@@ -5,8 +5,6 @@ import android.content.Intent
 import android.util.SparseIntArray
 import androidx.compose.runtime.Stable
 import androidx.core.net.toUri
-import androidx.lifecycle.SavedStateHandle
-import androidx.navigation.toRoute
 import com.huanchengfly.tieba.post.api.models.SignResultBean
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.arch.BaseStateViewModel
@@ -33,18 +31,26 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
-import javax.inject.Inject
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 
 @Stable
-@HiltViewModel
-class ForumViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = ForumViewModel.Factory::class)
+class ForumViewModel @AssistedInject constructor(
     @ApplicationContext val context: Context,
     private val forumRepo: ForumRepository,
     private val historyRepo: HistoryRepository,
-    savedStateHandle: SavedStateHandle
+    @Assisted private val param: Destination.Forum,
 ) : BaseStateViewModel<ForumUiState>() {
 
-    private val param = savedStateHandle.toRoute<Destination.Forum>()
+    @AssistedFactory
+    interface Factory {
+        fun create(param: Destination.Forum): ForumViewModel
+    }
+
+
+
     private val forumName: String = param.forumName
 
     private var historyRecorded = false

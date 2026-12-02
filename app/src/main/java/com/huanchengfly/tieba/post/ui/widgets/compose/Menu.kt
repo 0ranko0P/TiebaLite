@@ -1,13 +1,14 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Indication
-import androidx.compose.foundation.LocalIndication
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -28,66 +29,81 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.OverlayListPopup
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.LiquidGlassContainerMenu
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.LiquidGlassDropdownMenuItem
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.LocalLiquidGlassPopupBackdrop
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onNotNull
+import com.huanchengfly.tieba.post.ui.common.theme.compose.onSecondaryClick
+import com.huanchengfly.tieba.post.ui.miuix.GlassPopupExitKeepAliveMs
+import com.huanchengfly.tieba.post.ui.miuix.GlassPopupPortal
+import com.huanchengfly.tieba.post.ui.miuix.GlassTopBarScrollIcon
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.Options
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.ListPopupColumn
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.ListPopupDefaults
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.PopupPositionProvider
-import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.extended.Sort
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButtonDefaults
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.GlassMotion
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Screen margin kept between the menu and the window edge.
+ * One row of a glass popup menu, collected from the [MenuScope] DSL.
  *
- * Miuix's default dropdown position provider uses `horizontalMargin = 0.dp`, so a menu anchored to
- * a top bar action ends up flush against the screen edge. Menus use `Align.TopEnd`, and the
- * provider subtracts this margin from the anchor's trailing edge.
+ * The official dropdown ([GlassDropdownPopup]) renders rows through
+ * [GlassPopupItem], whose icon slot is an [ImageVector] — so the collector stores it directly
+ * instead of miuix's composable-lambda icon slot.
  */
-@Composable
-private fun rememberMenuPositionProvider(): PopupPositionProvider =
-    ListPopupDefaults.dropdownPositionProvider(horizontalMargin = 16.dp)
+internal data class GlassMenuEntry(
+    val text: String,
+    val onClick: () -> Unit,
+    val icon: ImageVector? = null,
+    val enabled: Boolean = true,
+    val selected: Boolean = false,
+)
 
 /**
- * HyperOS style popup menu (Miuix [DropdownImpl] rows on a liquid-glass panel, hosted by the
- * vendored [OverlayListPopup] layout).
+ * Builder behind the historical Material-style menu DSL. [ClickMenu]/[LongClickMenu] call
+ * [menuContent] once per composition to collect [GlassMenuEntry]s; nothing is rendered here.
  *
- * The Material-style public API ([MenuScope], [ClickMenu], [LongClickMenu]) is preserved so page
- * call sites stay unchanged. Menus anchor to the wrapped content instead of the raw press
- * position, matching Miuix popup behavior.
- *
- * This used to be the `WindowListPopup` (window) variant, for a reason that no longer holds: an
- * Overlay popup needs a Miuix `Scaffold` popup host, and at the time the forum/thread pages still
- * ran a non-Miuix shell, so an Overlay popup was appended to a detached state list and the menu
- * silently never appeared. Every page that opens one of these menus now uses `MyScaffold` (a Miuix
- * `Scaffold`), so the Overlay variant is safe — and it is required for the glass panel, because a
- * window popup is an `AndroidDialog` and the page's captured `GraphicsLayer` cannot be sampled
- * across windows.
+ * Because the collection runs in the trigger's own composition, page state read inside
+ * [menuContent] (a `picked` value, a visibility condition) subscribes that composition — entries
+ * rebuild whenever it changes, exactly like the old row-composing DSL did.
  */
-class MenuScope(
-    private val menuState: MenuState,
-    private val onDismiss: (() -> Unit)? = null,
+class MenuScope internal constructor(
+    private val entries: MutableList<GlassMenuEntry>,
+    private val hapticFeedback: HapticFeedback,
+    private val onDismiss: () -> Unit,
 ) {
-    private var itemIndex = 0
-
     fun dismiss() {
-        onDismiss?.invoke()
-        menuState.dismiss()
+        onDismiss()
+    }
+
+    private fun add(entry: GlassMenuEntry) {
+        entries += entry.copy(onClick = {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
+            entry.onClick()
+        })
     }
 
     @Composable
@@ -97,10 +113,7 @@ class MenuScope(
     /** Simple text menu item, auto closes the menu after the onClick event is triggered. */
     @Composable
     fun TextMenuItem(modifier: Modifier = Modifier, text: String, onClick: () -> Unit) {
-        MenuItem(item = DropdownItem(text = text), onClick = {
-            onClick()
-            dismiss()
-        })
+        add(GlassMenuEntry(text = text, onClick = { onClick(); dismiss() }))
     }
 
     /** Text menu item with a leading icon, auto closes the menu after the onClick event. */
@@ -112,23 +125,13 @@ class MenuScope(
         enabled: Boolean = true,
         onClick: () -> Unit
     ) {
-        MenuItem(
-            item = DropdownItem(
+        add(
+            GlassMenuEntry(
                 text = text,
+                icon = icon,
                 enabled = enabled,
-                icon = { iconModifier ->
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = iconModifier,
-                    )
-                },
-            ),
-            onClick = {
-                onClick()
-                dismiss()
-            },
+                onClick = { onClick(); dismiss() },
+            )
         )
     }
 
@@ -140,14 +143,18 @@ class MenuScope(
         pickedIndicator: @Composable (() -> Unit)? = null,
         onClick: () -> Unit
     ) {
-        MenuItem(
-            item = DropdownItem(text = text, selected = picked),
-            onClick = {
-                if (!picked) {
-                    onClick()
-                }
-                dismiss()
-            },
+        add(
+            GlassMenuEntry(
+                text = text,
+                selected = picked,
+                // 官方 GlassPopupItem 的选中行自带勾选图标，pickedIndicator 不再需要。
+                onClick = {
+                    if (!picked) {
+                        onClick()
+                    }
+                    dismiss()
+                },
+            )
         )
     }
 
@@ -173,7 +180,7 @@ class MenuScope(
         onItemPicked: (item: Option) -> Unit,
         pickedIndicator: @Composable () -> Unit = {
             Icon(
-                imageVector = MiuixIcons.Basic.Check,
+                imageVector = AppIcons.Ok,
                 contentDescription = stringResource(id = R.string.desc_checked),
             )
         }
@@ -189,35 +196,178 @@ class MenuScope(
             )
         }
     }
+}
 
-    @Composable
-    private fun MenuItem(item: DropdownItem, onClick: () -> Unit) {
-        // 图标/更多菜单整块已换成参考仓的容器变换菜单（[LiquidGlassDropdownMenu]），因此行也换成
-        // 它自己的 [LiquidGlassDropdownMenuItem]：字号、行高、内边距、跟手高亮都与参考一致。
-        // 选中态仍是贴吧原有的「蓝色文字 + 勾选图标」，靠本地扩展的 selected / trailing 参数。
-        LiquidGlassDropdownMenuItem(
-            text = item.text,
-            onClick = onClick,
-            icon = item.icon?.let { icon -> { icon(Modifier.size(24.dp)) } },
-            enabled = item.enabled,
-            selected = item.selected,
-            trailing = if (item.selected) {
-                {
-                    Icon(
-                        imageVector = MiuixIcons.Basic.Check,
-                        contentDescription = stringResource(id = R.string.desc_checked),
-                        tint = MiuixTheme.colorScheme.primary,
-                    )
-                }
-            } else {
-                null
-            },
+/** Collects the DSL into entries; see [MenuScope]. Runs on every recomposition by design. */
+@Composable
+private fun rememberMenuEntries(
+    menuContent: @Composable MenuScope.() -> Unit,
+    hapticFeedback: androidx.compose.ui.hapticfeedback.HapticFeedback,
+    onDismiss: () -> Unit,
+): List<GlassMenuEntry> {
+    val entries = mutableListOf<GlassMenuEntry>()
+    MenuScope(entries, hapticFeedback, onDismiss).menuContent()
+    return entries
+}
+
+/** Renders collected entries as official glass popup rows. */
+@Composable
+private fun GlassMenuEntries(entries: List<GlassMenuEntry>) {
+    entries.forEach { entry ->
+        GlassPopupItem(
+            text = entry.text,
+            icon = entry.icon,
+            enabled = entry.enabled,
+            selected = entry.selected,
+            onClick = entry.onClick,
         )
     }
 }
 
 /**
- * HyperOS style sort picker trigger: a Miuix [Icon] that opens a single choice list menu.
+ * HyperOS glass dropdown ([GlassDropdownPopup] panel with official [GlassPopupItem] rows,
+ * hosted in the Scaffold popup layer).
+ *
+ * The Material-style public API ([MenuScope], [ClickMenu], [LongClickMenu]) is preserved so page
+ * call sites stay unchanged. Per the official dropdown spec the whole panel — surface and rows —
+ * is gated by GlassMotion.ARC_VISIBLE_FRACTION and appears together after ~30ms; the trigger is a
+ * [glassPopupAnchor] anchor and is hidden while the panel is open.
+ *
+ * The panel samples [LocalLiquidGlassPopupBackdrop]; when the device cannot render shader-backed
+ * blur the official surface falls back to its opaque fill while keeping stroke and shadow, so
+ * there is no app-side flat variant any more.
+ */
+/**
+ * App-owned FAB menu built on the official glass trigger and dropdown lifecycle.
+ *
+ * The popup stays composed while it closes so `GlassIconDropdownMenu` can finish its transform.
+ * A single [DropdownEntry] keeps the flat action list free of group dividers. Item callbacks are
+ * wrapped here to collapse first and run the action second.
+ */
+/** Vertical travel a floating action button moves through while hiding (and back on show). */
+private val FloatingActionButtonHideTravel = 24.dp
+
+@Composable
+fun GlassFabMenu(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    items: List<DropdownItem>,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    contentDescription: String? = null,
+    backdrop: Backdrop? = LocalLiquidGlassPopupBackdrop.current,
+) {
+    val anchor = rememberGlassPopupAnchor()
+    val menuVisuals = GlassPopupDefaults.visuals()
+    val show = expanded && visible
+    // Official popup motion: this menu's trigger and its panel belong to the same open/close
+    // gesture, so both run on GlassMotion.popupMorph() instead of bespoke springs.
+    val visibility by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = GlassMotion.popupMorph(),
+        label = "glassFabVisibility",
+    )
+    val checkedProgress by animateFloatAsState(
+        targetValue = if (show) 1f else 0f,
+        animationSpec = GlassMotion.popupMorph(),
+        label = "glassFabToggleProgress",
+    )
+    val toggleIcon: @Composable () -> Unit = {
+        Icon(
+            imageVector = AppIcons.Add,
+            contentDescription = contentDescription,
+            // Official FAB content colour: the button surface is primary-tinted glass.
+            tint = MiuixTheme.colorScheme.onPrimary,
+            modifier = Modifier.graphicsLayer {
+                rotationZ = checkedProgress * 45f
+                scaleX = lerp(1f, 1.25f, checkedProgress)
+                scaleY = scaleX
+            },
+        )
+    }
+
+    BackHandler(enabled = show) { onExpandedChange(false) }
+    LaunchedEffect(visible) {
+        if (!visible) onExpandedChange(false)
+    }
+
+    // Keep the host entry through the official exit transform; an always-mounted popup would
+    // otherwise leave its full-screen touch surface behind after the first dismissal.
+    val mounted = remember { mutableStateOf(false) }
+    LaunchedEffect(show) {
+        if (show) {
+            mounted.value = true
+        } else {
+            delay(GlassPopupExitKeepAliveMs)
+            mounted.value = false
+        }
+    }
+
+    GlassFloatingActionButton(
+        onClick = { if (visible) onExpandedChange(!expanded) },
+        modifier = modifier
+            // One hide/show effect for every floating action button in the app: fade out while
+            // dropping slightly, then rise back. Never slides sideways out of the screen edge.
+            .graphicsLayer {
+                alpha = visibility
+                translationY = (1f - visibility) * FloatingActionButtonHideTravel.toPx()
+            }
+            .glassPopupAnchor(
+                anchor = anchor,
+                cornerRadius = GlassFloatingActionButtonDefaults.Size / 2,
+                floating = true,
+            ),
+        backdrop = backdrop,
+        // Official GlassFloatingActionButton defaults: primary-tinted glass material
+        // (`GlassFloatingActionButtonDefaults.material()/fill()/stroke()`). The popup's own
+        // surface visuals stay on the panel only, so the button keeps the theme accent colour.
+    ) {
+        toggleIcon()
+    }
+
+    GlassPopupPortal(visible = mounted) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            GlassIconDropdownMenu(
+                show = show,
+                onDismissRequest = { onExpandedChange(false) },
+                anchor = anchor,
+                anchorContent = {
+                    // Only GlassIconButton publishes `anchor.surface`; GlassFloatingActionButton does
+                    // not. GlassTransformPopup therefore never draws the anchor material here
+                    // (drawAnchorSurface == false) and hides the real button while the menu is
+                    // open — so this endpoint copy must be the same button, official defaults and
+                    // all, keeping the accent colour continuous through open and close.
+                    GlassFloatingActionButton(
+                        onClick = {},
+                        backdrop = backdrop,
+                    ) {
+                        toggleIcon()
+                    }
+                },
+                entries = listOf(
+                    DropdownEntry(
+                        items = items.map { item ->
+                            item.copy(
+                                onClick = {
+                                    onExpandedChange(false)
+                                    item.onClick?.invoke()
+                                },
+                            )
+                        },
+                    )
+                ),
+                backdrop = backdrop,
+                visuals = menuVisuals,
+                collapseOnSelection = false,
+            )
+        }
+    }
+}
+
+/**
+ * HyperOS style sort picker trigger: a glass icon button that opens the official
+ * [GlassIconDropdownMenu] — the trigger's own glass surface morphs into the panel
+ * ([GlassTransformPopup] collapsed endpoint), exactly like the miuix example's top-bar menus.
  *
  * Shared by the pages whose list can be sorted (forum thread list, search thread results).
  *
@@ -234,141 +384,179 @@ fun SortMenuButton(
     onSortTypeChanged: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    glassBackdrop: Backdrop? = null,
+    isContentScrolled: (() -> Boolean)? = null,
 ) {
-    // 页面侧与胶囊侧共用同一个 tint：胶囊接管触发图标的瞬间不会有明暗跳变。
+    // 页面侧与菜单侧共用同一个 tint：菜单收起端点复制触发图标的那一帧没有明暗跳变。
     val tint = if (enabled) {
-        MiuixTheme.colorScheme.onBackground
+        MiuixTheme.colorScheme.onSurface
     } else {
         MiuixTheme.colorScheme.disabledOnSecondaryVariant
     }
+    var show by rememberSaveable { mutableStateOf(false) }
+    val anchor = rememberGlassPopupAnchor()
+    val popupBackdrop = LocalLiquidGlassPopupBackdrop.current
+    val hapticFeedback = LocalHapticFeedback.current
 
-    ClickMenu(
-        modifier = modifier,
-        menuContent = {
-            ListPickerMenuItems(
-                items = sortTypes,
-                picked = currentSortType(),
-                onItemPicked = onSortTypeChanged,
-            )
-        },
-        enabled = enabled,
-        triggerIcon = MiuixIcons.Sort,
-        // 与页面图标同尺寸同色：胶囊接管/交还的那一帧看不出替换。
-        triggerIconSize = 24.dp,
-        triggerContentDescription = stringResource(id = R.string.title_sort_type),
-        triggerIconTint = tint,
+    // 官方 GlassIconDropdownMenu 契约：选择由调用方持有（entry 更新会同步到已打开的面板）。
+    // 一个 DropdownEntry = 一个视觉组，组间才插 divider——扁平菜单必须单条 entry 装
+    // 全部 item；之前每项一条 entry，两项之间被撑出一条 divider 和 ~80dp 空隙。
+    val entries = listOf(
+        DropdownEntry(
+            enabled = enabled,
+            items = sortTypes.map { (option, title) ->
+                DropdownItem(
+                    text = stringResource(id = title),
+                    selected = option == currentSortType(),
+                    onClick = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
+                        if (option != currentSortType()) onSortTypeChanged(option)
+                        show = false
+                    },
+                )
+            },
+        )
+    )
+
+    // 官方规范：顶栏胶囊滚动浮现（isContentScrolled 驱动 materialProgress），触发器保持
+    // GlassTopBarScrollIcon。glassPopupAnchor 挂玻璃按钮本体（anchor.surface 发布端点材质），
+    // 图标经 glassPopupAnchorContent 标记为过渡拷贝内容。
+    GlassTopBarScrollIcon(
+        onClick = { if (enabled) show = true },
+        isContentScrolled = isContentScrolled ?: LocalTopBarScrolled.current,
+        backdrop = glassBackdrop ?: LocalLiquidGlassBackdrop.current,
+        modifier = modifier.glassPopupAnchor(
+            anchor = anchor,
+            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+            floating = true,
+        ),
     ) {
         Icon(
-            imageVector = MiuixIcons.Sort,
+            imageVector = AppIcons.Sort,
             contentDescription = stringResource(id = R.string.title_sort_type),
             tint = tint,
-            modifier = Modifier.padding(SortMenuButtonPadding),
+            modifier = Modifier.glassPopupAnchorContent(anchor),
         )
     }
-}
 
-private val SortMenuButtonPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+    // 宿主挂载播完 glass 收起动画后必须复位，否则弹层永久驻留吞掉页面触摸。
+    val mounted = remember { mutableStateOf(false) }
+    LaunchedEffect(show) {
+        if (show) {
+            mounted.value = true
+        } else {
+            delay(GlassPopupExitKeepAliveMs)
+            mounted.value = false
+        }
+    }
+    GlassPopupPortal(visible = mounted) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            GlassIconDropdownMenu(
+                show = show,
+                onDismissRequest = { show = false },
+                anchor = anchor,
+                anchorContent = {
+                    Icon(
+                        imageVector = AppIcons.Sort,
+                        contentDescription = null,
+                        tint = tint,
+                    )
+                },
+                entries = entries,
+                backdrop = popupBackdrop,
+                // 浮层端点阴影不受顶栏胶囊 alpha 门控（面板层从 1 起步），默认 Regular 会在
+                // 无胶囊时闪现一片胶囊状阴影；顶栏按钮自身的官方阴影不在这里重复绘制。
+                visuals = GlassPopupDefaults.visuals(shadow = null),
+            )
+        }
+    }
+}
 
 @Composable
 fun ClickMenu(
     menuContent: @Composable MenuScope.() -> Unit,
     modifier: Modifier = Modifier,
     menuState: MenuState = rememberMenuState(),
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    indication: Indication? = LocalIndication.current,
-    triggerShape: Shape? = null,
-    // 触发按钮的图标（可选）。容器变换菜单的收起态是一颗 42dp 玻璃圆盒，控件会在盒里画这个
-    // 图标、随展开淡出；不传的话盒子里是空的，页面此刻还画着自己的图标，看上去就是
-    // 「胶囊图层盖住了图标」。传了之后页面那份会在胶囊在场期间隐藏。
-    triggerIcon: ImageVector? = null,
-    triggerIconSize: Dp = 23.dp,
-    triggerContentDescription: String? = null,
-    triggerIconTint: Color? = null,
     onDismiss: (() -> Unit)? = null,
     enabled: Boolean = true,
+    glassBackdrop: Backdrop? = null,
+    isContentScrolled: (() -> Boolean)? = null,
     content: @Composable () -> Unit,
 ) {
-    LaunchedEffect(interactionSource) {
-        interactionSource.interactions
-            .filterIsInstance<PressInteraction.Press>()
-            .collect {
-                menuState.offset = it.pressPosition
-            }
+    val anchor = rememberGlassPopupAnchor()
+    val hapticFeedback = LocalHapticFeedback.current
+    val popupBackdrop = LocalLiquidGlassPopupBackdrop.current
+
+    val currentOnDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    val onDismissRequest: () -> Unit = {
+        menuState.dismiss()
+        currentOnDismiss?.invoke()
     }
 
-    // Read the glass sampling layer HERE, in the trigger's composition, and capture it as a value.
-    // A CompositionLocal read inside the popup's content lambda would resolve against the popup
-    // host's composition instead of this page's, and came back null — which is why the panel
-    // rendered as flat `surfaceContainer` with no blur at all. `LiquidGlassDropdownPreference`
-    // gets this for free because its `backdrop` is a default *parameter*, evaluated at the call
-    // site; this is the same idea applied by hand.
-val glassBackdrop = LocalLiquidGlassPopupBackdrop.current
+    // 宿主挂载播完 glass 收起动画后必须复位，否则 PopupEntry 的全屏遮罩永久吞掉页面触摸。
+    val mounted = remember { mutableStateOf(false) }
+    LaunchedEffect(menuState.expanded) {
+        if (menuState.expanded) {
+            mounted.value = true
+        } else {
+            delay(GlassPopupExitKeepAliveMs)
+            mounted.value = false
+        }
+    }
 
-    // 触发区在窗口坐标系里的矩形：容器变换菜单靠它把面板摆到触发按钮下方、右缘对齐。
-    var triggerBounds by remember { mutableStateOf(Rect.Zero) }
-
-    // 胶囊（收起态玻璃圆盒）当前是否在场。含退出滞留：控件要等收回动画播完才真正消失。
-    var capsuleVisible by remember { mutableStateOf(false) }
-    // 只有「控件会自己画图标」时才能藏页面那份，否则触发按钮会整块消失。
-    val iconOwnedByCapsule = glassBackdrop != null && triggerIcon != null
-
-    Box(
-        // `modifier` must be applied here: callers use it to place the trigger (e.g.
-        // BoxScope.align), and a dropped modifier silently centres the trigger instead. Mirrors
-        // LongClickMenu below, which already applies its own modifier.
-        modifier = modifier
-            .onNotNull(triggerShape) { clip(shape = it) }
-            .onGloballyPositioned { triggerBounds = it.boundsInWindow() }
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = indication,
-                enabled = enabled,
-                onClick = menuState::show
-            )
+    // 官方演示 app 的顶栏菜单用的是 transform 开场：面板**就是**触发按钮长出来的
+    // （GlassMotion.transformBounds / transformCenter），而不是在按钮旁边展开。
+    // 这里改用 GlassIconDropdownMenu，把 anchor 挂到玻璃按钮本体上，让 anchor.surface
+    // 发布端点材质；图标经 glassPopupAnchorContent 标记为过渡拷贝内容。
+    val anchorModifier = modifier.glassPopupAnchor(
+        anchor = anchor,
+        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+        floating = true,
+    )
+    GlassTopBarScrollIcon(
+        onClick = { if (enabled) menuState.show() },
+        isContentScrolled = isContentScrolled ?: LocalTopBarScrolled.current,
+        backdrop = glassBackdrop ?: LocalLiquidGlassBackdrop.current,
+        modifier = anchorModifier,
     ) {
-        // 用 alpha 隐藏而不是把 content 移除：移掉会让触发区尺寸变 0，boundsInWindow 跟着变，
-        // 面板会在展开途中跳位。alpha 不参与测量，几何保持不变。
-        Box(
-            modifier = Modifier.graphicsLayer {
-                alpha = if (iconOwnedByCapsule && capsuleVisible) 0f else 1f
-            }
-        ) {
+        Box(modifier = Modifier.glassPopupAnchorContent(anchor)) {
             content()
         }
+    }
 
-        // 有采样层时走参考仓的容器变换菜单；API<33（拿不到采样层）时退回原来的列表弹窗。
-        if (glassBackdrop != null) {
-            LiquidGlassContainerMenu(
+    // DSL 收集成官方 DropdownEntry：扁平菜单必须单条 entry 装全部 item，多组才会插分隔线。
+    val menuEntries = rememberMenuEntries(menuContent, hapticFeedback, onDismissRequest)
+    val officialEntries = listOf(
+        DropdownEntry(
+            items = menuEntries.map { entry ->
+                DropdownItem(
+                    text = entry.text,
+                    enabled = entry.enabled,
+                    selected = entry.selected,
+                    onClick = entry.onClick,
+                    icon = entry.icon?.let { vector ->
+                        { _: Modifier ->
+                            Icon(imageVector = vector, contentDescription = null)
+                        }
+                    },
+                )
+            },
+        ),
+    )
+
+    GlassPopupPortal(visible = mounted) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            GlassIconDropdownMenu(
                 show = menuState.expanded,
-                anchor = triggerBounds,
-                backdrop = glassBackdrop,
-                triggerIcon = triggerIcon,
-                triggerIconSize = triggerIconSize,
-                triggerContentDescription = triggerContentDescription,
-                triggerIconTint = triggerIconTint,
-                onPopupVisibleChanged = { capsuleVisible = it },
-                onDismiss = {
-                    menuState.dismiss()
-                    onDismiss?.invoke()
-                },
-            ) {
-                MenuScope(menuState, onDismiss).menuContent()
-            }
-        } else {
-            OverlayListPopup(
-                show = menuState.expanded,
-                liquidGlassBackdrop = glassBackdrop,
-                alignment = PopupPositionProvider.Align.TopEnd,
-                popupPositionProvider = rememberMenuPositionProvider(),
-                onDismissRequest = {
-                    menuState.dismiss()
-                    onDismiss?.invoke()
-                },
-            ) {
-                ListPopupColumn {
-                    MenuScope(menuState, onDismiss).menuContent()
-                }
-            }
+                onDismissRequest = onDismissRequest,
+                anchor = anchor,
+                anchorContent = content,
+                entries = officialEntries,
+                backdrop = popupBackdrop,
+                // 浮层端点阴影不受顶栏胶囊 alpha 门控（面板层从 1 起步），默认 Regular 会在
+                // 无胶囊时闪现一片胶囊状阴影；顶栏按钮自身的官方阴影不在这里重复绘制。
+                visuals = GlassPopupDefaults.visuals(shadow = null),
+            )
         }
     }
 }
@@ -382,9 +570,12 @@ fun LongClickMenu(
     onClick: (() -> Unit)? = null,
     shape: Shape? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    indication: Indication? = LocalIndication.current,
+    indication: androidx.compose.foundation.Indication? = androidx.compose.foundation.LocalIndication.current,
     content: @Composable () -> Unit,
 ) {
+    val hapticFeedback = LocalHapticFeedback.current
+    val popupBackdrop = LocalLiquidGlassPopupBackdrop.current
+
     LaunchedEffect(interactionSource) {
         interactionSource.interactions
             .filterIsInstance<PressInteraction.Press>()
@@ -393,16 +584,13 @@ fun LongClickMenu(
             }
     }
 
-    // Captured here for the same reason as in `ClickMenu`: a CompositionLocal read inside the
-    // popup content resolves against the popup host, not this page.
-val glassBackdrop = LocalLiquidGlassPopupBackdrop.current
+    val onDismissRequest = remember(menuState) {
+        { menuState.dismiss() }
+    }
 
-    // 触发区在窗口坐标系里的矩形：容器变换菜单靠它把面板摆到触发按钮下方、右缘对齐。
+    // 触发区在根坐标系里的矩形：长按菜单跟随手指落点，把「触发区的矩形」与「按下的局部坐标」
+    // 合成一个点锚，面板从手指处按官方 placeGlassPopup 规则展开。
     var triggerBounds by remember { mutableStateOf(Rect.Zero) }
-
-    // 长按菜单跟随手指落点：把「触发区的窗口矩形」与「按下的局部坐标」合成一个点锚，
-    // 面板因此从手指处展开，而不是从整块卡片的顶边弹出来（参考 ShortcutMenu 走的也是按压点）。
-    // 没有按下坐标时（状态被恢复等）退回原来的卡片矩形。
     val pressAnchor = remember(triggerBounds, menuState.offset) {
         val press = menuState.offset
         if (press == Offset.Zero) {
@@ -414,10 +602,26 @@ val glassBackdrop = LocalLiquidGlassPopupBackdrop.current
         }
     }
 
+    val mounted = remember { mutableStateOf(false) }
+    LaunchedEffect(menuState.expanded) {
+        if (menuState.expanded) {
+            mounted.value = true
+        } else {
+            delay(GlassPopupExitKeepAliveMs)
+            mounted.value = false
+        }
+    }
+
     Box(
         modifier = modifier
             .onNotNull(shape) { clip(shape = it) }
             .onGloballyPositioned { triggerBounds = it.boundsInWindow() }
+            // Mouse users get the same context menu on right-click; the menu anchors to the
+            // pointer, matching the long-press path.
+            .onSecondaryClick(enabled = enabled) { position ->
+                menuState.offset = position
+                menuState.show()
+            }
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = indication,
@@ -427,29 +631,20 @@ val glassBackdrop = LocalLiquidGlassPopupBackdrop.current
             )
     ) {
         content()
+    }
 
-        if (glassBackdrop != null) {
-            LiquidGlassContainerMenu(
+    GlassPopupPortal(visible = mounted) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            GlassDropdownPopup(
                 show = menuState.expanded,
-                anchor = pressAnchor,
-                backdrop = glassBackdrop,
-                // 按压点落在屏幕下半区时向上展开，否则贴底的卡片会把面板顶出屏幕。
-                flipWhenNoRoomBelow = true,
-                onDismiss = menuState::dismiss,
+                onDismissRequest = onDismissRequest,
+                anchorBounds = pressAnchor,
+                backdrop = popupBackdrop,
+                sizing = GlassPopupSizing(),
             ) {
-                MenuScope(menuState).menuContent()
-            }
-        } else {
-            OverlayListPopup(
-                show = menuState.expanded,
-                liquidGlassBackdrop = glassBackdrop,
-                alignment = PopupPositionProvider.Align.TopEnd,
-                popupPositionProvider = rememberMenuPositionProvider(),
-                onDismissRequest = menuState::dismiss,
-            ) {
-                ListPopupColumn {
-                    MenuScope(menuState).menuContent()
-                }
+                GlassMenuEntries(
+                    rememberMenuEntries(menuContent, hapticFeedback, onDismissRequest)
+                )
             }
         }
     }
@@ -472,8 +667,8 @@ class MenuState internal constructor() {
     val expanded: Boolean
         get() = _expanded
 
-    // 按下位置（触发器本地坐标）。LongClickMenu 用它把容器变换面板锚到手指落点；
-    // 点击类菜单不用它（那颗按钮本身就是锚点，胶囊要从图标处长出来）。
+    // 按下位置（触发器本地坐标）。LongClickMenu 用它把面板锚到手指落点；点击类菜单不用它
+    //（官方 transform 以触发控件本身为收起端点）。
     private var _offset by mutableStateOf(Offset.Zero)
     var offset: Offset
         get() = _offset

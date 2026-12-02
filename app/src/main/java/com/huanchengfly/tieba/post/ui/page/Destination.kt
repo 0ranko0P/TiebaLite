@@ -4,18 +4,26 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
-import androidx.navigation.NavType
 import com.huanchengfly.tieba.post.ui.models.Author
 import com.huanchengfly.tieba.post.ui.models.UserData
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadFrom
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import com.huanchengfly.tieba.post.ui.page.Destination
 
-sealed interface Destination {
+@Serializable
+sealed interface Destination : top.yukonga.miuix.kmp.nav.core.NavKey {
 
     @Serializable
     data object Main: Destination
+
+    /**
+     * 宽屏分栏右侧宿主的占位起始页。右栏回到这里就表示没有打开的帖子，分栏收起；
+     * 它本身不渲染任何内容。
+     */
+    @Serializable
+    data object DetailRoot: Destination
 
     @Serializable
     data object AppTheme: Destination
@@ -35,10 +43,17 @@ sealed interface Destination {
     ): Destination
 
     @Serializable
+    data class Chat(
+        val peerUid: Long,
+        val peerName: String = "",
+        val peerPortrait: String = "",
+    ): Destination
+
+    @Serializable
     data object Login: Destination
 
     @Serializable
-    data object Search: Destination
+    data class Search(val keyword: String = "") : Destination
 
     /**
      * @param forumName 吧名
@@ -53,11 +68,15 @@ sealed interface Destination {
     data class ForumDetail(val forumName: String): Destination
 
     @Serializable
-    data class ForumSearchPost(val forumName: String, val forumId: Long): Destination
+    data class ForumSearchPost(val forumName: String, val forumId: Long, val keyword: String = ""): Destination
 
     @Serializable
     data class ForumRuleDetail(val forumId: Long): Destination
 
+    /**
+     * @param plainTransition 使用普通页面层级切换（与吧规等页面一致），不走帖子卡的共享元素
+     *   「一镜到底」与淡入淡出。吧内置顶帖等没有卡片共享源、也不希望做跨页动画的入口用它。
+     */
     @Serializable
     data class Thread(
         val threadId: Long,
@@ -67,6 +86,7 @@ sealed interface Destination {
         val sortType: Int = 0,
         val from: ThreadFrom? = null,
         val scrollToReply: Boolean = false,
+        val plainTransition: Boolean = false,
     ): Destination
 
     @Serializable
@@ -147,48 +167,53 @@ sealed interface Destination {
     @Serializable
     object Welcome: Destination
 
+    /**
+     * Settings pages.
+     *
+     * They live inside [Destination] rather than in their own top-level sealed hierarchy because the
+     * hosts push them onto `NavBackStack<Destination>`: kotlinx's closed-polymorphic serializer for
+     * that stack only knows subtypes registered in [Destination]'s own hierarchy. A separate `NavKey`
+     * type crashed at save time with
+     * `Serializer for subclass 'Destination.SettingsPage$X' is not found in the polymorphic scope`.
+     */
     @Serializable
-    data object Settings: Destination
+    sealed interface SettingsPage : Destination {
+        @Serializable
+        data object Settings : SettingsPage
+        @Serializable
+        data object About : SettingsPage
+        @Serializable
+        data object AccountManage : SettingsPage
+        @Serializable
+        data object AppFont : SettingsPage
+        @Serializable
+        data object BlockSettings : SettingsPage
+        @Serializable
+        data object DislikedForums : SettingsPage
+        @Serializable
+        data object ForumBlockList : SettingsPage
+        @Serializable
+        data object KeywordBlockList : SettingsPage
+        @Serializable
+        data object UserBlockList : SettingsPage
+        @Serializable
+        data object UI : SettingsPage
+        @Serializable
+        data object Habit : SettingsPage
+        @Serializable
+        data object Privacy : SettingsPage
+        @Serializable
+        data object StickyHeader : SettingsPage
+        @Serializable
+        data object More : SettingsPage
+        @Serializable
+        data object OKSign : SettingsPage
+        @Serializable
+        data object WorkInfo : SettingsPage
+        @Serializable
+        data object LogViewer : SettingsPage
+    }
 
     companion object {
-
-        inline fun <reified T> navTypeOf(
-            isNullableAllowed: Boolean = false,
-            json: Json = Json
-        ) = object : NavType<T>(isNullableAllowed = isNullableAllowed) {
-
-            override fun get(bundle: Bundle, key: String): T? {
-                return bundle.getString(key)?.let(json::decodeFromString)
-            }
-
-            override fun put(bundle: Bundle, key: String, value: T) {
-                bundle.putString(key, json.encodeToString(value))
-            }
-
-            override fun parseValue(value: String): T = json.decodeFromString(Uri.decode(value))
-
-            override fun serializeAsValue(value: T): String = Uri.encode(json.encodeToString(value))
-        }
-        inline fun <reified T : Parcelable> parcelableListType(
-            isNullableAllowed: Boolean = false,
-            json: Json = Json,
-        ) = object : NavType<List<T>>(isNullableAllowed = isNullableAllowed) {
-            override fun get(bundle: Bundle, key: String): List<T>? {
-                return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    bundle.getParcelableArrayList(key, T::class.java)
-                } else {
-                    @Suppress("DEPRECATION")
-                    bundle.getParcelableArrayList(key)
-                }
-            }
-
-            override fun parseValue(value: String): List<T> = json.decodeFromString(Uri.decode(value))
-
-            override fun serializeAsValue(value: List<T>): String = Uri.encode(json.encodeToString(value))
-
-            override fun put(bundle: Bundle, key: String, value: List<T>) {
-                bundle.putParcelableArrayList(key, value as? ArrayList ?: ArrayList(value))
-            }
-        }
     }
 }

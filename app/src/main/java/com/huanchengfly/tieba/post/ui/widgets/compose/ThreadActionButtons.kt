@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -8,9 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.Alignment
@@ -26,11 +27,6 @@ import com.huanchengfly.tieba.post.theme.LikeRed
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onNotNull
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Favorites
-import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
-import top.yukonga.miuix.kmp.icon.extended.Reply
-import top.yukonga.miuix.kmp.icon.extended.Share
 
 @NonRestartableComposable
 @Composable
@@ -88,7 +84,7 @@ fun ThreadActionButtonRow(
         ActionBtn(
             modifier = Modifier.weight(1f),
             text = context.shortNumString(shares, R.string.title_share),
-            icon = MiuixIcons.Share,
+            icon = AppIcons.Share,
             contentDescription = stringResource(id = R.string.title_share),
             onClick = onShareClicked,
         )
@@ -96,14 +92,14 @@ fun ThreadActionButtonRow(
         ActionBtn(
             modifier = Modifier.weight(1f),
             text = context.shortNumString(replies.toLong(), R.string.title_reply),
-            icon = MiuixIcons.Reply,
+            icon = AppIcons.Reply,
             contentDescription = stringResource(id = R.string.desc_comment),
             onClick = onReplyClicked
         )
 
         ActionBtn(
             modifier = Modifier.weight(1f),
-            icon = if (liked) MiuixIcons.FavoritesFill else MiuixIcons.Favorites,
+            icon = if (liked) AppIcons.FavoriteFill else AppIcons.FavoriteOutline,
             contentColor = if (liked) {
                 // 点亮的爱心固定是红的，跟主题色无关（默认主题的 primary 是蓝的）。
                 LikeRed

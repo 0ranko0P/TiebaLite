@@ -3,15 +3,8 @@ package com.huanchengfly.tieba.post.ui.page.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatteryAlert
-import androidx.compose.material.icons.outlined.BrowseGallery
-import androidx.compose.material.icons.outlined.Cancel
-import androidx.compose.material.icons.outlined.OfflinePin
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -65,11 +58,6 @@ private fun SegmentedPrefsScope.batteryOpPreference(modifier: Modifier = Modifie
             SegmentedPreference(
                 title = R.string.title_ignore_battery_optimization,
                 position = position,
-                summary = if (enabled) {
-                    R.string.summary_ignore_battery_optimization
-                } else {
-                    R.string.summary_battery_optimization_ignored
-                },
                 onClick = {
                     if (!context.isIgnoringBatteryOptimizations()) {
                         context.requestIgnoreBatteryOptimizations()
@@ -81,7 +69,6 @@ private fun SegmentedPrefsScope.batteryOpPreference(modifier: Modifier = Modifie
                     }
                 },
                 enabled = enabled,
-                leadingIcon = Icons.Outlined.BatteryAlert
             )
         }
     }
@@ -116,9 +103,6 @@ fun OKSignSettingsPage(
             toggleablePreference(
                 property = SignConfig::autoSign,
                 title = R.string.title_auto_sign,
-                summaryOn = R.string.summary_auto_sign_on,
-                summaryOff = R.string.summary_auto_sign,
-                leadingIcon = Icons.Outlined.OfflinePin,
                 enabled = !batteryOpEnabled
             )
 
@@ -128,31 +112,19 @@ fun OKSignSettingsPage(
                     settings.save { it.copy(autoSignTime = newTime)  }
                 },
                 title = { Text(text = stringResource(id = R.string.title_auto_sign_time)) },
-                summary = {
-                    val time = currentPreference.autoSignTime
-                    Text(text = stringResource(id = R.string.summary_auto_sign_time, time))
-                },
-                dialogTitle = {
-                    Text(text = stringResource(id = R.string.title_auto_sign_time))
-                },
-                leadingIcon = Icons.Outlined.WatchLater,
+                dialogTitle = R.string.title_auto_sign_time,
                 enabled = okSignAvailable
             )
 
             toggleablePreference(
                 property = SignConfig::autoSignSlow,
                 title = R.string.title_oksign_slow_mode,
-                summaryOn = R.string.summary_oksign_slow_mode_on,
-                summaryOff = R.string.summary_oksign_slow_mode,
-                leadingIcon = Icons.Outlined.BrowseGallery,
                 enabled = okSignAvailable,
             )
 
             toggleablePreference(
                 property = SignConfig::okSignOfficial,
                 title = R.string.title_oksign_use_official_oksign,
-                summary = R.string.summary_oksign_use_official_oksign,
-                leadingIcon = Icons.Outlined.Speed,
                 enabled = okSignAvailable
             )
 
@@ -161,8 +133,6 @@ fun OKSignSettingsPage(
             toggleablePreference(
                 property = SignConfig::failAutoStop,
                 title = R.string.title_oksign_fail_auto_stop,
-                summary = R.string.summary_oksign_fail_auto_stop,
-                leadingIcon = Icons.Outlined.Cancel,
             )
         }
     }

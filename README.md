@@ -15,7 +15,7 @@
 基于 [0ranko0P/TiebaLite](https://github.com/0ranko0P/TiebaLite) 的延续开发，将全部界面迁移到
 **Miuix（HyperOS 设计语言）** 组件体系：
 
-- **Miuix 0.9.4**（`miuix-ui / preference / icons / blur / squircle`）承载界面组件与主题，
+- **Miuix 0.9.5-beta01**（`miuix-ui / preference / icons / blur / material / glass / glass-icons / squircle`）承载界面组件与主题，
   `ThemeController` 统一管理亮暗与动态取色
 - **顶部渐进模糊**：全部页面统一为 miuix-blur 的 `progressiveTextureBlur`（AGSL），
   通过离屏 GPU 探针探测设备 AGSL 真实可渲染性，不可用时自动降级为平面顶栏；

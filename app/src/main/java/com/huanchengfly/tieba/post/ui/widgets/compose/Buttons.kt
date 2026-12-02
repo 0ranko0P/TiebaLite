@@ -1,16 +1,20 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -18,45 +22,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteForever
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButtonMenuItem
-import androidx.compose.material3.FloatingActionButtonMenuScope
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.FloatingActionButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider
-import androidx.compose.material3.animateFloatingActionButton
-import androidx.compose.material3.contentColorFor
-import androidx.compose.material3.rememberTooltipState
+import top.yukonga.miuix.kmp.basic.ButtonColors
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.TooltipAnchorPosition
+import top.yukonga.miuix.kmp.basic.TooltipBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -65,22 +45,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.theme.LikeRed
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
+import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 
@@ -91,7 +71,19 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 @Stable
 internal fun ButtonColors.containerColor(enabled: Boolean): Color =
-    if (enabled) containerColor else disabledContainerColor
+    if (enabled) color else disabledColor
+
+@Composable
+private fun outlinedIconButtonColors(): ButtonColors = MiuixButtonDefaults.buttonColors(
+    color = Color.Transparent,
+    contentColor = MiuixTheme.colorScheme.primary,
+)
+
+@Composable
+private fun outlinedIconButtonBorder(enabled: Boolean): BorderStroke = BorderStroke(
+    1.dp,
+    if (enabled) MiuixTheme.colorScheme.outline else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+)
 
 
 @NonRestartableComposable
@@ -176,7 +168,7 @@ fun FavoriteButton(
         ProvideContentColor(animatedColor) {
             if (direction == LayoutDirection.Ltr) favoriteCounter()
             Icon(
-                imageVector = if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                imageVector = if (favorite) AppIcons.FavoriteFill else AppIcons.FavoriteOutline,
                 modifier = Modifier.size(iconSize),
                 contentDescription = null,
                 tint = animatedColor
@@ -192,30 +184,30 @@ fun OutlinedIconTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(
-        contentColor = MaterialTheme.colorScheme.primary
-    ),
-    border: BorderStroke? = ButtonDefaults.outlinedButtonBorder(enabled),
-    contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
+    colors: ButtonColors = outlinedIconButtonColors(),
+    border: BorderStroke? = outlinedIconButtonBorder(enabled),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     icon: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) =
-    OutlinedButton(
+    MiuixButton(
         onClick = onClick,
-        shapes = ButtonDefaults.shapes(),
-        modifier = modifier,
+        modifier = modifier.then(
+            border?.let {
+                Modifier.border(it, SquircleShape(MiuixButtonDefaults.CornerRadius))
+            } ?: Modifier
+        ),
         enabled = enabled,
         colors = colors,
-        border = border,
-        contentPadding = contentPadding
+        insideMargin = contentPadding,
     ) {
         if (icon != null) {
             Box(
-                modifier = Modifier.size(ButtonDefaults.IconSize),
+                modifier = Modifier.size(18.dp),
                 contentAlignment = Alignment.Center,
                 content = icon
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
         }
 
         content()
@@ -227,11 +219,9 @@ fun OutlinedIconTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(
-        contentColor = MaterialTheme.colorScheme.primary
-    ),
-    border: BorderStroke? = ButtonDefaults.outlinedButtonBorder(enabled),
-    contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
+    colors: ButtonColors = outlinedIconButtonColors(),
+    border: BorderStroke? = outlinedIconButtonBorder(enabled),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     vectorIcon: ImageVector? = null,
     text: String,
 ) =
@@ -246,107 +236,43 @@ fun OutlinedIconTextButton(
             { Icon(vectorIcon, contentDescription = null, modifier = Modifier.matchParentSize()) }
         }
     ) {
-        Text(text = text, fontSize = 13.sp) // Button default: MaterialTheme.typography.labelLarge
+        MiuixText(text = text, fontSize = 13.sp) // Button default: MaterialTheme.typography.labelLarge
     }
 
 @Composable
 fun DefaultBackToTopFAB(
     modifier: Modifier = Modifier,
     visible: Boolean,
-    // Miuix spec (decoded from miuix-ui): CircleShape + containerColor = primary + 60.dp minimum
-    // + 4.dp shadow. The old default was Material's 56.dp ExtendedFabHeight.
-    size: Dp = FloatingActionButtonDefaults.MinHeight,
+    // Keep the existing 60.dp FAB footprint while using the official glass material.
+    size: Dp = 60.dp,
     onClick: () -> Unit,
 ) {
     TooltipBox(
-        positionProvider = rememberTooltipPositionProvider(
-            positioning = TooltipAnchorPosition.Above,
-            spacingBetweenTooltipAndAnchor = 8.dp
-        ),
-        tooltip = {
-            PlainTooltip { Text(text = stringResource(R.string.btn_back_to_top)) }
-        },
-        state = rememberTooltipState(),
+        text = stringResource(R.string.btn_back_to_top),
         modifier = modifier,
-        hasAction = true,
+        positioning = TooltipAnchorPosition.Above,
     ) {
-        FloatingActionButton(
-            onClick = onClick,
-            modifier = Modifier.animateFloatingActionButton(visible, alignment = Alignment.Center).size(size),
+        AnimatedVisibility(
+            visible = visible,
+            // Same hide/show motion as every floating button: fade plus a short vertical travel.
+            enter = fadeIn(animationSpec = GlassMotion.default()) +
+                slideInVertically(animationSpec = GlassMotion.default()) { it / 2 },
+            exit = fadeOut(animationSpec = GlassMotion.default()) +
+                slideOutVertically(animationSpec = GlassMotion.default()) { it / 2 },
         ) {
-            Icon(
-                imageVector = Icons.Rounded.VerticalAlignTop,
-                contentDescription = stringResource(R.string.btn_back_to_top)
-            )
+            GlassFloatingActionButton(
+                onClick = onClick,
+                backdrop = LocalLiquidGlassBackdrop.current,
+                size = size,
+            ) {
+                Icon(
+                    imageVector = AppIcons.PageUp,
+                    contentDescription = stringResource(R.string.btn_back_to_top),
+                    tint = MiuixTheme.colorScheme.onPrimary,
+                )
+            }
         }
     }
-}
-
-@ExperimentalMaterial3Api
-@NonRestartableComposable
-@Composable
-fun DefaultToggleFloatingActionButton(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = null,
-    focusRequester: FocusRequester = remember { FocusRequester() }
-) {
-    // miuix spec (decoded from miuix-ui FloatingActionButton.kt): CircleShape + containerColor = primary
-    // + 60.dp minimum. Material3 的 ToggleFloatingActionButton 默认是 16.dp 圆角的方块、
-    // 配色跟随 MaterialTheme.primaryContainer（本项目的蓝色方块），和全 app 其它 FAB 不一致。
-    val checkedProgress by animateFloatAsState(
-        targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
-        label = "fabToggleProgress",
-    )
-    FloatingActionButton(
-        onClick = { onCheckedChange(!checked) },
-        modifier = modifier
-            .semantics {
-                traversalIndex = -1f
-            }
-            .focusRequester(focusRequester)
-            .focusable(),
-    ) {
-        Icon(
-            painter = rememberVectorPainter(MiuixIcons.Add),
-            contentDescription = contentDescription,
-            tint = MiuixTheme.colorScheme.onPrimary,
-            modifier = Modifier.graphicsLayer {
-                // + 号旋转 45° 收成 ×，同时放大一点，展开/收起共用同一条 spring 进度。
-                rotationZ = checkedProgress * 45f
-                scaleX = lerp(1f, 1.25f, checkedProgress)
-                scaleY = scaleX
-            },
-        )
-    }
-}
-
-/**
- * [FloatingActionButtonMenuItem] 的默认配色版本。
- *
- * 菜单项默认走 Material3 的 `ToggleFloatingActionButtonDefaults.containerColor(checked = false)`
- * （secondaryContainer，本项目里是一枚比 FAB 更浅的蓝），和旁边的 miuix FAB 不是同一套配色。
- * 这里统一成 miuix 的 primary / onPrimary，和 [DefaultToggleFloatingActionButton] 同色。
- */
-@ExperimentalMaterial3Api
-@NonRestartableComposable
-@Composable
-fun FloatingActionButtonMenuScope.DefaultFloatingActionButtonMenuItem(
-    onClick: () -> Unit,
-    icon: @Composable () -> Unit,
-    text: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    FloatingActionButtonMenuItem(
-        onClick = onClick,
-        icon = icon,
-        text = text,
-        modifier = modifier,
-        containerColor = MiuixTheme.colorScheme.primary,
-        contentColor = MiuixTheme.colorScheme.onPrimary,
-    )
 }
 
 @Composable
@@ -356,29 +282,39 @@ fun DeleteIconButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val containerColor = MaterialTheme.colorScheme.run { if (enabled && !deleting) error else primary }
-    TextButton(
+    val containerColor = MiuixTheme.colorScheme.run { if (enabled && !deleting) error else primary }
+    val contentColor = MiuixTheme.colorScheme.run { if (enabled && !deleting) onError else onPrimary }
+    MiuixButton(
         onClick = onClick,
-        shapes = ButtonDefaults.shapes(),
         modifier = modifier,
         enabled = enabled,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor,
-            contentColor = contentColorFor(containerColor)
-        )
+        colors = MiuixButtonDefaults.buttonColors(
+            color = containerColor,
+            contentColor = contentColor,
+        ),
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
         if (deleting) {
-            CircularProgressIndicator(size = Sizes.Tiny)
+            CircularProgressIndicator(
+                size = Sizes.Tiny,
+                colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                    foregroundColor = contentColor,
+                    backgroundColor = Color.Transparent,
+                ),
+            )
         } else {
             Icon(
-                imageVector = Icons.Rounded.DeleteForever,
+                imageVector = AppIcons.Delete,
                 contentDescription = null,
-                modifier = Modifier.size(ButtonDefaults.SmallIconSize)
+                modifier = Modifier.size(18.dp)
             )
         }
 
-        Spacer(modifier = Modifier.width(width = ButtonDefaults.IconSpacing / 2))
+        Spacer(modifier = Modifier.width(4.dp))
 
-        Text(text = stringResource(R.string.title_delete))
+        MiuixText(
+            text = stringResource(R.string.title_delete),
+            style = MiuixTheme.textStyles.button,
+        )
     }
 }

@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.activities
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -19,11 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -31,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
@@ -60,14 +57,20 @@ import com.huanchengfly.tieba.post.theme.isTranslucent
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.FadedVisibility
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.isLooseWindowWidth
-import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTopBarScrolled
+import com.huanchengfly.tieba.post.ui.miuix.GlassTopBarScrollIcon
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
+import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Icon
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.Scaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.DisplayUtil
 import com.huanchengfly.tieba.post.utils.ThemeUtil
@@ -143,12 +146,19 @@ class TranslucentThemeActivity : AppCompatActivity() {
                             actions = {
                                 val configChanged by vm.configChanged.collectAsStateWithLifecycle()
                                 FadedVisibility(visible = configChanged) {
-                                    ActionItem(
-                                        icon = Icons.Rounded.Save,
-                                        contentDescription = R.string.button_save_profile
+                                    GlassTopBarScrollIcon(
+                                        onClick = {
+                                            savingDialogState.show()
+                                            onSavingTheme()
+                                        },
+                                        isContentScrolled = LocalTopBarScrolled.current,
+                                        backdrop = LocalLiquidGlassBackdrop.current,
                                     ) {
-                                        savingDialogState.show()
-                                        onSavingTheme()
+                                        Icon(
+                                            imageVector = AppIcons.Save,
+                                            contentDescription = stringResource(R.string.button_save_profile),
+                                            tint = MiuixTheme.colorScheme.onSurface,
+                                        )
                                     }
                                 }
                             }
@@ -190,10 +200,10 @@ class TranslucentThemeActivity : AppCompatActivity() {
                     val themeContent = remember {
                         movableContentOf<Modifier, Shape> { modifier, shape ->
                             Surface(
-                                modifier = modifier.verticalScroll(rememberScrollState()),
+                                modifier = modifier.overScrollVertical().verticalScroll(rememberScrollState()),
                                 shape = shape,
-                                tonalElevation = 6.dp,
-                                shadowElevation = BottomSheetDefaults.Elevation,
+                                color = MiuixTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MiuixTheme.colorScheme.onSurfaceContainerHigh,
                             ) {
                                 TranslucentThemeContent(
                                     modifier = Modifier.padding(16.dp),
@@ -219,7 +229,7 @@ class TranslucentThemeActivity : AppCompatActivity() {
                             wallpaperContent(Modifier.weight(1.0f).fillMaxWidth())
                             themeContent(
                                 Modifier.weight(1.0f).fillMaxWidth(),
-                                BottomSheetDefaults.ExpandedShape
+                                SquircleShape(BottomSheetDefaults.cornerRadius)
                             )
                         }
                     }
@@ -261,20 +271,15 @@ class TranslucentThemeActivity : AppCompatActivity() {
 
         @Composable
         private fun SavingDialog(modifier: Modifier = Modifier, dialogState: DialogState) {
-            if (dialogState.show) {
-                Dialog(
-                    modifier = modifier,
-                    dialogState = dialogState,
-                    dialogProperties = AnyPopDialogProperties(
-                        direction = DirectionState.CENTER,
-                        dismissOnBackPress = false,
-                        dismissOnClickOutside = false
-                    ),
-                    title = { Text(text = stringResource(R.string.theme_dialog_saving)) },
-                ) {
-                    Text(text = stringResource(id = R.string.dialog_content_wait))
-                }
-            }
+            GlassDialog(
+                modifier = modifier,
+                show = dialogState.show,
+                onDismissRequest = { dialogState.show = false },
+                backdrop = LocalLiquidGlassPopupBackdrop.current,
+                title = stringResource(R.string.theme_dialog_saving),
+                summary = stringResource(id = R.string.dialog_content_wait),
+                content = {},
+            )
         }
 
         /**

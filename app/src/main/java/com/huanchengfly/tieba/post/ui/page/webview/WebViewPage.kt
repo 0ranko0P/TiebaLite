@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
@@ -28,13 +26,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.components.TbWebChromeClient
@@ -88,10 +84,7 @@ fun WebViewProgressIndicator(modifier: Modifier =  Modifier, webViewState: WebVi
 
         LinearProgressIndicator(
             progress = { animatedProgress },
-            gapSize = Dp.Hairline,
-            strokeCap = StrokeCap.Square,
-            drawStopIndicator = {},
-            modifier = modifier.fillMaxWidth()
+            modifier = modifier.fillMaxWidth(),
         )
     }
 }
@@ -141,7 +134,7 @@ private fun WebviewTopAppBar(
                         text = externalHost,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MiuixTheme.textStyles.body2
                     )
                 }
             }
@@ -155,7 +148,7 @@ private fun WebviewTopAppBar(
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WebViewPage(initialUrl: String, customClient: Boolean, navigator: NavController) {
+fun WebViewPage(initialUrl: String, customClient: Boolean, navigator: AppNavigator) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val webViewState = rememberSaveableWebViewState()
@@ -170,6 +163,7 @@ fun WebViewPage(initialUrl: String, customClient: Boolean, navigator: NavControl
     }
 
     MyScaffold(
+        captureGlassBackdrop = false,
         topBar = {
             WebviewTopAppBar(state = webViewState, onBack = navigator::navigateUp) {
                 val webview = webViewState.webView ?: return@WebviewTopAppBar
@@ -188,9 +182,6 @@ fun WebViewPage(initialUrl: String, customClient: Boolean, navigator: NavControl
 
                         TextMenuItem(text = R.string.title_refresh, onClick = webViewNavigator::reload)
                     },
-                    triggerShape = CircleShape,
-                    triggerIcon = Icons.Rounded.MoreVert,
-                    triggerContentDescription = stringResource(id = R.string.btn_more),
                     content = MoreMenuItem
                 )
             }

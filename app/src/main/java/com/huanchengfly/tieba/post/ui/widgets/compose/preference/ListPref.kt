@@ -53,6 +53,7 @@ fun <T> SegmentedListPreference(
     leadingIcon: ImageVector? = null,
     position: PreferenceGroupPosition = PreferenceGroupPosition.Single,
     containerColor: Color = MiuixTheme.colorScheme.surfaceContainer,
+    containerBorderColor: Color? = null,
     enabled: Boolean = true,
 ) {
     val items = options.entries.map { (option, optionLabel) ->
@@ -65,7 +66,7 @@ fun <T> SegmentedListPreference(
     }
 
     LiquidGlassDropdownPreference(
-        modifier = modifier.preferenceRowSurface(position, containerColor),
+        modifier = modifier.preferenceRowSurface(position, containerColor, containerBorderColor),
         entries = listOf(DropdownEntry(items = items)),
         title = title,
         summary = summary.takeUnless { useSelectedAsSummary },

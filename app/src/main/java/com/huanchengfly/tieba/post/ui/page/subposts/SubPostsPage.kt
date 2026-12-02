@@ -1,9 +1,15 @@
 package com.huanchengfly.tieba.post.ui.page.subposts
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -16,18 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.material3.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.PbContentRenderList
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.derivedStateOf
@@ -46,7 +44,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.LocalHabitSettings
@@ -57,9 +55,8 @@ import com.huanchengfly.tieba.post.navigateDebounced
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.FadedVisibility
-import com.huanchengfly.tieba.post.ui.common.LocalAnimatedVisibilityScope
-import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.models.Like
 import com.huanchengfly.tieba.post.ui.models.PostData
 import com.huanchengfly.tieba.post.plus
@@ -70,29 +67,36 @@ import com.huanchengfly.tieba.post.ui.page.Destination.Reply
 import com.huanchengfly.tieba.post.ui.page.Destination.SubPosts
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
 import com.huanchengfly.tieba.post.ui.page.Destination.UserProfile
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
+import com.huanchengfly.tieba.post.ui.page.LocalThreadOpener
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.thread.PostCard
+import com.huanchengfly.tieba.post.ui.page.thread.SubPostsPreviewCache
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadLikeUiEvent
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadPreviewCache
+import com.huanchengfly.tieba.post.ui.page.thread.toPreviewPostData
 import com.huanchengfly.tieba.post.ui.utils.rememberScrollOrientationConnection
-import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.FavoriteButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.PlainTooltipBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SharedTransitionUserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.StickyHeaderOverlay
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListItemCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.MiuixLoadingIndicator
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TooltipAnchorPosition
+import top.yukonga.miuix.kmp.basic.TooltipBox
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
+import top.yukonga.miuix.kmp.glass.GlassMotion
 import com.huanchengfly.tieba.post.ui.widgets.compose.fixedTopBarPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.scrollToItemWithHeader
@@ -108,18 +112,18 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixPinnedScrollBehavior
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixEnterAlwaysScrollBehavior
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Edit
+import com.huanchengfly.tieba.post.ui.miuix.GlassTopBarScrollIcon
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTopBarScrolled
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
 
 
 @NonRestartableComposable
 @Composable
 fun SubPostsSheetPage(
     params: SubPosts,
-    navigator: NavController,
-    viewModel: SubPostsViewModel = hiltViewModel()
+    navigator: AppNavigator,
+    viewModel: SubPostsViewModel
 ) {
     ProvideNavigator(navigator) {
         with(params) {
@@ -132,8 +136,8 @@ fun SubPostsSheetPage(
 @Composable
 fun SubPostsPage(
     params: SubPosts,
-    navigator: NavController,
-    viewModel: SubPostsViewModel = hiltViewModel()
+    navigator: AppNavigator,
+    viewModel: SubPostsViewModel
 ) {
     ProvideNavigator(navigator) {
         with(params) {
@@ -155,19 +159,36 @@ private fun SubPostsContent(
     onNavigateUp: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val navigator = LocalNavController.current
-    val useStickyHeader = LocalHabitSettings.current.stickyHeader
+    val navigator = currentAppNavigator
+    val openThread = LocalThreadOpener.current
+    val habitSettings = LocalHabitSettings.current
+    val useStickyHeader = habitSettings.stickyHeader
+    val routePostId = postId
+    var previewParentPost by remember(threadId, routePostId) {
+        mutableStateOf(SubPostsPreviewCache.take(threadId, routePostId))
+    }
+    var previewThread by remember(threadId) { mutableStateOf(ThreadPreviewCache.take(threadId)) }
+    val previewPost = remember(previewParentPost, previewThread, habitSettings.imageLoadType) {
+        previewParentPost ?: previewThread?.toPreviewPostData(habitSettings.imageLoadType)
+    }
     val useStickyHeaderWorkaround = useStickyHeaderWorkaround()
     val account = LocalAccount.current
     val myUid = account?.uid
     val canReply = account != null && !LocalHabitSettings.current.hideReply
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // 预览只用于首屏加载；真实数据到达后丢弃，后续下拉刷新不能重新显示旧预览。
+    LaunchedEffect(uiState.post) {
+        if (uiState.post != null) {
+            previewParentPost = null
+            previewThread = null
+        }
+    }
     val isLoadingMore = uiState.isLoadingMore
     val hasMore = uiState.page.hasMore
     val forumName = uiState.forumName
     val forumId = viewModel.forumId
-    val postId = uiState.post?.id ?: postId
+    val postId = uiState.post?.id ?: routePostId
 
     val lazyListState = rememberLazyListState()
 
@@ -204,8 +225,9 @@ private fun SubPostsContent(
 
     StateScreen(
         modifier = Modifier.background(MaterialTheme.colorScheme.surface),
-        isEmpty = uiState.subPosts.isEmpty(),
-        isLoading = uiState.isRefreshing,
+        // 有点击预览时直接组合父楼内容，避免接口返回前只显示整页 Loading。
+        isEmpty = uiState.subPosts.isEmpty() && previewPost == null,
+        isLoading = uiState.isRefreshing && previewPost == null,
         error = uiState.error,
         onReload = viewModel::onRefresh,
     ) {
@@ -253,23 +275,26 @@ private fun SubPostsContent(
         }.takeIf { canReply && forumId > 0 }
 
         val onOpenThreadClickedListener: () -> Unit = {
-            navigator.navigateDebounced(route = Thread(threadId, forumId, postId = postId))
+            openThread(Thread(threadId, forumId, postId = postId))
         }
 
         // non-nullable, initialize here for convenience
         val onCopyClickedListener: (String) -> Unit = { navigator.navigate(CopyText(it)) }
 
+        // 页面级捕获：必须由**静态**容器录制（见下方 Box）——录在滚动节点上时，
+        // band 会采到错帧/被回弹位移截断的内容，表现为“顶栏渐进模糊消失”。
         val barBackdrop = rememberMiuixBarBackdrop()
 
         MyScaffold(
             topBar = {
                 TitleBar(
-                    post = uiState.post,
+                    post = uiState.post ?: previewPost,
                     onBack = onNavigateUp,
                     onOpenThread = onOpenThreadClickedListener.takeIf { !isSheet },
                     onScrollToTop = onScrollToTopClicked.takeIf { lazyListState.canScrollBackward && canReply },
                     scrollBehavior = topAppBarScrollBehavior,
-                    backdrop = barBackdrop
+                    backdrop = barBackdrop,
+                    isContentScrolled = { lazyListState.canScrollBackward },
                 ) {
                     if (useStickyHeaderWorkaround) {
                         StickyHeaderOverlay(state = lazyListState) {
@@ -283,12 +308,15 @@ private fun SubPostsContent(
             },
             floatingActionButton = {
                 if (forumName.isNullOrEmpty()) return@MyScaffold
+                // Same rule as every other floating button: hide while the list scrolls,
+                // show once it settles. The back-to-top variant additionally needs something
+                // above to scroll back to.
                 val fabVisible by remember {
                     derivedStateOf {
                         if (canReply) {
-                            !lazyListState.canScrollBackward || scrollOrientationConnection.isScrollingForward
+                            !lazyListState.isScrollInProgress
                         } else {
-                            lazyListState.canScrollBackward && scrollOrientationConnection.isScrollingForward
+                            lazyListState.canScrollBackward && !lazyListState.isScrollInProgress
                         }
                     }
                 }
@@ -306,68 +334,94 @@ private fun SubPostsContent(
         ) { padding ->
             val contentPadding = padding.fixedTopBarPadding()
 
-            SwipeUpLazyLoadColumn(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .miuixLayerBackdrop(barBackdrop)
-                    .nestedScroll(scrollOrientationConnection)
-                    .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
-                state = lazyListState,
-                contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                isLoading = isLoadingMore,
-                onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
-                bottomIndicator = defaultBottomIndicator,
+                    // 静态捕获：不透明底色 + 整页录制，顶栏 band 采样这一层。
+                    .background(MaterialTheme.colorScheme.surface)
+                    .miuixLayerBackdrop(barBackdrop),
             ) {
-                val postItem = uiState.post ?: return@SwipeUpLazyLoadColumn
-                item(key = "Post$postId", contentType = PostContentType) {
-                    CompositionLocalProvider(LocalAnimatedVisibilityScope provides null) {
+                SwipeUpLazyLoadColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollOrientationConnection)
+                        .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                    state = lazyListState,
+                    contentPadding = contentPadding + PaddingValues(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    isLoading = isLoadingMore,
+                    onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
+                    bottomIndicator = defaultBottomIndicator,
+                ) {
+                    val postItem = uiState.post ?: previewPost ?: return@SwipeUpLazyLoadColumn
+                    // 父楼 item key 始终稳定，网络数据到达后只更新内容，不重建列表项。
+                    item(key = "Post$threadId", contentType = PostContentType) {
                         PostCard(
                             post = postItem,
+                            // Search deep links have no parent id yet; retain their old thread-card fallback.
+                            sharedCardKey = threadId.takeIf { routePostId <= 0L },
+                            sharedUserHeader = false,
                             onUserClick = {
                                 navigator.navigateDebounced(UserProfile(postItem.author))
                             },
-                            onReplyClick = onReplyPostClickedListener,
+                            // 真实父楼未返回前不能回复或删除（此时路由 postId 可能还是 0）。
+                            onReplyClick = onReplyPostClickedListener.takeIf { uiState.post != null },
                             onMenuCopyClick = onCopyClickedListener,
-                            onMenuDeleteClick = viewModel::onDeletePost.takeIf { postItem.author.id == myUid } // Check is my Post
+                            onMenuDeleteClick = viewModel::onDeletePost.takeIf {
+                                uiState.post != null && postItem.author.id == myUid
+                            } // Check is my Post
                         )
                     }
-                }
 
-                if (!useStickyHeader || useStickyHeaderWorkaround) {
-                    item(contentType = HeaderContentType) {
-                        SubPostsHeader(postNum = uiState.page.postCount)
+                    if (uiState.post == null && previewPost != null && uiState.isRefreshing) {
+                        item(key = "PreviewLoading", contentType = "PreviewLoading") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                MiuixLoadingIndicator()
+                            }
+                        }
                     }
-                } else {
-                    stickyHeader(contentType = HeaderContentType) {
-                        val appbarState = topAppBarScrollBehavior.state
-                        val colors = TiebaLiteTheme.topAppBarColors
-                        SubPostsHeader(
-                            modifier = Modifier.stickyHeaderBackground(appbarState, colors, lazyListState),
-                            postNum = uiState.page.postCount
-                        )
-                    }
-                }
 
-                items(items = uiState.subPosts, key = { subPost -> subPost.id }) { item ->
-                    ListItemCard {
-                        SubPostItem(
-                            item = item,
-                            onUserClick = {
-                                navigator.navigateDebounced(
-                                    route = UserProfile(user = it, transitionKey = item.id.toString())
+                    // 预览数据没有回复总数，等真实父楼到达后再插入标题，避免先显示一次“0 条回复”。
+                    if (uiState.post != null) {
+                        if (!useStickyHeader || useStickyHeaderWorkaround) {
+                            item(contentType = HeaderContentType) {
+                                SubPostsHeader(postNum = uiState.page.postCount)
+                            }
+                        } else {
+                            stickyHeader(contentType = HeaderContentType) {
+                                val appbarState = topAppBarScrollBehavior.state
+                                val colors = TiebaLiteTheme.topAppBarColors
+                                SubPostsHeader(
+                                    modifier = Modifier.stickyHeaderBackground(appbarState, colors, lazyListState),
+                                    postNum = uiState.page.postCount
                                 )
-                            },
-                            onAgree = viewModel::onSubPostLikeClicked,
-                            onMenuReplyClick = onReplySubPostClickedListener,
-                            onMenuCopyClick = onCopyClickedListener,
-                            onMenuReportClick = {
-                                coroutineScope.launch {
-                                    TiebaUtil.reportPost(context, navigator, postId = it.id.toString())
-                                }
-                            },
-                            onMenuDeleteClick = viewModel::onDeleteSubPost.takeIf { item.authorId == myUid } // Check is my SubPost
-                        )
+                            }
+                        }
+                    }
+
+                    items(items = uiState.subPosts, key = { subPost -> subPost.id }) { item ->
+                        ListItemCard {
+                            SubPostItem(
+                                item = item,
+                                onUserClick = {
+                                    navigator.navigateDebounced(
+                                        route = UserProfile(user = it, transitionKey = item.id.toString())
+                                    )
+                                },
+                                onAgree = viewModel::onSubPostLikeClicked,
+                                onMenuReplyClick = onReplySubPostClickedListener,
+                                onMenuCopyClick = onCopyClickedListener,
+                                onMenuReportClick = {
+                                    coroutineScope.launch {
+                                        TiebaUtil.reportPost(context, navigator, postId = it.id.toString())
+                                    }
+                                },
+                                onMenuDeleteClick = viewModel::onDeleteSubPost.takeIf { item.authorId == myUid } // Check is my SubPost
+                            )
+                        }
                     }
                 }
             }
@@ -384,11 +438,14 @@ private fun TitleBar(
     isSheet: Boolean = onOpenThread != null,
     scrollBehavior: ScrollBehavior?,
     backdrop: LayerBackdrop? = null,
+    // 列表真实可回滚信号：页面可能一进来就已经滚到回复区（contentOffset 仍为 0），
+    // 只靠 offset ramp 时顶栏渐进模糊要等用户滑一下才出现。
+    isContentScrolled: (() -> Boolean)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     CenterAlignedTopAppBar(
         title = {
-            Text(
+            MiuixText(
                 text = if (post != null) {
                     stringResource(id = R.string.title_sub_posts, post.floor)
                 } else {
@@ -397,31 +454,50 @@ private fun TitleBar(
             )
         },
         navigationIcon = {
-            ActionItem(
-                icon = if (isSheet) MiuixIcons.Close else MiuixIcons.Back,
-                contentDescription = R.string.btn_close,
-                onClick = onBack
-            )
+            GlassTopBarScrollIcon(
+                onClick = onBack,
+                isContentScrolled = LocalTopBarScrolled.current,
+                backdrop = LocalLiquidGlassBackdrop.current,
+            ) {
+                Icon(
+                    imageVector = if (isSheet) AppIcons.Close else AppIcons.ChevronBackward,
+                    contentDescription = stringResource(R.string.btn_close),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            }
         },
         actions = {
             FadedVisibility(visible = onScrollToTop != null) {
-                ActionItem(
-                    icon = Icons.Rounded.VerticalAlignTop,
-                    contentDescription = R.string.btn_back_to_top,
-                    onClick = onScrollToTop ?: {}
-                )
+                GlassTopBarScrollIcon(
+                    onClick = onScrollToTop ?: {},
+                    isContentScrolled = LocalTopBarScrolled.current,
+                    backdrop = LocalLiquidGlassBackdrop.current,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.PageUp,
+                        contentDescription = stringResource(R.string.btn_back_to_top),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
             }
 
             if (onOpenThread != null) {
-                ActionItem(
-                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = R.string.btn_open_origin_thread,
-                    onClick = onOpenThread
-                )
+                GlassTopBarScrollIcon(
+                    onClick = onOpenThread,
+                    isContentScrolled = LocalTopBarScrolled.current,
+                    backdrop = LocalLiquidGlassBackdrop.current,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.OpenWithOtherApp,
+                        contentDescription = stringResource(R.string.btn_open_origin_thread),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
             }
         },
         backdrop = backdrop,
         scrollBehavior = scrollBehavior,
+        isContentScrolled = isContentScrolled,
         content = content
     )
 }
@@ -435,17 +511,32 @@ private fun SubpostsFAB(
 ) {
     val canReply = onReply != null
     val tip = stringResource(if (canReply) R.string.tip_reply_thread else R.string.btn_back_to_top)
-    val icon = if (canReply) MiuixIcons.Edit else Icons.Rounded.VerticalAlignTop
+    val icon = if (canReply) AppIcons.Edit else AppIcons.PageUp
 
-    PlainTooltipBox(
+    TooltipBox(
+        text = tip,
         modifier = modifier,
-        contentDescription = tip,
+        positioning = TooltipAnchorPosition.Above,
     ) {
-        FloatingActionButton(
-            modifier = Modifier.animateFloatingActionButton(visible, alignment = Alignment.Center),
-            onClick = if (canReply) onReply else onScrollToTop
+        AnimatedVisibility(
+            visible = visible,
+            // Same hide/show motion as every floating button: fade plus a short vertical travel.
+            enter = fadeIn(animationSpec = GlassMotion.default()) +
+                slideInVertically(animationSpec = GlassMotion.default()) { it / 2 },
+            exit = fadeOut(animationSpec = GlassMotion.default()) +
+                slideOutVertically(animationSpec = GlassMotion.default()) { it / 2 },
         ) {
-            Icon(imageVector = icon, contentDescription = tip)
+            GlassFloatingActionButton(
+                onClick = if (canReply) onReply else onScrollToTop,
+                backdrop = LocalLiquidGlassBackdrop.current,
+                size = 60.dp,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = tip,
+                    tint = MiuixTheme.colorScheme.onPrimary,
+                )
+            }
         }
     }
 }
@@ -531,49 +622,61 @@ private fun DeletePostSubPostDialog(
         if (deleteTarget != null) dialogState.show()
     }
 
-    if (!dialogState.show) return
-
     var deleting by remember { mutableStateOf(false) }
 
-    Dialog(
-        dialogState = dialogState,
-        dialogProperties = AnyPopDialogProperties(
-            direction = DirectionState.CENTER,
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false
-        ),
-        title = { Text(text = stringResource(R.string.title_delete)) },
-        buttons = {
-            AnimatedVisibility(visible = !deleting) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
-                ) {
-                    DialogNegativeButton(text = stringResource(R.string.button_cancel), onClick = onCancel)
-
-                    Button(
-                        onClick = {
-                            deleting = true
-                            onConfirm().invokeOnCompletion {
-                                dismiss()
-                                deleting = false
-                            }
-                        },
-                        content = { Text(text = stringResource(R.string.button_sure)) }
-                    )
-                }
-            }
-        }
+    // 旧弹窗是模态（dismissOnBackPress/dismissOnClickOutside 均 false），onDismissRequest 置空实现。
+    GlassDialog(
+        show = dialogState.show,
+        onDismissRequest = {},
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
+        title = stringResource(R.string.title_delete),
     ) {
         if (deleteTarget == null || deleting) {
-            Text(text = stringResource(id = R.string.dialog_content_wait))
+            MiuixText(text = stringResource(id = R.string.dialog_content_wait))
         } else {
             val type = if (deleteTarget is PostData) {
                 stringResource(R.string.tip_post_floor, deleteTarget.floor)
             } else {
                 stringResource(R.string.this_reply)
             }
-            Text(text = stringResource(R.string.message_confirm_delete, type))
+            MiuixText(text = stringResource(R.string.message_confirm_delete, type))
+        }
+        AnimatedVisibility(visible = !deleting) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GlassDialogButton(
+                    onClick = {
+                        dialogState.show = false
+                        onCancel()
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    MiuixText(
+                        text = stringResource(id = R.string.button_cancel),
+                        style = MiuixTheme.textStyles.button,
+                    )
+                }
+                GlassDialogButton(
+                    onClick = {
+                        deleting = true
+                        onConfirm().invokeOnCompletion {
+                            dialogState.show = false
+                            deleting = false
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                ) {
+                    MiuixText(
+                        text = stringResource(id = R.string.button_sure),
+                        style = MiuixTheme.textStyles.button,
+                    )
+                }
+            }
         }
     }
 }
@@ -581,7 +684,7 @@ private fun DeletePostSubPostDialog(
 @NonRestartableComposable
 @Composable
 private fun SubPostsHeader(modifier: Modifier = Modifier, postNum: Int) {
-    Text(
+    MiuixText(
         text = stringResource(R.string.title_sub_posts_header, postNum),
         modifier = modifier
             .fillMaxWidth()
@@ -594,7 +697,7 @@ private fun SubPostsHeader(modifier: Modifier = Modifier, postNum: Int) {
 @Composable
 private fun SubPostBlockedTip(modifier: Modifier = Modifier) {
     BlockTip(modifier = modifier) {
-        Text(
+        MiuixText(
             text = stringResource(id = R.string.tip_blocked_sub_post),
             color = MiuixTheme.colorScheme.onBackgroundVariant,
         )
@@ -606,7 +709,7 @@ private fun SubPostBlockedTip(modifier: Modifier = Modifier) {
 fun PostLikeButton(like: Like, modifier: Modifier = Modifier, onClick: () -> Unit) {
     FavoriteButton(modifier, iconSize = 18.dp, favorite = like.liked, onClick = onClick) {
         if (like.count > 0) {
-            Text(
+            MiuixText(
                 text = remember(like.count) { like.count.getShortNumString() },
                 modifier = Modifier.padding(horizontal = 4.dp),
                 style = MaterialTheme.typography.bodySmall

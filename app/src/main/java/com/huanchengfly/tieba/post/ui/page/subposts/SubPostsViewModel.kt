@@ -4,8 +4,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
-import androidx.lifecycle.SavedStateHandle
-import androidx.navigation.toRoute
 import com.huanchengfly.tieba.post.api.retrofit.exception.TiebaNotLoggedInException
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.arch.BaseStateViewModel
@@ -32,7 +30,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 
 sealed interface SubPostsUiEvent : UiEvent {
     class DeletePostFailed(val message: String) : SubPostsUiEvent
@@ -58,13 +58,19 @@ data class SubPostsUiState(
 }
 
 @Stable
-@HiltViewModel
-class SubPostsViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = SubPostsViewModel.Factory::class)
+class SubPostsViewModel @AssistedInject constructor(
     private val threadRepo: PbPageRepository,
-    savedStateHandle: SavedStateHandle
+    @Assisted private val params: Destination.SubPosts,
 ) : BaseStateViewModel<SubPostsUiState>() {
 
-    private val params = savedStateHandle.toRoute<Destination.SubPosts>()
+    @AssistedFactory
+    interface Factory {
+        fun create(params: Destination.SubPosts): SubPostsViewModel
+    }
+
+
+
 
     private var scrollToSubpostId: Long = params.subPostId
 

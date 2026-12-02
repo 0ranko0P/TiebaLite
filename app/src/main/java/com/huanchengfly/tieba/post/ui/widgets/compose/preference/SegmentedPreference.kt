@@ -5,15 +5,19 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -35,18 +39,6 @@ val PreferenceRowMinHeight = 60.dp
 
 /** 偏好行 leading icon 的固定槽宽：不依赖各图标矢量自己声明的固有尺寸。 */
 private val PreferenceIconSlot = 24.dp
-
-/**
- * Container colors of the Material `SegmentedListItem` rows still used by the list pages
- * (history, block list, follow list) until they are ported to Miuix.
- */
-val SegmentedListItemColors: androidx.compose.material3.ListItemColors
-    @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.run {
-        androidx.compose.material3.ListItemDefaults.segmentedColors(
-            containerColor = secondaryContainer.copy(alpha = 0.4f),
-            disabledContainerColor = secondaryContainer.copy(0.28f),
-        )
-    }
 
 /**
  * Position of a preference row inside its group.
@@ -86,17 +78,69 @@ enum class PreferenceGroupPosition {
 fun Modifier.preferenceRowSurface(
     position: PreferenceGroupPosition,
     containerColor: Color,
+    containerBorderColor: Color? = null,
 ): Modifier {
     val radius = CardDefaults.CornerRadius
     val topRadius = if (position.isFirstRow) radius else 0.dp
     val bottomRadius = if (position.isLastRow) radius else 0.dp
-    return squircleSurface(
+    val surface = squircleSurface(
         color = containerColor,
         topStart = topRadius,
         topEnd = topRadius,
         bottomEnd = bottomRadius,
         bottomStart = bottomRadius,
     )
+    if (containerBorderColor == null) return surface
+    return surface.drawBehind {
+        val strokeWidth = 1.dp.toPx()
+        val inset = strokeWidth / 2f
+        val left = inset
+        val right = size.width - inset
+        val top = inset
+        val bottom = size.height - inset
+        val corner = radius.toPx()
+        val borderPath = Path()
+        when (position) {
+            PreferenceGroupPosition.Single -> {
+                borderPath.moveTo(left, top + corner)
+                borderPath.arcTo(Rect(left, top, left + corner * 2, top + corner * 2), 180f, 90f, false)
+                borderPath.lineTo(right - corner, top)
+                borderPath.arcTo(Rect(right - corner * 2, top, right, top + corner * 2), 270f, 90f, false)
+                borderPath.lineTo(right, bottom - corner)
+                borderPath.arcTo(Rect(right - corner * 2, bottom - corner * 2, right, bottom), 0f, 90f, false)
+                borderPath.lineTo(left + corner, bottom)
+                borderPath.arcTo(Rect(left, bottom - corner * 2, left + corner * 2, bottom), 90f, 90f, false)
+                borderPath.close()
+            }
+            PreferenceGroupPosition.First -> {
+                borderPath.moveTo(left, size.height)
+                borderPath.lineTo(left, top + corner)
+                borderPath.arcTo(Rect(left, top, left + corner * 2, top + corner * 2), 180f, 90f, false)
+                borderPath.lineTo(right - corner, top)
+                borderPath.arcTo(Rect(right - corner * 2, top, right, top + corner * 2), 270f, 90f, false)
+                borderPath.lineTo(right, size.height)
+            }
+            PreferenceGroupPosition.Last -> {
+                borderPath.moveTo(left, 0f)
+                borderPath.lineTo(left, bottom - corner)
+                borderPath.arcTo(Rect(left, bottom - corner * 2, left + corner * 2, bottom), 180f, -90f, false)
+                borderPath.lineTo(right - corner, bottom)
+                borderPath.arcTo(Rect(right - corner * 2, bottom - corner * 2, right, bottom), 90f, -90f, false)
+                borderPath.lineTo(right, 0f)
+            }
+            PreferenceGroupPosition.Middle -> {
+                borderPath.moveTo(left, 0f)
+                borderPath.lineTo(left, size.height)
+                borderPath.moveTo(right, 0f)
+                borderPath.lineTo(right, size.height)
+            }
+        }
+        drawPath(
+            path = borderPath,
+            color = containerBorderColor,
+            style = Stroke(width = strokeWidth),
+        )
+    }
 }
 
 /**
@@ -120,6 +164,7 @@ fun SegmentedPreference(
         PreferenceItemPaddingCompact
     },
     containerColor: Color = MiuixTheme.colorScheme.surfaceContainer,
+    containerBorderColor: Color? = null,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
     onClick: () -> Unit = {},
@@ -127,7 +172,7 @@ fun SegmentedPreference(
     BasicComponent(
         modifier = modifier
             .heightIn(min = PreferenceRowMinHeight)
-            .preferenceRowSurface(position, containerColor),
+            .preferenceRowSurface(position, containerColor, containerBorderColor),
         startAction = leadingIcon,
         endActions = { trailingContent?.invoke() },
         insideMargin = contentPadding,
@@ -190,6 +235,7 @@ fun SegmentedPreference(
         PreferenceItemPaddingCompact
     },
     containerColor: Color = MiuixTheme.colorScheme.surfaceContainer,
+    containerBorderColor: Color? = null,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
     onClick: () -> Unit = {},
@@ -214,6 +260,7 @@ fun SegmentedPreference(
         summary = summary?.let { { Text(text = it) } },
         contentPadding = contentPadding,
         containerColor = containerColor,
+        containerBorderColor = containerBorderColor,
         enabled = enabled,
         interactionSource = interactionSource,
         onClick = onClick,
@@ -233,6 +280,7 @@ fun SegmentedPreference(
         PreferenceItemPaddingCompact
     },
     containerColor: Color = MiuixTheme.colorScheme.surfaceContainer,
+    containerBorderColor: Color? = null,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
     onClick: () -> Unit,
@@ -259,6 +307,7 @@ fun SegmentedPreference(
         },
         contentPadding = contentPadding,
         containerColor = containerColor,
+        containerBorderColor = containerBorderColor,
         enabled = enabled,
         interactionSource = interactionSource,
         onClick = onClick,

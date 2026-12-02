@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.SystemClock
+import android.view.Window
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.annotation.ColorRes
@@ -23,9 +24,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.fastIsFinite
 import androidx.core.content.ContextCompat
-import androidx.navigation.NavController
-import androidx.navigation.NavOptions
-import androidx.navigation.Navigator
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.google.gson.reflect.TypeToken
 import com.huanchengfly.tieba.post.utils.GsonUtil
 import com.huanchengfly.tieba.post.utils.MD5Util
@@ -146,17 +145,20 @@ internal inline fun <reified T : Activity> Context.goToActivityDebounced(pre: In
     }
 }
 
-internal fun <T : Any> NavController.navigateDebounced(
-    route: T,
-    navOptions: NavOptions? = null,
-    navigatorExtras: Navigator.Extras? = null,
-) {
+/**
+ * Debounced push for [AppNavigator], mirroring the [NavController] overload below.
+ *
+ * miuix-nav rejects pushing a route value that is already on the stack, so a rapid double tap must
+ * not reach the navigator twice: that is the app-side debounce the miuix-nav guide asks for.
+ */
+internal fun <T : Any> AppNavigator.navigateDebounced(route: T) {
     val currentTime = SystemClock.elapsedRealtime()
     if (currentTime - lastClickTime > NAVIGATION_MIN_DELAY_MS) {
         lastClickTime = currentTime
-        navigate(route, navOptions, navigatorExtras)
+        navigate(route)
     }
 }
+
 
 fun Context.toastShort(text: CharSequence) {
     runCatching { Toast.makeText(this, text, Toast.LENGTH_SHORT).show() }
@@ -169,6 +171,12 @@ fun Context.toastShort(resId: Int, vararg args: Any) {
 fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+tailrec fun Context.getActivityWindow(): Window? = when (this) {
+    is Activity -> window
+    is ContextWrapper -> baseContext.getActivityWindow()
     else -> null
 }
 

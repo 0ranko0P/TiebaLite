@@ -27,9 +27,10 @@ import com.huanchengfly.tieba.post.utils.TiebaLog
  * 应用层捕获不到任何异常——表现为渐进模糊顶栏在页面重新进入合成（例如从帖子页返回话题页）
  * 后凭空消失，而界面其余部分正常。
  *
- * 探针在离屏 GPU 缓冲上渲染 **miuix-blur 自己的两个着色器程序**（逐字取自 v0.9.4 的
- * `internal/Shaders.kt`：24-tap 渐进高斯核 + 4-child 多级合成器——v1 探针只用了两次采样的
- * 简化程序，在坏驱动上编译通过，拦不住真实故障），读回像素验证着色器真的画上了：
+ * 探针在离屏 GPU 缓冲上渲染 **miuix-blur 自己的两个着色器程序**（逐字取自 v0.9.5-beta01
+ * 的 `internal/Shaders.kt`：渐进带遮罩 + unpremul 收尾——这是 0.9.5 重写后的 Android 渐进模糊
+ * AGSL，旧的 24-tap 渐进核 + 4-child 合成器已不复存在；用简化程序在坏驱动上编译通过、
+ * 拦不住真实故障），读回像素验证着色器真的画上了：
  *
  *  - 两个都画上 → 本设备 AGSL 可用，维持模糊效果；
  *  - 任一只有底色、着色器被跳过 → 判定不可用，持久化，之后每次启动从第一帧起就走平面样式；
@@ -42,7 +43,7 @@ object ShaderBlurProbe {
 
     private const val TAG = "ShaderBlurProbe"
     private const val PREF_NAME = "shader_blur_probe"
-    private const val KEY_RENDERABLE = "agsl_renderable_v2" // 缺失 = 尚未探测
+    private const val KEY_RENDERABLE = "agsl_renderable_v3" // 缺失 = 尚未探测
 
     private val _renderable = mutableStateOf(true)
 
@@ -124,26 +125,20 @@ object ShaderBlurProbe {
     /** 两个金丝雀必须都画上才判可用；任一被跳过即判不可用。 */
     @RequiresApi(33)
     private fun runProbe(): Verdict {
-        val kernelVerdict = runCanary(PROGRESSIVE_KERNEL_AGS) { shader, step, maxCoord ->
-            shader.setFloatUniform("in_maxCoord", maxCoord, maxCoord)
-            shader.setFloatUniform("in_step", step, 0f)
-            shader.setFloatUniform("in_maxRadius", 60f)
-            shader.setFloatUniform("in_gradAxis", 0f, 1f)
-            shader.setFloatUniform("in_gradBand", 0f, maxCoord)
+        // 渐进带遮罩：in_level=1/in_slope=0 → w≡1，梯度参数取全覆盖 [0,1]；
+        // child 为纯绿，着色器画上时输出纯绿，被驱动跳过则留下品红底色。
+        val maskVerdict = runCanary(PROGRESSIVE_LEVEL_MASK_AGS) { shader, _, maxCoord ->
+            shader.setFloatUniform("in_gradVec", 0f, 1f / maxCoord)
+            shader.setFloatUniform("in_gradOffset", 0f)
             shader.setFloatUniform("in_curve", 1f)
-            shader.setFloatUniform("in_noise", 0f)
+            shader.setFloatUniform("in_level", 1f)
+            shader.setFloatUniform("in_slope", 0f)
             shader.setInputShader("child", solidGreenShader())
         }
-        if (kernelVerdict != Verdict.SUPPORTED) return kernelVerdict
+        if (maskVerdict != Verdict.SUPPORTED) return maskVerdict
 
-        return runCanary(PROGRESSIVE_COMPOSITE_AGS) { shader, _, maxCoord ->
-            shader.setFloatUniform("in_gradAxis", 0f, 1f)
-            shader.setFloatUniform("in_gradBand", 0f, maxCoord)
-            shader.setFloatUniform("in_curve", 1f)
-            shader.setInputShader("clearChild", solidGreenShader())
-            shader.setInputShader("blur0", solidGreenShader())
-            shader.setInputShader("blur1", solidGreenShader())
-            shader.setInputShader("blur2", solidGreenShader())
+        return runCanary(UNPREMUL_AGS) { shader, _, _ ->
+            shader.setInputShader("child", solidGreenShader())
         }
     }
 
@@ -246,100 +241,52 @@ object ShaderBlurProbe {
     private enum class Verdict { SUPPORTED, UNSUPPORTED, INCONCLUSIVE }
 
     /*
-     * 以下两段 AGSL 逐字取自 miuix-blur v0.9.4（commit 39c40f99）的
+     * 以下两段 AGSL 逐字取自 miuix-blur v0.9.5-beta01 的
      * miuix-blur/src/commonMain/kotlin/top/yukonga/miuix/kmp/blur/internal/Shaders.kt
-     * （Apache-2.0）：`buildProgressiveBlurShader(maxTap = 24)` 与
-     * `PROGRESSIVE_COMPOSITE_SHADER`。它们就是渐进模糊栏真实编译的程序——探针的使命是
-     * 在同一块驱动上编译同一段代码，因此不做任何简化。
+     * （Apache-2.0）：`PROGRESSIVE_LEVEL_MASK_SHADER` 与 `UNPREMUL_SHADER`。0.9.5 把模糊栈
+     * 重构为「native createBlurEffect + 渐变带 mask + unpremul + blend DAG」，Android 端
+     * 实际编译的 AGSL 就是这两段（经 RenderEffectCompat.android.kt 的 progressiveStackEffect）。
+     * 探针的使命是在同一块驱动上编译同一段代码，因此逐字复制、不做简化。
      */
 
-    /** 渐进模糊主核：逐像素半径的一维高斯，24-tap 循环（12 对合并采样）+ 早退分支。 */
-    private const val PROGRESSIVE_KERNEL_AGS =
+    /** 渐进带遮罩：smoothstep 梯度带 + level/slope 权重 + 折叠的 unpremul。 */
+    private const val PROGRESSIVE_LEVEL_MASK_AGS =
         """
         uniform shader child;
-        uniform float2 in_maxCoord;
-        uniform float2 in_step;
-        uniform float in_maxRadius;
-        uniform float2 in_gradAxis;
-        uniform float2 in_gradBand;
+        uniform float2 in_gradVec;
+        uniform float in_gradOffset;
         uniform float in_curve;
-        uniform float in_noise;
-
-        float progRand(float2 co) {
-            return fract(sin(dot(co, float2(12.9898, 78.233))) * 43758.5453);
-        }
+        uniform float in_level;
+        uniform float in_slope;
 
         half4 main(float2 xy) {
-            float p = dot(xy, in_gradAxis);
-            float mw = 1.0;
-            float raw = clamp((p - in_gradBand.x) / (in_gradBand.y - in_gradBand.x), 0.0, 1.0);
-            float intensity = 1.0 - pow(raw * raw * (3.0 - 2.0 * raw), in_curve);
-            float radius = in_maxRadius * intensity;
-            if (radius <= 0.0) {
-                half4 s = child.eval(clamp(xy, float2(0.5), in_maxCoord));
-                if (s.a > 0.0039) {
-                    return half4(s.rgb / s.a, 1.0) * half(mw);
-                }
-                return s * half(mw);
+            float raw = clamp(dot(xy, in_gradVec) + in_gradOffset, 0.0, 1.0);
+            raw = raw * raw * (3.0 - 2.0 * raw);
+            if (in_curve != 1.0) raw = pow(raw, in_curve);
+            float w = clamp(in_level - raw * in_slope, 0.0, 1.0);
+            w = w * w * (3.0 - 2.0 * w);
+            if (w <= 0.001) {
+                return half4(0.0);
             }
-            float inv2s2 = -1.0 / (2.0 * (radius * 0.5 + 0.5) * (radius * 0.5 + 0.5));
-            float2 jitter = ((progRand(xy) - 0.5) * in_noise) * in_step;
-            half4 color = child.eval(clamp(xy + jitter, float2(0.5), in_maxCoord));
-            float total = 1.0;
-            for (int j = 0; j < 12; j++) {
-                float a = float(2 * j + 1);
-                float ra = clamp(radius - a + 1.0, 0.0, 1.0);
-                if (ra <= 0.0) continue;
-                float b = a + 1.0;
-                float wa = exp(a * a * inv2s2) * ra;
-                float wb = exp(b * b * inv2s2) * clamp(radius - b + 1.0, 0.0, 1.0);
-                float wsum = wa + wb;
-                float2 o = ((a * wa + b * wb) / wsum) * in_step;
-                color += (child.eval(clamp(xy + o + jitter, float2(0.5), in_maxCoord)) +
-                    child.eval(clamp(xy - o + jitter, float2(0.5), in_maxCoord))) * half(wsum);
-                total += 2.0 * wsum;
+            half4 c = child.eval(xy);
+            if (c.a > 0.0039) {
+                c = half4(c.rgb / c.a, 1.0);
             }
-            color = color / half(max(total, 0.0001));
-            if (color.a > 0.0039) {
-                return half4(color.rgb / color.a, 1.0) * half(mw);
-            }
-            return color * half(mw);
+            return c * half(w);
         }
         """
 
-    /** 渐进模糊合成器：多级模糊栈 + 锐利末端沿渐变带线性混合（4 个 child 采样 + 分支）。 */
-    private const val PROGRESSIVE_COMPOSITE_AGS =
+    /** unpremul 收尾 pass：把预乘模糊归一为不透明，0.9.5 Android 栈的基础层用它。 */
+    private const val UNPREMUL_AGS =
         """
-        uniform shader clearChild;
-        uniform shader blur0;
-        uniform shader blur1;
-        uniform shader blur2;
-        uniform float2 in_gradAxis;
-        uniform float2 in_gradBand;
-        uniform float in_curve;
+        uniform shader child;
 
         half4 main(float2 xy) {
-            float p = dot(xy, in_gradAxis);
-            float raw = clamp((p - in_gradBand.x) / (in_gradBand.y - in_gradBand.x), 0.0, 1.0);
-            raw = pow(raw * raw * (3.0 - 2.0 * raw), in_curve);
-            float pos = raw * 3.0;
-            half4 color;
-            if (pos < 1.0) {
-                float f = pos * pos * (3.0 - 2.0 * pos);
-                color = mix(blur0.eval(xy), blur1.eval(xy), f);
-            } else if (pos < 2.0) {
-                float f = pos - 1.0;
-                f = f * f * (3.0 - 2.0 * f);
-                color = mix(blur1.eval(xy), blur2.eval(xy), f);
-            } else {
-                float f = pos - 2.0;
-                f = f * f * (3.0 - 2.0 * f);
-                color = mix(blur2.eval(xy), clearChild.eval(xy), f);
+            half4 c = child.eval(xy);
+            if (c.a > 0.0039) {
+                return half4(c.rgb / c.a, 1.0);
             }
-            if (color.a > 0.0039) {
-                return half4(color.rgb / color.a, 1.0);
-            }
-            return color;
+            return c;
         }
         """
 }

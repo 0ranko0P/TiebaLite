@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.horizontalScroll
@@ -8,18 +10,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,12 +36,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop as kyantLayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop as kyantRememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onNotNull
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.MiuixTabRow
+import com.huanchengfly.tieba.post.ui.miuix.AppSegmentedTabRow
 import com.huanchengfly.tieba.post.workers.NewMessageWorker
 import com.huanchengfly.tieba.post.workers.OKSignWorker
 import kotlinx.collections.immutable.persistentListOf
@@ -64,6 +67,8 @@ fun WorkInfoPage(
     val pagerState = rememberPagerState { workers.size }
     // Feeds the liquid glass fill of the tab row's pills
     val tabBackdrop = rememberMiuixBarBackdrop()
+    // 底栏同款液态玻璃走 Kyant 捕获：只包内容区，顶栏在外面采样。
+    val glassBackdrop = if (isRuntimeShaderSupported()) kyantRememberLayerBackdrop() else null
 
     MyScaffold(
         topBar = {
@@ -74,10 +79,10 @@ fun WorkInfoPage(
                 scrollBehavior = scrollBehavior,
                 backdrop = tabBackdrop
             ) {
-                MiuixTabRow(
+                AppSegmentedTabRow(
                     tabs = workers,
-                    selectedTabIndex = pagerState.currentPage,
-                    onTabSelected = { index ->
+                    selectedIndex = pagerState.currentPage,
+                    onSelect = { index ->
                         coroutineScope.launch { pagerState.animateScrollToPage(index) }
                     },
                     backdrop = tabBackdrop,
@@ -90,7 +95,13 @@ fun WorkInfoPage(
             modifier = Modifier
                 .fillMaxSize()
                 .miuixLayerBackdrop(tabBackdrop)
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
+                .then(
+                    if (glassBackdrop != null) {
+                        Modifier.kyantLayerBackdrop(glassBackdrop)
+                    } else {
+                        Modifier
+                    }
+                ),
             contentPadding = paddingValues,
             beyondViewportPageCount = 1,
             verticalAlignment = Alignment.Top,
@@ -98,6 +109,8 @@ fun WorkInfoPage(
         ) { i ->
             val contentModifier = Modifier
                 .fillMaxSize()
+                .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
 
@@ -144,7 +157,7 @@ private fun WorkInfoItem(
         modifier = modifier,
     ) {
         StrongBox(
-            modifier = Modifier.minimumInteractiveComponentSize(),
+            modifier = Modifier.sizeIn(minWidth = 40.dp, minHeight = 40.dp),
         ) {
             val rotate by animateFloatAsState(targetValue = if (collapse) 180f else 0f)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -157,7 +170,7 @@ private fun WorkInfoItem(
                 if (workInfoData.length > 20) {
                     IconButton(onClick = { collapse = !collapse }) {
                         Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            imageVector = AppIcons.ExpandLess,
                             contentDescription = null,
                             modifier = Modifier.graphicsLayer { rotationZ = rotate }
                         )

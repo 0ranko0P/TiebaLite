@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.video.buttons
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import android.media.MediaCodecInfo.CodecProfileLevel
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
@@ -13,11 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.IconButtonColors
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
@@ -27,11 +25,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.TooltipAnchorPosition
+import top.yukonga.miuix.kmp.basic.TooltipBox
 import androidx.compose.ui.derivedMediaQuery
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.core.util.component1
 import androidx.core.util.component2
 import androidx.media3.common.C
@@ -47,38 +51,35 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.components.media.MediaCache
 import com.huanchengfly.tieba.post.components.media.MediaCache.getBdMediaId
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onCase
-import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
-import com.huanchengfly.tieba.post.ui.widgets.compose.AlertDialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultDialogContentPadding
-import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.CONTROLS_VISIBILITY_TIMEOUT_MS
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.LocalPlayerGestureState
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // Video format and Audio format
 private typealias MediaFormats = Pair<Format, Format?>
 
 /**
- * A Material3 [IconButton][androidx.compose.material3.IconButton] that toggles media format
- * info dialog.
+ * A Miuix [IconButton] that toggles media format info in a [GlassDialog].
  *
  * @param player The [Player] to control.
  * @param modifier The [Modifier] to be applied to the button.
- * @param colors [IconButtonColors] that will be used to resolve the colors used for this icon
- *   button in different states. See [IconButtonDefaults.iconButtonColors].
+ * @param colors Optional background color for the Miuix button. Disabled buttons use the same
+ *   color at reduced opacity.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun MediaFormatsButton(
     player: Player?,
     modifier: Modifier = Modifier,
-    colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
+    colors: Color? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val gestureState = LocalPlayerGestureState.current
@@ -87,24 +88,44 @@ fun MediaFormatsButton(
     var mediaFormats by remember { mutableStateOf<MediaFormats?>(null) }
     var mediaSize by remember { mutableLongStateOf(-1) }
 
-    ActionItem(
-        icon = MiuixIcons.Info,
-        modifier = modifier,
-        contentDescription = stringResource(R.string.title_media_info),
-        colors = colors,
-        enabled = state.isEnabled && gestureState?.isEnabled ?: true,
-        onClick = {
-            val item = player?.currentMediaItem?.localConfiguration?.uri
-            if (item != null && mediaSize == -1L) {
-                coroutineScope.launch {
-                    mediaSize = MediaCache.getContentLength(item.getBdMediaId(), item.toString())
-                }
+    val enabled = state.isEnabled && (gestureState?.isEnabled ?: true)
+    val contentColor = if (enabled) LocalContentColor.current else MiuixTheme.colorScheme.disabledOnSurface
+    val backgroundColor = colors?.let { color ->
+        color.copy(alpha = if (enabled) color.alpha else color.alpha * 0.38f)
+    } ?: Color.Unspecified
+    val contentDescription = stringResource(R.string.title_media_info)
+
+    CompositionLocalProvider(LocalContentColor provides contentColor) {
+        TooltipBox(
+            text = contentDescription,
+            positioning = TooltipAnchorPosition.Above,
+            enabled = enabled,
+        ) {
+            IconButton(
+                onClick = {
+                    val item = player?.currentMediaItem?.localConfiguration?.uri
+                    if (item != null && mediaSize == -1L) {
+                        coroutineScope.launch {
+                            mediaSize = MediaCache.getContentLength(item.getBdMediaId(), item.toString())
+                        }
+                    }
+                    mediaFormats = state.getMediaFormats()
+                    dialogState.show = mediaFormats != null
+                    gestureState?.showControls(autoHide = !dialogState.show)
+                },
+                modifier = modifier,
+                enabled = enabled,
+                backgroundColor = backgroundColor,
+                minWidth = 48.dp,
+                minHeight = 48.dp,
+            ) {
+                Icon(
+                    imageVector = AppIcons.Info,
+                    contentDescription = contentDescription,
+                )
             }
-            mediaFormats = state.getMediaFormats()
-            dialogState.show = mediaFormats != null
-            gestureState?.showControls(autoHide = !dialogState.show)
         }
-    )
+    }
 
     mediaFormats?.let {
         MediaFormatDialog(
@@ -128,14 +149,12 @@ private fun MediaFormatDialog(
     dialogState: DialogState = rememberDialogState(),
     onDismiss: (() -> Unit)? = null,
 ) {
-    AlertDialog(
+    GlassDialog(
         modifier = modifier,
-        dialogState = dialogState,
-        dialogProperties = AnyPopDialogProperties(direction = DirectionState.CENTER),
-        onDismiss = onDismiss,
-        buttons = {
-            DialogNegativeButton(text = stringResource(R.string.btn_close))
-        }
+        show = dialogState.show,
+        onDismissRequest = { dialogState.show = false },
+        onDismissFinished = onDismiss,
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
     ) {
         val context = LocalContext.current
         val isWindowHeightCompact by derivedMediaQuery {
@@ -170,17 +189,21 @@ private fun MediaFormatDialog(
 
         val infoListContent = remember {
             movableContentOf<String, List<Pair<Int, String>>> { title, info ->
-                Text(
+                MiuixText(
                     text = title,
                     modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleMedium
+                    color = MiuixTheme.colorScheme.primary,
+                    style = MiuixTheme.textStyles.subtitle,
                 )
 
                 info.fastForEach { (labelRes, value) ->
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(text = stringResource(labelRes), modifier = Modifier.widthIn(min = 96.dp))
-                        Text(text = value)
+                        MiuixText(
+                            text = stringResource(labelRes),
+                            modifier = Modifier.widthIn(min = 96.dp),
+                            style = MiuixTheme.textStyles.body1,
+                        )
+                        MiuixText(text = value, style = MiuixTheme.textStyles.body1)
                     }
                 }
             }
@@ -188,9 +211,8 @@ private fun MediaFormatDialog(
 
         Column(
             modifier = Modifier
-                .padding(horizontal = DefaultDialogContentPadding + 16.dp)
                 .onCase(isWindowHeightCompact) {
-                    fillMaxHeight().verticalScroll(rememberScrollState())
+                    fillMaxHeight().overScrollVertical().verticalScroll(rememberScrollState())
                 },
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -199,6 +221,23 @@ private fun MediaFormatDialog(
             if (audioInfos != null) {
                 Spacer(modifier = Modifier.height(6.dp))
                 infoListContent(stringResource(R.string.desc_audio), audioInfos)
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GlassDialogButton(
+                onClick = { dialogState.show = false },
+                modifier = Modifier.weight(1f),
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.btn_close),
+                    style = MiuixTheme.textStyles.button,
+                )
             }
         }
     }

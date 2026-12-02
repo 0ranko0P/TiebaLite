@@ -12,6 +12,8 @@ import com.huanchengfly.tieba.post.models.database.dao.AccountDao
 import com.huanchengfly.tieba.post.models.database.dao.BlockDao
 import com.huanchengfly.tieba.post.models.database.dao.DraftDao
 import com.huanchengfly.tieba.post.models.database.dao.ForumHistoryDao
+import com.huanchengfly.tieba.post.models.database.dao.ImMessageDao
+import com.huanchengfly.tieba.post.models.database.dao.ImSessionDao
 import com.huanchengfly.tieba.post.models.database.dao.LikedForumDao
 import com.huanchengfly.tieba.post.models.database.dao.SearchDao
 import com.huanchengfly.tieba.post.models.database.dao.SearchPostDao
@@ -37,12 +39,15 @@ import java.util.concurrent.TimeUnit
         TopForum::class,
         Timestamp::class,
         UserProfile::class,
+        ImSession::class,
+        ImMessage::class,
     ],
-    version = 4,
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = Migrations.Migration_1_2::class),
         AutoMigration(from = 2, to = 3, spec = Migrations.Migration_2_3::class),
         AutoMigration(from = 3, to = 4, spec = Migrations.Migration_3_4::class),
+        AutoMigration(from = 4, to = 5),
     ]
 )
 abstract class TbLiteDatabase : RoomDatabase() {
@@ -56,6 +61,10 @@ abstract class TbLiteDatabase : RoomDatabase() {
     abstract fun forumHistoryDao(): ForumHistoryDao
 
     abstract fun likedForumDao(): LikedForumDao
+
+    abstract fun imMessageDao(): ImMessageDao
+
+    abstract fun imSessionDao(): ImSessionDao
 
     abstract fun searchDao(): SearchDao
 

@@ -1,10 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.forum.rule
 
 import androidx.compose.runtime.Immutable
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.repository.ForumRepository
 import com.huanchengfly.tieba.post.ui.models.forum.ForumRule
@@ -16,7 +14,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 
 @Immutable
 class ForumRuleDetailUiState(
@@ -25,13 +25,17 @@ class ForumRuleDetailUiState(
     val data: ForumRule? = null
 ): UiState
 
-@HiltViewModel
-class ForumRuleDetailViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+@HiltViewModel(assistedFactory = ForumRuleDetailViewModel.Factory::class)
+class ForumRuleDetailViewModel @AssistedInject constructor(
+    @Assisted private val param: Destination.ForumRuleDetail,
     private val forumRepo: ForumRepository
 ) : ViewModel() {
+    val forumId: Long = param.forumId
 
-    val forumId: Long = savedStateHandle.toRoute<Destination.ForumRuleDetail>().forumId
+    @AssistedFactory
+    interface Factory {
+        fun create(param: Destination.ForumRuleDetail): ForumRuleDetailViewModel
+    }
 
     private val _uiState = MutableStateFlow(ForumRuleDetailUiState(isLoading = true))
     val uiState: StateFlow<ForumRuleDetailUiState> = _uiState.asStateFlow()
@@ -60,4 +64,3 @@ class ForumRuleDetailViewModel @Inject constructor(
         }
     }
 }
-

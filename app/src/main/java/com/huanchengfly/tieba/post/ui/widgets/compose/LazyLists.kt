@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.packInts
 import androidx.compose.ui.util.unpackInt1
@@ -46,7 +47,8 @@ fun MyLazyColumn(
     }
 
     LazyColumn(
-        modifier = modifier,
+        // miuix 规范：超出边界弹簧位移与回弹（官方 pageScrollModifiers 同款）
+        modifier = modifier.overScrollVertical(),
         state = state,
         contentPadding = contentPadding,
         reverseLayout = reverseLayout,
@@ -63,6 +65,7 @@ fun MyLazyVerticalGrid(
     columns: GridCells,
     modifier: Modifier = Modifier,
     state: LazyGridState = rememberLazyGridState(),
+    onOverscrollOffsetChanged: ((Float) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     reverseLayout: Boolean = false,
     verticalArrangement: Arrangement.Vertical =
@@ -78,7 +81,11 @@ fun MyLazyVerticalGrid(
 
     LazyVerticalGrid(
         columns = columns,
-        modifier = modifier,
+        // Official order: overscroll outside nestedScroll so the top bar receives both the
+        // damped displacement and the ordinary scroll events during drag and spring rebound.
+        modifier = Modifier
+            .overScrollVertical(onOffsetChanged = onOverscrollOffsetChanged)
+            .then(modifier),
         state = state,
         contentPadding = contentPadding,
         reverseLayout = reverseLayout,

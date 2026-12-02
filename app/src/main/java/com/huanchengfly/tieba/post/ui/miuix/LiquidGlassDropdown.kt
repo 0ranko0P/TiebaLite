@@ -1,181 +1,95 @@
 package com.huanchengfly.tieba.post.ui.miuix
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import kotlin.math.ln
+import kotlin.math.sqrt
 import top.yukonga.miuix.kmp.basic.BasicComponentColors
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
-import top.yukonga.miuix.kmp.basic.DropdownColors
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.DropdownPanelDragSelectState
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.ListPopupColumn
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.PopupPositionProvider
-import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.blur
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.DropdownEntriesPopupContent
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.LocalLiquidGlassPopupBackdrop
-import com.huanchengfly.tieba.post.ui.miuix.liquidglass.OverlayListPopup
-import com.kyant.backdrop.Backdrop
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassMotion
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 
 /**
- * The page layer the liquid-glass dropdowns sample.
+ * The page layer the official miuix-glass dropdowns ([GlassDropdownPreference], the
+ * `GlassTransformPopup` menus behind `ClickMenu`/`LongClickMenu`) sample.
  *
- * Provided by `MyScaffold` for every page, and by the two scaffolds that host a dropdown directly
- * (`MiuixSettingsScaffold`, the theme page) from the capture they already run for their top bar.
+ * Provided by `MyScaffold` as a composite of the content capture and the top-bar capture (the
+ * panel drops from the toolbar, so the strip under the bar must show the bar's own pixels instead
+ * of a transparent gap), and by the scaffolds that host a dropdown directly (`MiuixSettingsScaffold`,
+ * the theme page) from the capture they already run for their top bar.
  *
- * **Placement rule — the capture must never contain the popup.** An `OverlayListPopup` renders in
- * the `Scaffold`'s *popup layer*, which is drawn outside the `Scaffold`'s `content`. So the capture
- * has to sit inside `content`: `MyScaffold` puts it there. Wrapping the whole app instead (e.g.
- * around the `NavHost`) also records the open popup, and since the panel is an opaque
- * `surfaceContainer` the sheet then blurs *itself* — the panel washes out to flat white and the lit
- * edge disappears against its own background. That is the bug this placement rule exists to
- * prevent.
+ * **Placement rule — the capture must never contain the popup.** The popup renders in the
+ * `Scaffold`'s *popup layer*, drawn outside `content`, so the capture sits inside `content`.
+ * Wrapping the whole app instead (e.g. around the `NavHost`) would also record the open popup,
+ * and the opaque panel would then blur *itself* — washed-out flat fill, no highlight.
  *
- * Null when the device cannot render shader-backed blur (RuntimeShader needs API 33).
+ * Null when the device cannot render shader-backed blur (RuntimeShader needs API 33); the glass
+ * components then draw their opaque [GlassPopupVisuals.containerColor] fill and keep stroke and
+ * shadow — that is their built-in fallback, no app-side flat variant is needed.
+ */
+val LocalLiquidGlassPopupBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+/**
+ * The miuix content capture (`[rememberMiuixBarBackdrop]`) a page's collapsing top bar samples.
+ *
+ * Provided by `MyScaffold` around the whole Scaffold — the popup layer is a sibling of the
+ * content, so dropdowns composed in the topBar slot can read it too. Pure top-bar-blur concern;
+ * the dropdowns sample [LocalLiquidGlassPopupBackdrop] instead.
  */
 val LocalLiquidGlassBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
-
 /**
- * Item colours for a dropdown that sits on a liquid-glass sheet. Internal so the dislike reason
- * menu can reuse the same fully transparent rows on its own glass panel.
+ * How long a dismissed popup must stay composed so its official exit motion can finish.
  *
- * miuix's default `containerColor` is an opaque `surfaceContainer`. This follows the reference
- * project (hyper_schedule), which always pairs its liquid-glass panels with
- * `DropdownDefaults.dropdownColors(containerColor = Color.Transparent, selectedContainerColor =
- * Color.Transparent)`: the panel surface belongs to the glass material layer alone, so that the
- * sampled (and blurred) page stays the only thing tinting the sheet. Any alpha here would sit on
- * top of the blur and wash it out again.
- *
- * The readable fallback for the cases where no backdrop is available (API < 33, or a page that
- * provides none) lives in `PopupMaterialLayer`, which paints `backgroundColor` itself in that case.
+ * Derived from the slowest official popup exit spring ([GlassMotion.transformCenter] leaving,
+ * response 0.4s) instead of a hand-picked number. `folmeSpring` derives stiffness as
+ * `(2π / response)²`, so the envelope decays as `exp(-ζ·√stiffness·t)`; solving that for the
+ * spec's own visible threshold gives the settle time. One extra frame covers the frame in which
+ * the spring is observed to have settled.
  */
-@Composable
-internal fun liquidGlassDropdownColors(): DropdownColors {
-    val default = DropdownDefaults.dropdownColors()
-    return default.copy(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        selectedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-    )
-}
-
-
-/**
- * A Miuix list popup whose panel is a liquid-glass sheet sampling [liquidGlassBackdrop].
- *
- * Built on the public [OverlayListPopup] shell, so positioning, dismissal, back handling and the
- * enter/exit reveal animation are all miuix's own; only the panel content is ours. The rows are
- * miuix's [DropdownImpl], so the selected check, padding and typography match the stock dropdown —
- * including the popup-global first/last row padding, which miuix computes because group boundaries
- * must fall back to the middle padding.
- */
-/**
- * Compensation added to the trigger's measured size when the popup's collapsed box is placed on
- * it. The row is measured at its text and chevron only, while the box it grows out of has to cover
- * the padding around them; the values are the reference app's `DefaultCollapseExtra`.
- */
-private val LiquidGlassCollapseExtra = DpSize(14.dp, 10.dp)
-
-@Composable
-fun LiquidGlassDropdownPopup(
-    entries: List<DropdownEntry>,
-    show: Boolean,
-    onDismiss: () -> Unit,
-    onDismissFinished: () -> Unit,
-    maxHeight: Dp?,
-    dropdownColors: DropdownColors,
-    liquidGlassBackdrop: Backdrop?,
-    renderInRootScaffold: Boolean = true,
-    collapseOnSelection: Boolean = entries.size <= 1,
-    collapseSize: IntSize? = null,
-) {
-    val hapticFeedback = LocalHapticFeedback.current
-    val currentEntries by rememberUpdatedState(entries)
-    val currentCollapseOnSelection by rememberUpdatedState(collapseOnSelection)
-    val currentOnDismiss by rememberUpdatedState(onDismiss)
-    val currentHapticFeedback by rememberUpdatedState(hapticFeedback)
-    // 跟手滑选：与其它页面的下拉（[LiquidGlassDropdownMenu]）同一套状态与手势。
-    // executesTapAction 必须为 false —— 行是 miuix 的 DropdownImpl，自带 clickable，
-    // 纯点击交给它，面板手势只在真的拖动时接管（否则一次点击会被两边各执行一遍）。
-    val dragSelectState = remember { DropdownPanelDragSelectState() }
-    dragSelectState.executesTapAction = false
-    val onItemClicked: (entryIdx: Int, itemIdx: Int) -> Unit = remember {
-        { entryIdx, itemIdx ->
-            currentHapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
-            currentEntries.getOrNull(entryIdx)?.items?.getOrNull(itemIdx)?.onClick?.invoke()
-            if (currentCollapseOnSelection) {
-                currentOnDismiss()
-            }
-        }
-    }
-
-
-    OverlayListPopup(
-        show = show,
-        liquidGlassBackdrop = liquidGlassBackdrop,
-        alignment = PopupPositionProvider.Align.End,
-        onDismissRequest = onDismiss,
-        onDismissFinished = onDismissFinished,
-        maxHeight = maxHeight,
-        // 下拉不改背景亮度：参考实现的下拉也是直接浮在页面上，压暗整页会让设置项内容看不清。
-        enableWindowDim = false,
-        renderInRootScaffold = renderInRootScaffold,
-        // The panel grows out of the trigger's own box, so it reads as opening from it instead of
-        // fading a finished panel in over it.
-        collapseSize = collapseSize,
-        collapseExtra = LiquidGlassCollapseExtra,
-        dragSelectState = dragSelectState,
-    ) {
-        // onFitsOnScreen 必须写在前面：content 是尾随 lambda，放后面就绑不上了
-        ListPopupColumn(
-            onFitsOnScreen = { dragSelectState.fitsOnScreen = it },
-        ) {
-            // 与参考 OverlayDropdownPopup(entries) 完全相同的行渲染：
-            // DropdownEntriesPopupContent 就是参考从 miuix 0.9.4 vendor 出来的那一份。
-            DropdownEntriesPopupContent(
-                entries = entries,
-                dropdownColors = dropdownColors,
-                onItemClick = onItemClicked,
-            )
-        }
-    }
+val GlassPopupExitKeepAliveMs: Long = run {
+    val spec = GlassMotion.transformCenter(entering = false)
+    val damping = spec.dampingRatio
+    val omega = sqrt(spec.stiffness)
+    // Falls back to the framework's default displacement threshold when the spec leaves it unset.
+    val epsilon = spec.visibilityThreshold ?: 0.01f
+    ((-ln(epsilon) / (damping * omega)) * 1000f).toLong() + 16L
 }
 
 /**
- * A dropdown preference whose options open on a liquid-glass sheet instead of miuix's opaque popup
- * panel.
+ * A dropdown preference row whose options open on the official miuix-glass panel
+ * ([GlassDropdownPreference]) — HyperOS container-transform motion, glass material, haptics and
+ * value anchoring are all the library's own.
  *
- * The row is a faithful copy of miuix's `OverlayDropdownPreference` (`BasicComponent` + trailing
- * selected value + chevron), because that component hosts its popup internally and exposes no hook
- * for the panel's background. Everything the row does — haptics, hold-down state, enabled handling,
- * value display — behaves exactly like the stock one.
+ * The [items] overload is a straight delegation; the [DropdownEntry] overloads below adapt the
+ * project's richer item shape (selected flag + per-item callback + leading icon) onto the
+ * library's index-based contract: the selected item maps to [GlassDropdownPreference.selectedIndex]
+ * and each row routes its tap back to the original [top.yukonga.miuix.kmp.basic.DropdownItem.onClick].
  *
- * @param liquidGlassBackdrop the page layer the glass samples (a Kyant layer); defaults to the
+ * @param liquidGlassBackdrop the page layer the glass samples (a miuix [Backdrop]); defaults to
+ *   [LocalLiquidGlassPopupBackdrop].
  */
 @Composable
 fun LiquidGlassDropdownPreference(
@@ -186,7 +100,6 @@ fun LiquidGlassDropdownPreference(
     titleColor: BasicComponentColors = BasicComponentDefaults.titleColor(),
     summary: String? = null,
     summaryColor: BasicComponentColors = BasicComponentDefaults.summaryColor(),
-    dropdownColors: DropdownColors = liquidGlassDropdownColors(),
     startAction: @Composable (() -> Unit)? = null,
     bottomAction: (@Composable () -> Unit)? = null,
     insideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
@@ -198,38 +111,31 @@ fun LiquidGlassDropdownPreference(
     onExpandedChange: ((Boolean) -> Unit)? = null,
     onSelectedIndexChange: ((Int) -> Unit)? = null,
 ) {
-    val entry = remember(items, selectedIndex, onSelectedIndexChange) {
-        DropdownEntry(
-            items = items.mapIndexed { index, item ->
-                DropdownItem(
-                    text = item,
-                    selected = index == selectedIndex,
-                    onClick = { onSelectedIndexChange?.invoke(index) },
-                )
-            },
-        )
-    }
-    LiquidGlassDropdownPreference(
-        entry = entry,
+    GlassDropdownPreference(
+        onSelectedIndexChange = { index -> onSelectedIndexChange?.invoke(index) },
+        items = items,
+        selectedIndex = selectedIndex,
         title = title,
+        backdrop = liquidGlassBackdrop,
         modifier = modifier,
-        titleColor = titleColor,
-        summary = summary,
-        summaryColor = summaryColor,
-        dropdownColors = dropdownColors,
-        startAction = startAction,
-        bottomAction = bottomAction,
-        insideMargin = insideMargin,
-        maxHeight = maxHeight,
         enabled = enabled,
         showValue = showValue,
         renderInRootScaffold = renderInRootScaffold,
-liquidGlassBackdrop = liquidGlassBackdrop,
+        titleColor = titleColor,
+        summary = summary,
+        summaryColor = summaryColor,
+        startAction = startAction,
+        bottomAction = bottomAction,
+        insideMargin = insideMargin,
+        sizing = maxHeight?.let { GlassPopupSizing(maxHeight = it) } ?: GlassPopupSizing(),
         onExpandedChange = onExpandedChange,
     )
 }
 
-/** Entry overload, mirroring miuix's `OverlayDropdownPreference(entry = ...)` single-group form. */
+/**
+ * Entry overload, mirroring the previous `OverlayDropdownPreference(entry = ...)` single-group
+ * form — see [LiquidGlassDropdownPreference] (entries) for the adaptation notes.
+ */
 @Composable
 fun LiquidGlassDropdownPreference(
     entry: DropdownEntry,
@@ -238,7 +144,6 @@ fun LiquidGlassDropdownPreference(
     titleColor: BasicComponentColors = BasicComponentDefaults.titleColor(),
     summary: String? = null,
     summaryColor: BasicComponentColors = BasicComponentDefaults.summaryColor(),
-    dropdownColors: DropdownColors = liquidGlassDropdownColors(),
     startAction: @Composable (() -> Unit)? = null,
     bottomAction: (@Composable () -> Unit)? = null,
     insideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
@@ -257,7 +162,6 @@ fun LiquidGlassDropdownPreference(
         titleColor = titleColor,
         summary = summary,
         summaryColor = summaryColor,
-        dropdownColors = dropdownColors,
         startAction = startAction,
         bottomAction = bottomAction,
         insideMargin = insideMargin,
@@ -265,16 +169,17 @@ fun LiquidGlassDropdownPreference(
         enabled = enabled,
         showValue = showValue,
         renderInRootScaffold = renderInRootScaffold,
-liquidGlassBackdrop = liquidGlassBackdrop,
+        liquidGlassBackdrop = liquidGlassBackdrop,
         collapseOnSelection = collapseOnSelection,
         onExpandedChange = onExpandedChange,
     )
 }
 
 /**
- * Entry-group overload, mirroring miuix's `OverlayDropdownPreference(entries = ...)`: several
- * [DropdownEntry] groups render as separate sections and the trailing value joins every selected
- * label.
+ * Entry-group overload. The groups are flattened onto the official index-based preference: the
+ * selected item becomes [GlassDropdownPreference.selectedIndex], and row taps route back to the
+ * matching [top.yukonga.miuix.kmp.basic.DropdownItem.onClick] (wrapped with
+ * [collapseOnSelection], which previously was the panel's own dismissal rule).
  */
 @Composable
 fun LiquidGlassDropdownPreference(
@@ -284,7 +189,6 @@ fun LiquidGlassDropdownPreference(
     titleColor: BasicComponentColors = BasicComponentDefaults.titleColor(),
     summary: String? = null,
     summaryColor: BasicComponentColors = BasicComponentDefaults.summaryColor(),
-    dropdownColors: DropdownColors = liquidGlassDropdownColors(),
     startAction: @Composable (() -> Unit)? = null,
     bottomAction: (@Composable () -> Unit)? = null,
     insideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
@@ -296,99 +200,93 @@ fun LiquidGlassDropdownPreference(
     collapseOnSelection: Boolean = entries.size <= 1,
     onExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isDropdownExpanded = remember { mutableStateOf(false) }
-    val isHoldDown = remember { mutableStateOf(false) }
-    val hapticFeedback = LocalHapticFeedback.current
-    val currentHapticFeedback by rememberUpdatedState(hapticFeedback)
-    val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
-    val setExpanded: (Boolean) -> Unit = remember {
-        { expanded ->
-            if (isDropdownExpanded.value != expanded) {
-                isDropdownExpanded.value = expanded
-                currentOnExpandedChange?.invoke(expanded)
-            }
-        }
+    val flatItems = remember(entries) { entries.flatMap { it.items } }
+    val selectedIndex = remember(flatItems) {
+        flatItems.indexOfFirst { it.selected }.takeIf { it >= 0 } ?: 0
     }
-
-    // Measured size of the trailing value + chevron; the popup's collapsed box is exactly this
-    // box, so the panel appears to grow out of the row's own contents.
-    var triggerSize by remember { mutableStateOf(IntSize.Zero) }
-
-    val nonEmptyEntries = entries.filter { it.items.isNotEmpty() }
-    val hasEntries = nonEmptyEntries.isNotEmpty()
-    val actualEnabled = enabled && hasEntries
-
-    val actionColor = if (actualEnabled) {
-        MiuixTheme.colorScheme.onSurfaceVariantActions
-    } else {
-        MiuixTheme.colorScheme.disabledOnSecondaryVariant
-    }
-
-    val handleClick = remember(actualEnabled) {
-        {
-            if (actualEnabled) {
-                setExpanded(!isDropdownExpanded.value)
-                if (isDropdownExpanded.value) {
-                    isHoldDown.value = true
-                    currentHapticFeedback.performHapticFeedback(HapticFeedbackType.ContextClick)
-                }
-            }
-        }
-    }
-
-    BasicComponent(
-        modifier = modifier,
-        interactionSource = interactionSource,
-        insideMargin = insideMargin,
+    GlassDropdownPreference(
+        onSelectedIndexChange = { index ->
+            // Official GlassDropdownPreference always dismisses the panel after a selection, so
+            // collapseOnSelection no longer gates anything — the stored callback just runs.
+            flatItems.getOrNull(index)?.onClick?.invoke()
+        },
+        items = flatItems.map { it.text },
+        selectedIndex = selectedIndex,
         title = title,
+        backdrop = liquidGlassBackdrop,
+        modifier = modifier,
+        enabled = enabled && entries.all { it.enabled },
+        showValue = showValue,
+        renderInRootScaffold = renderInRootScaffold,
         titleColor = titleColor,
         summary = summary,
         summaryColor = summaryColor,
         startAction = startAction,
-        endActions = {
-            val selectedValueText = nonEmptyEntries
-                .asSequence()
-                .flatMap { group -> group.items }
-                .filter { it.selected }
-                .map { it.text }
-                .filter { it.isNotBlank() }
-                .joinToString("\n")
-                .ifBlank { null }
-            Row(
-                modifier = Modifier.onSizeChanged { triggerSize = it },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (showValue && hasEntries && !selectedValueText.isNullOrBlank()) {
-                    Text(
-                        text = selectedValueText,
-                        modifier = Modifier.padding(end = 8.dp),
-                        fontSize = MiuixTheme.textStyles.body2.fontSize,
-                        color = actionColor,
-                        textAlign = TextAlign.End,
-                    )
-                }
-                DropdownArrowEndAction(actionColor = actionColor)
-            }
-            if (hasEntries) {
-                LiquidGlassDropdownPopup(
-                    entries = nonEmptyEntries,
-                    show = isDropdownExpanded.value,
-                    onDismiss = { setExpanded(false) },
-                    onDismissFinished = { isHoldDown.value = false },
-                    maxHeight = maxHeight,
-                    dropdownColors = dropdownColors,
-liquidGlassBackdrop = liquidGlassBackdrop,
-                    renderInRootScaffold = renderInRootScaffold,
-                    collapseOnSelection = collapseOnSelection,
-                    collapseSize = triggerSize,
-                )
-            }
-        },
         bottomAction = bottomAction,
-        onClick = handleClick,
-        role = Role.DropdownList,
-        holdDownState = isHoldDown.value,
-        enabled = actualEnabled,
+        insideMargin = insideMargin,
+        sizing = maxHeight?.let { GlassPopupSizing(maxHeight = it) } ?: GlassPopupSizing(),
+        onExpandedChange = onExpandedChange,
     )
+}
+
+/**
+ * 官方 root-Box 弹层宿主（example GlassPage 的构成）：玻璃弹层作为 Scaffold 的兄弟节点画在
+ * 整页之上、捕获层之外，动画只有 glass 自己的 container-transform，没有 PopupEntry 的
+ * 遮罩/进出场包装层（那层会和 glass 内部 transition 冲突）。
+ */
+@androidx.compose.runtime.Stable
+class GlassPopupEntry {
+    var content by mutableStateOf<@Composable () -> Unit>({})
+}
+
+@androidx.compose.runtime.Stable
+class GlassPopupHostState {
+    val entries = mutableStateListOf<GlassPopupEntry>()
+}
+
+val LocalGlassPopupHost = staticCompositionLocalOf<GlassPopupHostState?> { null }
+
+@Composable
+fun GlassPopupHostOverlay(state: GlassPopupHostState, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxSize()) {
+        for (entry in state.entries) {
+            key(entry) { entry.content() }
+        }
+    }
+}
+
+/**
+ * 把玻璃弹层挂到 [LocalGlassPopupHost]（MyScaffold 根部覆盖层）；没有宿主的页面退回
+ * PopupLayout。
+ *
+ * 宿主路径下弹层**常驻挂载**（官方契约：keep composed through exit）：updateTransition
+ * 初值等于首帧 targetState，若打开时才挂载（首帧 show=true）开场 transform 会被跳过。
+ * 空闲时 glass 组件自己提前 return，宿主无遮罩，不吞触摸。
+ */
+@Composable
+fun GlassPopupPortal(visible: androidx.compose.runtime.MutableState<Boolean>, content: @Composable () -> Unit) {
+    val host = LocalGlassPopupHost.current
+    if (host == null) {
+        PopupLayout(
+            visible = visible,
+            enableWindowDim = false,
+            enableBackHandler = false,
+            enterTransition = EnterTransition.None,
+            exitTransition = ExitTransition.None,
+            content = content,
+        )
+        return
+    }
+    val entry = remember { GlassPopupEntry() }
+    val latestContent by rememberUpdatedState(content)
+    SideEffect { entry.content = { latestContent() } }
+    // Mirror the fallback branch: only publish the entry while the caller reports it mounted.
+    // The caller keeps `visible` true for [GlassPopupExitKeepAliveMs] after the popup closes, so
+    // the official exit motion still runs; once it settles the entry is withdrawn and the popup
+    // stops being composed instead of lingering for the lifetime of the page.
+    val mounted = visible.value
+    DisposableEffect(entry, mounted) {
+        if (mounted) host.entries.add(entry)
+        onDispose { host.entries.remove(entry) }
+    }
 }

@@ -5,6 +5,7 @@ import com.huanchengfly.tieba.post.api.models.protos.GeneralTabList.GeneralTabLi
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
 import com.huanchengfly.tieba.post.api.models.protos.addPollPost.AddPollPostReponse
 import com.huanchengfly.tieba.post.api.models.protos.addThread.AddThreadResponse
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumRecommend.ForumRecommendResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumRuleDetail.ForumRuleDetailResponse
@@ -711,6 +712,15 @@ interface ITiebaApi {
     fun agreeMe(
         page: Int = 1
     ): Call<MessageListBean>
+
+    /**
+     * 赞我的消息列表（Protobuf）
+     *
+     * 与 Oolong 的 /c/u/feed/agreeme?cmd=309593 一致，读取 agree_list。
+     *
+     * @param after 上一条点赞消息的 ID；首页传 0
+     */
+    fun agreeMeFlow(after: Long = 0): Flow<AgreeMeResponse>
 
     /**
      * 贴页面

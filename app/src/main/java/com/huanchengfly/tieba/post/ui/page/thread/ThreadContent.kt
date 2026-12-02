@@ -1,14 +1,22 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,22 +28,17 @@ import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AlignVerticalTop
-import androidx.compose.material.icons.rounded.Poll
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.sharp.AccessTime
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.verticalScroll
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -44,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +55,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
@@ -67,20 +73,24 @@ import com.huanchengfly.tieba.post.navigateDebounced
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.PbContentRenderList
 import com.huanchengfly.tieba.post.ui.widgets.compose.PbContentText
-import com.huanchengfly.tieba.post.ui.common.theme.compose.clickableNoIndication
+import com.huanchengfly.tieba.post.ui.common.LocalAnimatedVisibilityScope
+import com.huanchengfly.tieba.post.ui.common.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onNotNull
 import com.huanchengfly.tieba.post.ui.miuix.SquircleCornerRadius
 import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
 import com.huanchengfly.tieba.post.ui.models.PostData
+import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.models.SubPostItemData
 import com.huanchengfly.tieba.post.ui.models.ThreadPollInfo
 import com.huanchengfly.tieba.post.ui.page.Destination.CopyText
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
 import com.huanchengfly.tieba.post.ui.page.Destination.UserProfile
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
+import com.huanchengfly.tieba.post.ui.page.LocalThreadOpener
 import com.huanchengfly.tieba.post.ui.page.subposts.PostLikeButton
+import com.huanchengfly.tieba.post.LocalHabitSettings
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
+import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.plus
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListItemCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
@@ -95,6 +105,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.DefaultEmptyScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.MiuixLoadingIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreenScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.stickyHeaderBackground
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
@@ -102,11 +113,18 @@ import com.huanchengfly.tieba.post.utils.TiebaUtil
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import kotlin.time.Instant
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
 
 sealed class Type(val key: String) {
     object FirstPost: Type("FirstPost")
@@ -157,9 +175,9 @@ private fun PollOption(
     ) {
         AnimatedVisibility(polled) {
             Icon(
-                imageVector = MiuixIcons.Basic.Check,
+                imageVector = AppIcons.Ok,
                 contentDescription = null,
-                modifier = Modifier.padding(end = ButtonDefaults.IconSpacing).size(14.dp),
+                modifier = Modifier.padding(end = 8.dp).size(14.dp),
                 tint = colorScheme.onPrimaryContainer
             )
         }
@@ -256,7 +274,7 @@ private fun ThreadPoll(modifier: Modifier = Modifier, info: ThreadPollInfo, onPu
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Sharp.AccessTime, null, modifier = Modifier.size(14.dp))
+                        Icon(AppIcons.ClockOutline, null, modifier = Modifier.size(14.dp))
 
                         Text(
                             text = stringResource(R.string.text_poll_end_time, endTime),
@@ -275,16 +293,18 @@ private fun ThreadPoll(modifier: Modifier = Modifier, info: ThreadPollInfo, onPu
                         onClick = { onPull(polledIds.toList()) },
                         modifier = Modifier.padding(top = 8.dp),
                         enabled = !info.isLoading,
-                        border = ButtonDefaults.outlinedButtonBorder(enabled = true),
                         icon = {
                             if (info.isLoading) {
                                 CircularProgressIndicator()
                             } else {
-                                Icon(Icons.Rounded.Poll, contentDescription = null)
+                                Icon(AppIcons.DigitalStatistics, contentDescription = null)
                             }
                         },
                     ) {
-                        Text(text = stringResource(id = R.string.text_poll_title))
+                        Text(
+                            text = stringResource(id = R.string.text_poll_title),
+                            style = MiuixTheme.textStyles.button,
+                        )
                     }
                 }
             }
@@ -299,15 +319,17 @@ fun StateScreenScope.ThreadContent(
     lazyListState: LazyListState,
     contentPadding: PaddingValues = PaddingNone,
     topAppBarScrollBehavior: ScrollBehavior,
-    useStickyHeader: Boolean // Bug: StickyHeader doesn't respect content padding
+    useStickyHeader: Boolean, // Bug: StickyHeader doesn't respect content padding
+    previewThread: ThreadItem? = null,
 ) {
-    val navigator = LocalNavController.current
+    val navigator = currentAppNavigator
+    val openThread = LocalThreadOpener.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val collectPid = state.thread?.collectMarkPid ?: -1
-    val latestPosts = state.latestPosts
     val isLoadingMore = state.isLoadingMore
     val hasMore = state.pageData.hasMore
     val localUid = state.user?.id
+    val screenScope = this
 
     val onSwipeUpRefresh: (() -> Unit)? = viewModel::requestLoadLatestPosts.takeIf {
         state.data.isNotEmpty() && state.sortType == ThreadSortType.BY_ASC
@@ -340,93 +362,362 @@ fun StateScreenScope.ThreadContent(
             }
         ) {
             item(key = Type.FirstPost.key, contentType = Type.FirstPost) {
-                val firstPost = state.firstPost ?: return@item
+                val firstPost = state.firstPost
+                val transitionActive = LocalSharedTransitionScope.current?.isTransitionActive == true
                 Column(
                     // Same rhythm as the list itself: 12dp between cards. The gutter already comes
                     // from the list's contentPadding, so these cards must NOT inset themselves again.
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    PostCardItem(viewModel, firstPost, localUid, collectPid)
-
-                    state.thread?.originThreadInfo?.let { info ->
-                        OriginThreadCard(originThreadInfo = info) {
-                            val threadId = info.item.tid.toLong()
-                            navigator.navigateDebounced(route = Thread(threadId, forumId = info.get { fid }))
+                    if (previewThread == null) {
+                        firstPost?.let { post ->
+                            PostCardItem(
+                                viewModel = viewModel,
+                                post = post,
+                                localUid = localUid,
+                                collectPid = collectPid,
+                                sharedCardKey = state.thread?.id,
+                            )
+                        }
+                    } else {
+                        // Preview → loaded post cross-fade, held until the shared card transition
+                        // ends. The preview keeps the shared key until the fade starts, otherwise
+                        // the target has no shared element on the first frames and the one-take
+                        // transition silently falls back to a plain page change.
+                        val showLoadedPost = firstPost != null && !transitionActive
+                        Crossfade(
+                            targetState = showLoadedPost,
+                            modifier = Modifier.animateContentSize(),
+                            animationSpec = tween(200),
+                            label = "first-post",
+                        ) { showReal ->
+                            if (showReal && firstPost != null) {
+                                PostCardItem(
+                                    viewModel = viewModel,
+                                    post = firstPost,
+                                    localUid = localUid,
+                                    collectPid = collectPid,
+                                    sharedCardKey = state.thread?.id,
+                                )
+                            } else {
+                                PreviewFirstPostCard(
+                                    thread = previewThread,
+                                    sharedCardKey = if (showLoadedPost) null else previewThread.id,
+                                )
+                            }
                         }
                     }
 
-                    state.thread?.pollInfo?.let { pollInfo ->
-                        ThreadPoll(
-                            info = pollInfo,
-                            onPull = viewModel::requestPollPost.takeIf { localUid != null },
+                    if (firstPost != null && !transitionActive) {
+                        state.thread?.originThreadInfo?.let { info ->
+                            OriginThreadCard(originThreadInfo = info) {
+                                val threadId = info.item.tid.toLong()
+                                openThread(Thread(threadId, forumId = info.get { fid }))
+                            }
+                        }
+
+                        state.thread?.pollInfo?.let { pollInfo ->
+                            ThreadPoll(
+                                info = pollInfo,
+                                onPull = viewModel::requestPollPost.takeIf { localUid != null },
+                            )
+                        }
+                    }
+                }
+            }
+
+            threadReplies(
+                screenScope = screenScope,
+                state = state,
+                viewModel = viewModel,
+                localUid = localUid,
+                collectPid = collectPid,
+                useStickyHeader = useStickyHeader,
+                topAppBarScrollBehavior = topAppBarScrollBehavior,
+                listState = lazyListState,
+                previewThread = previewThread,
+            )
+        }
+    // }
+}
+
+/**
+ * Wide-window form of the thread page (ITGSA 3.6.2): the original post stays in a left pane while
+ * replies scroll independently on the right. Used from [WIDTH_DP_EXPANDED_LOWER_BOUND] up, where
+ * each pane keeps a comfortable 280–600.dp width; medium windows keep the stacked list.
+ */
+@Composable
+fun StateScreenScope.ThreadTwoPaneContent(
+    modifier: Modifier = Modifier,
+    viewModel: ThreadViewModel,
+    replyListState: LazyListState,
+    leftScrollState: ScrollState,
+    contentPadding: PaddingValues,
+    topAppBarScrollBehavior: ScrollBehavior,
+    previewThread: ThreadItem? = null,
+) {
+    val navigator = currentAppNavigator
+    val openThread = LocalThreadOpener.current
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val collectPid = state.thread?.collectMarkPid ?: -1
+    val localUid = state.user?.id
+    val isLoadingMore = state.isLoadingMore
+    val hasMore = state.pageData.hasMore
+    val coroutineScope = rememberCoroutineScope()
+    val screenScope = this
+
+    val onSwipeUpRefresh: (() -> Unit)? = viewModel::requestLoadLatestPosts.takeIf {
+        state.data.isNotEmpty() && state.sortType == ThreadSortType.BY_ASC
+    }
+
+    onGlobalEvent<GlobalEvent.ScrollToTop> {
+        replyListState.animateScrollToItem(0)
+        coroutineScope.launch { leftScrollState.animateScrollTo(0) }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(
+                top = contentPadding.calculateTopPadding(),
+                start = 16.dp,
+                end = 16.dp,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(0.42f)
+                .fillMaxHeight()
+                .overScrollVertical()
+                .verticalScroll(leftScrollState)
+                .padding(top = 12.dp, bottom = contentPadding.calculateBottomPadding()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val firstPost = state.firstPost
+            val transitionActive = LocalSharedTransitionScope.current?.isTransitionActive == true
+            if (previewThread == null) {
+                firstPost?.let { post ->
+                    PostCardItem(
+                        viewModel = viewModel,
+                        post = post,
+                        localUid = localUid,
+                        collectPid = collectPid,
+                        sharedCardKey = state.thread?.id,
+                    )
+                }
+            } else {
+                val showLoadedPost = firstPost != null && !transitionActive
+                Crossfade(
+                    targetState = showLoadedPost,
+                    modifier = Modifier.animateContentSize(),
+                    animationSpec = tween(200),
+                    label = "first-post-pane",
+                ) { showReal ->
+                    if (showReal && firstPost != null) {
+                        PostCardItem(
+                            viewModel = viewModel,
+                            post = firstPost,
+                            localUid = localUid,
+                            collectPid = collectPid,
+                            sharedCardKey = state.thread?.id,
+                        )
+                    } else {
+                        PreviewFirstPostCard(
+                            thread = previewThread,
+                            sharedCardKey = if (showLoadedPost) null else previewThread.id,
                         )
                     }
                 }
             }
 
-            if (state.thread != null) {
-                if (useStickyHeader) {
-                    stickyHeader(key = Type.Header.key, contentType = Type.Header) {
-                        val appbarState = topAppBarScrollBehavior.state
-                        val colors = TiebaLiteTheme.topAppBarColors
-                        ThreadHeader(
-                            modifier = Modifier.stickyHeaderBackground(appbarState, colors, lazyListState),
-                            uiState = state,
-                            viewModel = viewModel
-                        )
-                    }
-                } else {
-                    item(key = Type.Header.key, contentType = Type.Header) {
-                        ThreadHeader(uiState = state, viewModel = viewModel)
+            if (firstPost != null && !transitionActive) {
+                state.thread?.originThreadInfo?.let { info ->
+                    OriginThreadCard(originThreadInfo = info) {
+                        val threadId = info.item.tid.toLong()
+                        openThread(Thread(threadId, forumId = info.get { fid }))
                     }
                 }
-            }
 
-            if (state.sortType == ThreadSortType.BY_DESC && !latestPosts.isNullOrEmpty()) {
-                items(items = latestPosts, key = { post -> "LatestPost_${post.id}" }) { post ->
-                    PostCardItem(viewModel, post, localUid, collectPid)
+                state.thread?.pollInfo?.let { pollInfo ->
+                    ThreadPoll(
+                        info = pollInfo,
+                        onPull = viewModel::requestPollPost.takeIf { localUid != null },
+                    )
                 }
-                postTipItem(isDesc = true)    // DESC tip on bottom
             }
+        }
 
-            if (state.pageData.hasPrevious) {
-                item(key = Type.LoadPrevious.key, contentType = Type.LoadPrevious) {
-                    LoadPreviousButton(isLoading = state.isLoadingMore) {
-                        viewModel.requestLoadPrevious(offset = lazyListState.firstVisiblePostOffset())
+        VerticalDivider(
+            modifier = Modifier.fillMaxHeight(),
+            thickness = 1.dp,
+            color = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.6f),
+        )
+
+        Box(modifier = Modifier.weight(0.58f).fillMaxHeight()) {
+            SwipeUpLazyLoadColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = replyListState,
+                contentPadding = PaddingValues(
+                    top = 12.dp,
+                    bottom = contentPadding.calculateBottomPadding(),
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                isLoading = isLoadingMore,
+                onLoad = onSwipeUpRefresh,
+                onLazyLoad = viewModel::requestLoadMore.takeIf { hasMore && state.data.isNotEmpty() },
+                bottomIndicator = {
+                    if (onSwipeUpRefresh == null) {
+                        defaultBottomIndicator(this, it)
+                    } else {
+                        LoadMoreIndicator(noMore = !hasMore, onThreshold = it)
                     }
                 }
+            ) {
+                threadReplies(
+                    screenScope = screenScope,
+                    state = state,
+                    viewModel = viewModel,
+                    localUid = localUid,
+                    collectPid = collectPid,
+                    useStickyHeader = false,
+                    topAppBarScrollBehavior = topAppBarScrollBehavior,
+                    listState = replyListState,
+                    previewThread = previewThread,
+                )
             }
+        }
+    }
+}
 
-            if (state.data.isEmpty()) {
-                item(key = "EmptyTip") {
+@Composable
+private fun PreviewFirstPostCard(thread: ThreadItem, sharedCardKey: Long? = thread.id) {
+    val habit = LocalHabitSettings.current
+    val preview = remember(thread, habit.imageLoadType) {
+        thread.toPreviewPostData(habit.imageLoadType)
+    }
+    // Same PostCard layout as the loaded first post, built from the tapped feed item (the demo's
+    // "render the detail from the passed data" pattern). Only page-API fields such as the level
+    // badge land later, so the swap changes text instead of restructuring the card.
+    PostCard(
+        post = preview,
+        sharedCardKey = sharedCardKey,
+        onUserClick = {},
+        onLikeClick = {},
+        onReplyClick = {},
+        onSubPostReplyClick = { _, _ -> },
+        onOpenSubPosts = {},
+        onMenuCopyClick = {},
+    )
+}
+
+private fun LazyListScope.threadReplies(
+    screenScope: StateScreenScope,
+    state: ThreadUiState,
+    viewModel: ThreadViewModel,
+    localUid: Long?,
+    collectPid: Long,
+    useStickyHeader: Boolean,
+    topAppBarScrollBehavior: ScrollBehavior,
+    listState: LazyListState,
+    previewThread: ThreadItem? = null,
+) {
+    val latestPosts = state.latestPosts
+
+    // 回复数先从点击时带来的预览数据取：这一行如果等接口回来才插入，会把下面的回复整体推一次。
+    val headerReplyNum = state.thread?.replyNum ?: previewThread?.replyNum
+    if (headerReplyNum != null) {
+        // 预览期间只占排版、不接回调：此时 requestLoadFirstPage 会被 isRefreshing 挡掉，
+        // 点了只会翻动开关状态而不重新请求，反而对不上随后到达的数据。
+        val interactive = state.thread != null
+        val onSortTypeChanged: (Int) -> Unit = { if (interactive) viewModel.onSortChanged(it) }
+        val onSeeLzChanged: () -> Unit = { if (interactive) viewModel.onSeeLzChanged() }
+
+        if (useStickyHeader) {
+            stickyHeader(key = Type.Header.key, contentType = Type.Header) {
+                // 固定模式下这一行曾铺顶栏的 surfaceContainer 灰底，与页面 surface 白底之间多出一条
+                // 灰带（回复数 + 正序/倒序那条横条）。玻璃胶囊自带的静态底片已经足够，
+                // 所以这里按页面底色绘制，让功能栏与内容无缝相连。
+                val stickyBackground = MaterialTheme.colorScheme.surface
+                ThreadHeader(
+                    modifier = Modifier.stickyHeaderBackground(stickyBackground),
+                    replyNum = headerReplyNum,
+                    sortType = state.sortType,
+                    onSortTypeChanged = onSortTypeChanged,
+                )
+            }
+        } else {
+            item(key = Type.Header.key, contentType = Type.Header) {
+                ThreadHeader(
+                    replyNum = headerReplyNum,
+                    sortType = state.sortType,
+                    onSortTypeChanged = onSortTypeChanged,
+                )
+            }
+        }
+    }
+
+    if (state.sortType == ThreadSortType.BY_DESC && !latestPosts.isNullOrEmpty()) {
+        items(items = latestPosts, key = { post -> "LatestPost_${post.id}" }) { post ->
+            PostCardItem(viewModel, post, localUid, collectPid)
+        }
+        postTipItem(isDesc = true)    // DESC tip on bottom
+    }
+
+    if (state.pageData.hasPrevious) {
+        item(key = Type.LoadPrevious.key, contentType = Type.LoadPrevious) {
+            LoadPreviousButton(isLoading = state.isLoadingMore) {
+                viewModel.requestLoadPrevious(offset = listState.firstVisiblePostOffset())
+            }
+        }
+    }
+
+    if (state.data.isEmpty()) {
+        if (state.isRefreshing) {
+            // Preview mode: the first post is on screen, the reply page is still in flight.
+            item(key = "ReplyLoadingTip") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MiuixLoadingIndicator(modifier = Modifier.size(24.dp))
+                }
+            }
+        } else {
+            item(key = "EmptyTip") {
+                with(screenScope) {
                     DefaultEmptyScreen(
                         modifier = Modifier.fillParentMaxHeight(fraction = 0.9f),
                         titleRes = if (state.seeLz) R.string.title_lz_empty else R.string.title_empty,
                         messageRes = R.string.message_turn_off_see_lz.takeIf { state.seeLz },
                     )
                 }
-            } else {
-                items(items = state.data, key = { it.id }, contentType = { Type.Post }) { item ->
-                    PostCardItem(viewModel, item, localUid, collectPid)
-                }
-            }
-
-            if (state.sortType != ThreadSortType.BY_DESC && !latestPosts.isNullOrEmpty()) {
-                postTipItem(isDesc = false)  // ASC Tip on top
-                items(items = latestPosts, key = { post -> "LatestPost_${post.id}" }) { post ->
-                    PostCardItem(viewModel, post, localUid, collectPid)
-                }
             }
         }
-    // }
+    } else {
+        items(items = state.data, key = { it.id }, contentType = { Type.Post }) { item ->
+            PostCardItem(viewModel, item, localUid, collectPid)
+        }
+    }
+
+    if (state.sortType != ThreadSortType.BY_DESC && !latestPosts.isNullOrEmpty()) {
+        postTipItem(isDesc = false)  // ASC Tip on top
+        items(items = latestPosts, key = { post -> "LatestPost_${post.id}" }) { post ->
+            PostCardItem(viewModel, post, localUid, collectPid)
+        }
+    }
 }
 
 @Composable
 private fun LoadPreviousButton(isLoading: Boolean, onClick: () -> Unit) {
-    TextButton(
+    MiuixButton(
         onClick = onClick,
         enabled = !isLoading,
-        shape = SquircleShape(SquircleCornerRadius.ExtraSmall)
+        cornerRadius = SquircleCornerRadius.ExtraSmall,
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -440,13 +731,16 @@ private fun LoadPreviousButton(isLoading: Boolean, onClick: () -> Unit) {
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Rounded.AlignVerticalTop,
+                    imageVector = AppIcons.PageUp,
                     contentDescription = stringResource(id = R.string.btn_load_previous),
                     modifier = Modifier.size(16.dp)
                 )
             }
             Spacer(modifier = Modifier.width(16.dp))
-            Text(text = stringResource(id = R.string.btn_load_previous))
+            Text(
+                text = stringResource(id = R.string.btn_load_previous),
+                style = MiuixTheme.textStyles.button,
+            )
         }
     }
 }
@@ -460,19 +754,26 @@ private fun LazyListScope.postTipItem(isDesc: Boolean) = this.item("LatestPostsT
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        HorizontalDivider(modifier = Modifier.weight(1f))
+        HorizontalDivider(modifier = Modifier.weight(1f), thickness = 1.dp)
         Text(
             text = stringResource(if (isDesc) R.string.above_is_latest_post else R.string.below_is_latest_post),
             color = MaterialTheme.colorScheme.secondary,
             style = MaterialTheme.typography.bodySmall,
         )
-        HorizontalDivider(modifier = Modifier.weight(1f))
+        HorizontalDivider(modifier = Modifier.weight(1f), thickness = 1.dp)
     }
 }
 
 @Composable
-private fun PostCardItem(viewModel: ThreadViewModel, post: PostData, localUid: Long?, collectPid: Long) {
-    val navigator = LocalNavController.current
+private fun PostCardItem(
+    viewModel: ThreadViewModel,
+    post: PostData,
+    localUid: Long?,
+    collectPid: Long,
+    sharedCardKey: Long? = null,
+) {
+    val navigator = currentAppNavigator
+    val openThread = LocalThreadOpener.current
     val loggedIn = localUid != null
     val onUserClickedListener: () -> Unit = {
         navigator.navigateDebounced(
@@ -483,6 +784,7 @@ private fun PostCardItem(viewModel: ThreadViewModel, post: PostData, localUid: L
     if (loggedIn) {
         PostCard(
             post = post,
+            sharedCardKey = sharedCardKey,
             immersiveMode = viewModel.isImmersiveMode,
             isCollected = post.id == collectPid,
             onUserClick = onUserClickedListener,
@@ -508,6 +810,7 @@ private fun PostCardItem(viewModel: ThreadViewModel, post: PostData, localUid: L
     } else {
         PostCard(
             post = post,
+            sharedCardKey = sharedCardKey,
             immersiveMode = viewModel.isImmersiveMode,
             onUserClick = onUserClickedListener,
             onLikeClick = viewModel::onPostLikeClicked,
@@ -519,69 +822,106 @@ private fun PostCardItem(viewModel: ThreadViewModel, post: PostData, localUid: L
     }
 }
 
-@NonRestartableComposable
-@Composable
-private fun SelectableText(modifier: Modifier = Modifier, text: String, selected: Boolean) {
-    Text(
-        text = text,
-        modifier = modifier,
-        fontSize = 13.sp,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        color = MaterialTheme.colorScheme.run { if (selected) onSurface else onSurfaceVariant },
-    )
-}
-
 @Composable
 fun ThreadHeader(
     modifier: Modifier = Modifier,
     replyNum: Int,
     @ThreadSortType sortType: Int = ThreadSortType.BY_ASC,
     onSortTypeChanged: (Int) -> Unit = {},
-    isSeeLz: Boolean,
-    onSeeLzChanged: () -> Unit = {},
-) = Row(
-        modifier = modifier
-            .height(IntrinsicSize.Min)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+) {
+    // 正序/倒序：官方 miuix-glass GlassSegmentedTabRow（滑动选中胶囊）。
+    // 这一行位于被页面捕获的列表项内部，采样页面层会 RenderNode 自引用（prepareTree 无限
+    // 递归栈溢出）；玻璃基底用静态底片——白底上轨道、描边和阴影才看得见。
+    val sortLabels = listOf(
+        stringResource(R.string.title_asc),
+        stringResource(R.string.title_desc),
+    )
+    val tabMeasurer = rememberTextMeasurer()
+    val tabTextStyle = MiuixTheme.textStyles.subtitle
+    val tabDensity = LocalDensity.current
+    val sortTabWidth = remember(sortLabels, tabTextStyle, tabDensity) {
+        val maxLabel = sortLabels.maxOf {
+            tabMeasurer.measure(it, style = tabTextStyle, maxLines = 1).size.width
+        }
+        val slot = maxLabel + with(tabDensity) {
+            (GlassSegmentedTabRowDefaults.TabPaddingHorizontal * 2).roundToPx()
+        }
+        val total = slot * sortLabels.size + with(tabDensity) {
+            (GlassSegmentedTabRowDefaults.TabGap * (sortLabels.size - 1).coerceAtLeast(0) +
+                GlassSegmentedTabRowDefaults.TrackPadding * 2).roundToPx()
+        }
+        with(tabDensity) { total.toDp() }
+    }
+    // 底片用页面自身的底色（MaterialTheme.surface），不能用 MiuixTheme.surface：后者比页面深一档。
+    // 底片此前是 matchParentSize 铺满整行的 Spacer，那层底色就是功能栏底下的大灰条；
+    // 现在底片只铺在轨道这一块下面，既给玻璃提供录制源，又不会在整行留下色带。
+    val trackBase = MaterialTheme.colorScheme.surface
+    val sortBackdrop = rememberLayerBackdrop { drawRect(trackBase) }
+
+    Row(
+        // 不用 height(IntrinsicSize.Min)：组件内部是带 weight 的 Row，intrinsic 查询的
+        // 无限宽约束会算成 Int.MAX_VALUE 并在 Size 校验处崩溃；组件自带固定高度，
+        // 垂直居中由 verticalAlignment 负责。
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = stringResource(R.string.title_thread_header, replyNum.toString()),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-        )
-
-        VerticalDivider(modifier = Modifier.padding(horizontal = 8.dp))
-
-        SelectableText(
-            text = stringResource(R.string.title_see_lz),
-            modifier = Modifier.clickableNoIndication(onClick = onSeeLzChanged),
-            selected = isSeeLz,
-        )
+        ReplyCountPill(count = replyNum)
 
         Spacer(modifier = Modifier.weight(1f))
 
-        SelectableText(
-            text = stringResource(R.string.title_asc),
-            modifier = Modifier.clickableNoIndication(
-                enabled = sortType == ThreadSortType.BY_DESC,
-                onClick = { onSortTypeChanged(ThreadSortType.BY_ASC) }
-            ),
-            selected = sortType == ThreadSortType.BY_ASC ,
-        )
+        Box(modifier = Modifier.width(sortTabWidth)) {
+            // 玻璃基底：把页面底色录进底片，范围限定在轨道自身，绘制在玻璃行之前。
+            // 录制方是玻璃行的兄弟且绘制在它之前，两边互不包含，不会触发 RenderNode 自引用。
+            // 注意：没有录制节点时 LayerBackdrop 的坐标为空，glass 材质整层不绘制，
+            // 轨道就只剩一块选中指示色——正是"玻璃背景没有"的成因。
+            // 必须按轨道同样的胶囊裁剪：底片铺满的是矩形，若不裁剪，胶囊四角外侧就会露出
+            // 一块比轨道更方的底色（盖住下面的帖子内容），也就是"tabrow 下面的方块"。
+            Spacer(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(CircleShape)
+                    .background(trackBase)
+                    .layerBackdrop(sortBackdrop),
+            )
 
-        VerticalDivider(modifier = Modifier.padding(horizontal = 8.dp))
+            GlassSegmentedTabRow(
+                tabs = sortLabels,
+                selectedIndex = if (sortType == ThreadSortType.BY_ASC) 0 else 1,
+                onSelect = { index ->
+                    onSortTypeChanged(if (index == 0) ThreadSortType.BY_ASC else ThreadSortType.BY_DESC)
+                },
+                backdrop = sortBackdrop,
+                surfaceAlpha = 1f,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
 
-        SelectableText(
-            text = stringResource(R.string.title_desc),
-            modifier = Modifier.clickableNoIndication(
-                enabled = sortType == ThreadSortType.BY_ASC,
-                onClick = { onSortTypeChanged(ThreadSortType.BY_DESC) }
-            ),
-            selected = sortType == ThreadSortType.BY_DESC,
+/** 回复数胶囊：与正序/倒序同款悬浮胶囊，文字居中，随主题色变化。 */
+@Composable
+private fun ReplyCountPill(
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .height(32.dp)
+            .squircleBackground(
+                color = MiuixTheme.colorScheme.secondaryVariant,
+                cornerRadius = 16.dp,
+            )
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.title_thread_header, count.toString()),
+            style = MiuixTheme.textStyles.subtitle,
+            color = MiuixTheme.colorScheme.onSecondaryVariant,
+            maxLines = 1,
         )
     }
-
+}
 @NonRestartableComposable
 @Composable
 fun ThreadHeader(
@@ -594,8 +934,6 @@ fun ThreadHeader(
         replyNum = uiState.thread?.replyNum ?: 0,
         sortType = uiState.sortType,
         onSortTypeChanged = viewModel::onSortChanged,
-        isSeeLz = uiState.seeLz,
-        onSeeLzChanged = viewModel::onSeeLzChanged
     )
 }
 
@@ -614,6 +952,8 @@ fun PostCard(
     post: PostData,
     immersiveMode: Boolean = false,
     isCollected: Boolean = false,
+    sharedCardKey: Long? = null,
+    sharedUserHeader: Boolean = true,
     onUserClick: () -> Unit = {},
     onLikeClick: ((PostData) -> Unit)? = null,
     onReplyClick: ((PostData) -> Unit)? = null,
@@ -624,7 +964,8 @@ fun PostCard(
     onMenuDeleteClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val navigator = LocalNavController.current
+    val navigator = currentAppNavigator
+    val openThread = LocalThreadOpener.current
     val coroutineScope = rememberCoroutineScope()
 
     val hasPadding = post.floor > 1 && !immersiveMode
@@ -681,21 +1022,32 @@ fun PostCard(
             //     `padding(contentPadding)`, folded into one `padding`)
             //   * header, then a content column with 8dp top padding and 8dp item spacing
             // Note Miuix `Card`'s `insideMargin` defaults to 0dp, hence the explicit padding here.
-            ListItemCard {
+            ListItemCard(
+                modifier = if (sharedCardKey != null) {
+                    Modifier
+                } else {
+                    Modifier
+                },
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 16.dp),
                 ) {
                     if (!immersiveMode) {
-                        SharedTransitionUserHeader(
-                            author = author,
-                            desc = remember { post.getDescText(context) },
-                            extraKey = post.id,
-                            onClick = onUserClick
+                        CompositionLocalProvider(
+                            LocalAnimatedVisibilityScope provides
+                                LocalAnimatedVisibilityScope.current.takeIf { sharedUserHeader }
                         ) {
-                            if (post.floor > 1 && onLikeClick != null) {
-                                PostLikeButton(like = post.like, onClick = { onLikeClick(post) })
+                            SharedTransitionUserHeader(
+                                author = author,
+                                desc = remember { post.getDescText(context) },
+                                extraKey = post.id.toString(),
+                                onClick = onUserClick
+                            ) {
+                                if (post.floor > 1 && onLikeClick != null) {
+                                    PostLikeButton(like = post.like, onClick = { onLikeClick(post) })
+                                }
                             }
                         }
                     }
@@ -712,7 +1064,8 @@ fun PostCard(
                                 Text(
                                     text = post.title,
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontSize = 15.sp
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
 
@@ -722,7 +1075,7 @@ fun PostCard(
                                     invertColor = true,
                                     prefixIcon = {
                                         Icon(
-                                            imageVector = Icons.Rounded.Star,
+                                            imageVector = AppIcons.StarFill,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -740,7 +1093,8 @@ fun PostCard(
                                 // the corners concentric, and secondaryContainer provides the
                                 // visible inset-well tone used by the notification quote card.
                                 shape = SquircleShape(Sizes.CornerRadius / 2),
-                                color = MaterialTheme.colorScheme.secondaryContainer
+                                color = MiuixTheme.colorScheme.secondaryContainer,
+                                contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
                             ) {
                                 Column(
                                     modifier = Modifier.padding(vertical = 10.dp),
@@ -797,7 +1151,8 @@ private fun SubPostItem(
     onMenuCopyClick: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val navigator = LocalNavController.current
+    val navigator = currentAppNavigator
+    val openThread = LocalThreadOpener.current
     val coroutineScope = rememberCoroutineScope()
     val menuState = rememberMenuState()
 
@@ -819,14 +1174,25 @@ private fun SubPostItem(
         indication = null,
         onClick = { onOpenSubPosts(subPost.id) }
     ) {
-        PbContentText(
-            text = subPost.abstractContent!!,
+        Row(
             modifier = modifier,
-            overflow = TextOverflow.Ellipsis,
-            maxLines = 4,
-            lineSpacing = 0.4.sp,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Avatar(
+                data = subPost.author.avatarUrl,
+                size = Sizes.Tiny,
+                contentDescription = subPost.author.nameShow,
+            )
+            PbContentText(
+                text = subPost.abstractContent!!,
+                modifier = Modifier.weight(1f),
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 4,
+                lineSpacing = 0.4.sp,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
 }
 
@@ -855,7 +1221,7 @@ private fun PostTipItemPreview() {
 @Composable
 private fun ThreadHeaderPreview() {
     TiebaLiteTheme {
-        ThreadHeader(replyNum = 999, isSeeLz = true, onSeeLzChanged = {})
+        ThreadHeader(replyNum = 999)
     }
 }
 

@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.states
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.remember
@@ -28,8 +29,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -100,7 +99,7 @@ fun StateScreenScope.DefaultEmptyScreen(
                 // MIUI-style outline glyph. The former Lottie box illustration read as a Material
                 // loading empty state; MIUI pairs a quiet glyph with the text instead.
                 Icon(
-                    imageVector = MiuixIcons.ListView,
+                    imageVector = AppIcons.ListView,
                     contentDescription = null, // Decorative: the title below already says it
                     modifier = Modifier.size(48.dp),
                     tint = MiuixTheme.colorScheme.onBackgroundVariant,

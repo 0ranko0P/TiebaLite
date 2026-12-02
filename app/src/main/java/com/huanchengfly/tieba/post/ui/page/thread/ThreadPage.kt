@@ -1,13 +1,12 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,32 +16,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarResult
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +54,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -73,7 +68,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
 import com.huanchengfly.tieba.post.LocalHabitSettings
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant
 import com.huanchengfly.tieba.post.R
@@ -91,54 +85,57 @@ import com.huanchengfly.tieba.post.ui.models.PostData
 import com.huanchengfly.tieba.post.ui.models.SimpleForum
 import com.huanchengfly.tieba.post.ui.page.Destination.Forum
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
-import com.huanchengfly.tieba.post.ui.page.setResult
 import com.huanchengfly.tieba.post.ui.page.threadstore.ThreadStoreUiEvent
-import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
-import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultFloatingActionButtonMenuItem
-import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultToggleFloatingActionButton
+
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
-import com.huanchengfly.tieba.post.ui.miuix.MiuixTopBarBlurBandHeight
-import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassFabMenu
+
+import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixScaffoldBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
-import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.StickyHeaderOverlay
 import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeToDismissSnackbarHost
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
 import com.huanchengfly.tieba.post.ui.widgets.compose.fixedTopBarPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceGroupPosition
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceRowMinHeight
+import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preferenceIconTint
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.useStickyHeaderWorkaround
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.trace
 import kotlinx.coroutines.Job
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassMotion
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import kotlinx.coroutines.launch
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
+import com.huanchengfly.tieba.post.ui.page.currentWindowSizeClass
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixPinnedScrollBehavior
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixEnterAlwaysScrollBehavior
-import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Copy
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Favorites
-import top.yukonga.miuix.kmp.icon.extended.Filter
-import top.yukonga.miuix.kmp.icon.extended.Notes
-import top.yukonga.miuix.kmp.icon.extended.Reply
-import top.yukonga.miuix.kmp.icon.extended.Report
-import top.yukonga.miuix.kmp.icon.extended.Share
-import top.yukonga.miuix.kmp.icon.extended.Sort
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
+import top.yukonga.miuix.kmp.blur.Backdrop
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 
 /**
  * 底部余量，避免最后一条回复被右下角的 FAB 压住（FAB 60dp + 16dp 外边距 + 阴影）。
@@ -171,7 +168,7 @@ fun ThreadPage(
     threadId: Long,
     postId: Long = 0,
     extra: ThreadFrom? = null,
-    navigator: NavController,
+    navigator: AppNavigator,
     viewModel: ThreadViewModel,
 ) = trace(MacrobenchmarkConstant.TRACE_THREAD) {
     val coroutineScope = rememberCoroutineScope()
@@ -181,11 +178,31 @@ fun ThreadPage(
     val useStickyHeaderWorkaround = useStickyHeaderWorkaround()
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Renders the tapped feed card in place while the first page is loading, so the shared card
+    // transition has a target even on a cold start.
+    val previewThread = remember(threadId) { ThreadPreviewCache.take(threadId) }
     val isEmpty by remember {
-        derivedStateOf { state.data.isEmpty() && state.firstPost == null }
+        derivedStateOf {
+            state.data.isEmpty() && state.firstPost == null && previewThread == null
+        }
     }
 
     val lazyListState = rememberLazyListState()
+    // Wide windows split the page into post + replies (ITGSA 3.6.2). The reply pane gets its own
+    // state so both panes scroll independently; medium windows keep the single stacked list.
+    val isTwoPane = currentWindowSizeClass()
+        .isWidthAtLeastBreakpoint(WIDTH_DP_EXPANDED_LOWER_BOUND)
+    val replyListState = rememberLazyListState()
+    val leftScrollState = rememberScrollState()
+    val activeListState = if (isTwoPane) replyListState else lazyListState
+    // 首楼滚出列表后，它那个共享 key 跟着 item 一起被回收了，退场就退化成普通淡出。
+    // 这时把 key 交给整块内容区兜底，让当前看到的内容整体缩回 feed 卡片。
+    val firstPostScrolledAway by remember(lazyListState) {
+        derivedStateOf {
+            val info = lazyListState.layoutInfo
+            info.totalItemsCount > 0 && info.visibleItemsInfo.none { it.key == Type.FirstPost.key }
+        }
+    }
     val topAppBarScrollBehavior = if (useStickyHeader) {
         rememberMiuixPinnedScrollBehavior()
     } else {
@@ -206,10 +223,15 @@ fun ThreadPage(
 
             is ThreadUiEvent.DeletePostSuccess -> getString(R.string.toast_delete_success)
 
-            is ThreadUiEvent.ScrollToFirstReply -> lazyListState.scrollToItem(1)
+            is ThreadUiEvent.ScrollToFirstReply -> {
+                if (isTwoPane) replyListState.scrollToItem(0) else lazyListState.scrollToItem(1)
+            }
 
             is ThreadUiEvent.ScrollToLatestReply -> {
-                if (state.sortType != ThreadSortType.BY_DESC) {
+                if (isTwoPane) {
+                    val lastIndex = replyListState.layoutInfo.totalItemsCount - 1
+                    if (lastIndex >= 0) replyListState.animateScrollToItem(lastIndex) else Unit
+                } else if (state.sortType != ThreadSortType.BY_DESC) {
                     lazyListState.animateScrollToItem(2 + state.data.size)
                 } else {
                     lazyListState.animateScrollToItem(1)
@@ -218,12 +240,38 @@ fun ThreadPage(
 
             // Workaround for broken scroll position preservation
             is ThreadUiEvent.LoadPreviousSuccess -> {
-                val nonDataItems = if (state.pageData.hasPrevious) 3 else 2 // FirstPost + StickyHeader + PreviousButton
-                lazyListState.scrollToItem(nonDataItems + it.previousIndex, it.offset)
+                if (isTwoPane) {
+                    // Reply pane layout: ThreadHeader + (DESC latest posts + tip) + LoadPrevious
+                    // precede the reply data, so the data-relative index needs that prefix.
+                    val latestPosts = state.latestPosts
+                    val headerCount = if (state.thread != null) 1 else 0
+                    val descLatestCount = if (state.sortType == ThreadSortType.BY_DESC &&
+                        !latestPosts.isNullOrEmpty()
+                    ) {
+                        latestPosts.size + 1
+                    } else 0
+                    val loadPreviousCount = if (state.pageData.hasPrevious) 1 else 0
+                    replyListState.scrollToItem(
+                        headerCount + descLatestCount + loadPreviousCount + it.previousIndex,
+                        it.offset,
+                    )
+                } else {
+                    val nonDataItems = if (state.pageData.hasPrevious) 3 else 2 // FirstPost + StickyHeader + PreviousButton
+                    lazyListState.scrollToItem(nonDataItems + it.previousIndex, it.offset)
+                }
             }
 
             is ThreadUiEvent.LoadSuccess -> {
-                if (it.postId != 0L || it.page > 1) {
+                if (isTwoPane) {
+                    if (it.postId != 0L || it.page > 1) {
+                        replyListState.animateScrollToItem(0)
+                    } else if (state.sortType != ThreadSortType.BY_DESC) {
+                        val lastIndex = replyListState.layoutInfo.totalItemsCount - 1
+                        if (lastIndex >= 0) replyListState.animateScrollToItem(lastIndex) else Unit
+                    } else {
+                        replyListState.animateScrollToItem(0)
+                    }
+                } else if (it.postId != 0L || it.page > 1) {
                     lazyListState.animateScrollToItem(1)
                 } else {
                     // Scroll to bottom when sorting by DESC
@@ -260,6 +308,176 @@ fun ThreadPage(
 
     var newMarkedCollectionPost: PostData? by remember { mutableStateOf(null) }
 
+
+    val jumpToPageDialogState = rememberDialogState()
+    var jumpText by remember { mutableStateOf("") }
+    LaunchedEffect(jumpToPageDialogState.show) {
+        if (jumpToPageDialogState.show) jumpText = ""
+    }
+    val jumpTextError by remember {
+        derivedStateOf {
+            jumpText.isEmpty() || (jumpText.toIntOrNull() ?: -1) !in 1..state.pageData.total
+        }
+    }
+    val jumpFocusRequester = remember { FocusRequester() }
+    val jumpKeyboardController = LocalSoftwareKeyboardController.current
+
+    state.thread?.let { thread ->
+        LaunchedEffect(thread.like, thread.collectMarkPid, newMarkedCollectionPost?.id) {
+            val markedPostId = newMarkedCollectionPost?.id ?: thread.collectMarkPid
+            navigator.setResult(ThreadResultKey, createResult(threadId, thread.like, markedPostId))
+        }
+    }
+
+    val onBackPressedCallback: () -> Unit = {
+        if (showBottomSheet) {
+            closeBottomSheet()
+        } else {
+            val lastVisiblePost = activeListState.middleVisiblePost(state)
+            // 更新收藏楼层
+            val collectMarkPid: Long? = state.thread?.collectMarkPid
+            val newCollectMarkPid: Long? = lastVisiblePost?.id
+            if (collectMarkPid != null && collectMarkPid != newCollectMarkPid) {
+                // Show CollectionsUpdateDialog now
+                newMarkedCollectionPost = lastVisiblePost
+            } else {
+                navigator.navigateUp()
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            val lastVisiblePost = activeListState.middleVisiblePost(state)
+            viewModel.onSaveHistory(lastVisiblePost)
+        }
+    }
+
+    state.thread?.collectMarkPid?.let { collectMarkPid ->
+        StrongBox {
+            val interceptBack by remember {
+                derivedStateOf {
+                    showBottomSheet || collectMarkPid != activeListState.middleVisiblePost(state)?.id
+                }
+            }
+            BackHandler(enabled = interceptBack, onBack = onBackPressedCallback)
+        }
+    }
+
+    val onRefreshClicked: () -> Unit = {
+        viewModel.requestLoad(0, postId)
+    }
+
+    StateScreen(
+        modifier = Modifier.background(MaterialTheme.colorScheme.surface),
+        isEmpty =  isEmpty,
+        // Keep the page composed when a preview card is available; only the replies are loading.
+        isLoading = state.isRefreshing && state.firstPost == null && previewThread == null,
+        error = state.error,
+        onReload = onRefreshClicked,
+    ) {
+        MyScaffold(
+            topBar = {
+                // Miuix standard: backdrop is read inside the topBar slot, where MyScaffold has
+                // already published the page capture. GlassTopAppBar owns the progressive band,
+                // button material and shadow — no custom blur layer or extra recordings.
+                val barBackdrop = rememberMiuixScaffoldBackdrop()
+                val scrollToTopVisible by remember {
+                    derivedStateOf {
+                        activeListState.canScrollBackward || (isTwoPane && leftScrollState.value > 0)
+                    }
+                }
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    GlassTopAppBar(
+                        title = "",
+                        expandable = false,
+                        // Programmatic reply jumps do not update the scroll behavior's contentOffset.
+                        // Use the list's actual overlap state so the progressive band stays visible.
+                        isContentScrolled = activeListState.canScrollBackward ||
+                            (isTwoPane && leftScrollState.value > 0),
+                        progressiveBlur = true,
+                        backdrop = barBackdrop,
+                        scrollBehavior = topAppBarScrollBehavior,
+                        navigationIcon = {
+                            GlassIconButton(onClick = onBackPressedCallback) {
+                                Icon(
+                                    imageVector = AppIcons.ChevronBackward,
+                                    contentDescription = stringResource(id = R.string.button_back),
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        },
+                        actions = {
+                            if (scrollToTopVisible) {
+                                GlassIconButton(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            if (isTwoPane) {
+                                                replyListState.scrollToItem(0)
+                                                leftScrollState.animateScrollTo(0)
+                                            } else {
+                                                lazyListState.scrollToItem(0)
+                                            }
+                                        }
+                                        topAppBarScrollBehavior.state.contentOffset = 0f
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.PageUp,
+                                        contentDescription = stringResource(id = R.string.btn_back_to_top),
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        },
+                        bottomContent = {
+                            if (useStickyHeaderWorkaround && !isTwoPane && state.thread?.replyNum != null) {
+                                StickyHeaderOverlay(state = lazyListState) {
+                                    ThreadHeader(uiState = state, viewModel = viewModel)
+                                }
+                            }
+                        },
+                    )
+                    // The forum chip is a custom title pill: GlassTopAppBar's title slot is String-only,
+                    // so overlay it in the centred title row instead of pushing it into bottomContent.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .height(56.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val forum = state.forum ?: previewThread?.simpleForum
+                        forum?.let {
+                            ForumTitleChip(forum = it, backdrop = barBackdrop) {
+                                navigator.navigateDebounced(route = Forum(forumName = it.second))
+                            }
+                        }
+                    }
+                }
+            },
+            floatingActionButton = {
+                ThreadFabMenu(
+                    // 列表在滚（拖动或惯性）时把 FAB 收起来，停下再回来：它正好压在最后一条回复上。
+                    // 预览期间不放出来：菜单里的点赞会在 state.thread 为空时抛 NPE，把整页换成错误态；
+                    // 回复也拿不到吧名。它不占列表空间，晚一点淡入不影响排版稳定。
+                    visible = state.thread != null &&
+                            !activeListState.isScrollInProgress &&
+                            !(isTwoPane && leftScrollState.isScrollInProgress),
+                    onClickReply = viewModel::onReplyThread.takeUnless { viewModel.hideReply },
+                    onClickMore = openBottomSheet,
+                    onJumpPage = jumpToPageDialogState::show,
+                    like = state.thread?.like ?: LikeZero,
+                    onLiked = viewModel::onThreadLikeClicked,
+                )
+            },
+            snackbarHostState = snackbarHostState,
+            snackbarHost = { SwipeToDismissSnackbarHost(hostState = snackbarHostState) },
+            backgroundColor = Color.Transparent,
+        ) { padding ->
+
+        // 弹窗必须组合在 Scaffold 内部：GlassDialog 走 Scaffold 提供的 LocalDialogStates 渲染通道，
+        // 放在 Scaffold 之外会注册进无人渲染的孤儿列表（点击「跳页」等全部静默无反应）。
     newMarkedCollectionPost?.let {
         CollectionsUpdateDialog(
             markedPost = it,
@@ -276,137 +494,70 @@ fun ThreadPage(
         onCancel = viewModel::onDeleteCancelled
     )
 
-    val jumpToPageDialogState = rememberDialogState()
-    PromptDialog(
-        onConfirm = {
-            viewModel.requestLoad(it.toInt())
-        },
-        dialogState = jumpToPageDialogState,
-        keyboardType = KeyboardType.Number,
-        isError = {
-            it.isEmpty() || (it.toIntOrNull() ?: -1) !in 1..state.pageData.total
-        },
-        title = { Text(text = stringResource(id = R.string.title_jump_page)) },
-        content = {
-            with(state.pageData) {
-                Text(text = stringResource(R.string.tip_jump_page, current, total))
-            }
-        }
-    )
-
-    val onRefreshClicked: () -> Unit = {
-        viewModel.requestLoad(0, postId)
-    }
-
-    state.thread?.let { thread ->
-        LaunchedEffect(thread.like, thread.collectMarkPid, newMarkedCollectionPost?.id) {
-            val markedPostId = newMarkedCollectionPost?.id ?: thread.collectMarkPid
-            navigator.setResult(ThreadResultKey, createResult(threadId, thread.like, markedPostId))
-        }
-    }
-
-    val onBackPressedCallback: () -> Unit = {
-        if (showBottomSheet) {
-            closeBottomSheet()
-        } else {
-            val lastVisiblePost = lazyListState.middleVisiblePost(state)
-            // 更新收藏楼层
-            val collectMarkPid: Long? = state.thread?.collectMarkPid
-            val newCollectMarkPid: Long? = lastVisiblePost?.id
-            if (collectMarkPid != null && collectMarkPid != newCollectMarkPid) {
-                // Show CollectionsUpdateDialog now
-                newMarkedCollectionPost = lastVisiblePost
-            } else {
-                navigator.navigateUp()
-            }
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            val lastVisiblePost = lazyListState.middleVisiblePost(state)
-            viewModel.onSaveHistory(lastVisiblePost)
-        }
-    }
-
-    state.thread?.collectMarkPid?.let { collectMarkPid ->
-        StrongBox {
-            val interceptBack by remember {
-                derivedStateOf {
-                    showBottomSheet || collectMarkPid != lazyListState.middleVisiblePost(state)?.id
-                }
-            }
-            BackHandler(enabled = interceptBack, onBack = onBackPressedCallback)
-        }
-    }
-
-    StateScreen(
-        modifier = Modifier.background(MaterialTheme.colorScheme.surface),
-        isEmpty =  isEmpty,
-        isLoading = state.isRefreshing,
-        error = state.error,
-        onReload = onRefreshClicked,
+    GlassDialog(
+        show = jumpToPageDialogState.show,
+        onDismissRequest = { jumpToPageDialogState.show = false },
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
+        title = stringResource(id = R.string.title_jump_page),
     ) {
-        val barBackdrop = rememberMiuixBarBackdrop()
-
-        MyScaffold(
-            topBar = {
-                CenterAlignedTopAppBar(
-                    title = {
-                        state.forum?.let { forum ->
-                            ForumTitleChip(forum = forum) {
-                                navigator.navigateDebounced(route = Forum(forumName = forum.second))
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        BackNavigationIcon(onBackPressed = onBackPressedCallback)
-                    },
-                    actions = {
-                        val scrollToTopVisible by remember { // Not on top
-                            derivedStateOf { lazyListState.canScrollBackward }
-                        }
-                        FadedVisibility(visible = scrollToTopVisible) {
-                            ActionItem(
-                                icon = Icons.Rounded.VerticalAlignTop,
-                                contentDescription = R.string.btn_back_to_top
-                            ) {
-                                if (scrollToTopVisible) {
-                                    coroutineScope.launch { lazyListState.scrollToItem(0) }
-                                    topAppBarScrollBehavior.state.contentOffset = 0f
-                                }
-                            }
-                        }
-                    },
-                    scrollBehavior = topAppBarScrollBehavior,
-                    backdrop = barBackdrop,
-                    // 吸顶的 ThreadHeader 会把栏撑高；模糊带钳制回单行栏高度，与动态页等高
-                    blurBandHeight = MiuixTopBarBlurBandHeight()
-                ) {
-                    if (useStickyHeaderWorkaround && state.thread?.replyNum != null) {
-                        Container {
-                            StickyHeaderOverlay(state = lazyListState) {
-                                ThreadHeader(uiState = state, viewModel = viewModel)
-                            }
-                        }
+        MiuixText(text = stringResource(R.string.tip_jump_page, state.pageData.current, state.pageData.total))
+        MiuixTextField(
+            value = jumpText,
+            onValueChange = { jumpText = it },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    jumpKeyboardController?.hide()
+                    if (!jumpTextError) {
+                        jumpToPageDialogState.show = false
+                        viewModel.requestLoad(jumpText.toInt())
                     }
                 }
-            },
-            floatingActionButton = {
-                ThreadFabMenu(
-                    // 列表在滚（拖动或惯性）时把 FAB 收起来，停下再回来：它正好压在最后一条回复上。
-                    visible = !lazyListState.isScrollInProgress,
-                    onClickReply = viewModel::onReplyThread.takeUnless { viewModel.hideReply },
-                    onClickMore = openBottomSheet,
-                    onJumpPage = jumpToPageDialogState::show,
-                    like = state.thread?.like ?: LikeZero,
-                    onLiked = viewModel::onThreadLikeClicked,
+            ),
+            modifier = Modifier
+                .focusRequester(jumpFocusRequester)
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+        )
+        LaunchedEffect(jumpToPageDialogState.show) {
+            if (jumpToPageDialogState.show) jumpFocusRequester.requestFocus()
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GlassDialogButton(
+                onClick = { jumpToPageDialogState.show = false },
+                modifier = Modifier.weight(1f),
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_cancel),
+                    style = MiuixTheme.textStyles.button,
                 )
-            },
-            snackbarHostState = snackbarHostState,
-            snackbarHost = { SwipeToDismissSnackbarHost(hostState = snackbarHostState) },
-            backgroundColor = Color.Transparent,
-        ) { padding ->
+            }
+            GlassDialogButton(
+                onClick = {
+                    viewModel.requestLoad(jumpText.toInt())
+                    jumpToPageDialogState.show = false
+                },
+                modifier = Modifier.weight(1f),
+                role = GlassDialogButtonRole.Primary,
+                enabled = !jumpTextError,
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_sure),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+        }
+    }
+
             // Ignore Scaffold padding top changes if workaround enabled
             // 底部原来由 bottomBar 的工具栏占位；换成 FAB 后 Scaffold 不再为它留高度，
             // 这里补一段等同于 FAB 的余量，否则最后一条回复会被 FAB 压住。
@@ -431,19 +582,40 @@ fun ThreadPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
-                    .miuixLayerBackdrop(barBackdrop)
             ) {
-                Container(modifier = Modifier.clipToBounds()) {
-                    ProvideNavigator(navigator = navigator) {
-                        ThreadContent(
+                ProvideNavigator(navigator = navigator) {
+                    if (isTwoPane) {
+                        ThreadTwoPaneContent(
                             modifier = Modifier
                                 .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                             viewModel = viewModel,
-                            lazyListState = lazyListState,
+                            replyListState = replyListState,
+                            leftScrollState = leftScrollState,
                             contentPadding = contentPadding,
                             topAppBarScrollBehavior = topAppBarScrollBehavior,
-                            useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround
+                            previewThread = previewThread,
                         )
+                    } else {
+                        Container(modifier = Modifier.clipToBounds()) {
+                            ThreadContent(
+                                modifier = Modifier
+                                    .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                                viewModel = viewModel,
+                                lazyListState = lazyListState,
+                                contentPadding = contentPadding,
+                                topAppBarScrollBehavior = topAppBarScrollBehavior,
+                                useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround,
+                                previewThread = previewThread,
+                            )
+                        }
+                        // 首楼滚出列表后，item 连同它的共享 key 一起被回收，返回就退化成一
+                        // 次普通淡出。在内容区上方留一份离屏的首楼卡接住这个 key：返回时它
+                        // 从顶部飞回 feed 卡片，内容和高宽都对得上。
+                        if (firstPostScrolledAway) {
+                            state.firstPost?.let { post ->
+                                ScrolledAwayFirstPostHolder(post = post, threadId = threadId)
+                            }
+                        }
                     }
                 }
             }
@@ -453,9 +625,12 @@ fun ThreadPage(
             }
             val isDesc by remember { derivedStateOf { state.sortType == ThreadSortType.BY_DESC } }
 
-            OverlayBottomSheet(
+            // 官方 GlassBottomSheet 定义：玻璃材质/拖拽把手/遮罩/预测式返回全按其契约内置，
+            // 不再手拼 OverlayBottomSheet + glassBottomSheetSurface。
+            GlassBottomSheet(
                 show = showBottomSheet,
                 onDismissRequest = closeBottomSheet,
+                backdrop = LocalLiquidGlassPopupBackdrop.current,
             ) {
                 ThreadMenu(
                     isSeeLz = state.seeLz,
@@ -469,7 +644,7 @@ fun ThreadPage(
                         } else if (state.thread!!.collected) {
                             viewModel.removeFromCollections()
                         } else {
-                            lazyListState.middleVisiblePost(state)?.let { post ->
+                            activeListState.middleVisiblePost(state)?.let { post ->
                                 viewModel.updateCollections(markedPost = post)
                             }
                         }
@@ -502,40 +677,65 @@ fun ThreadPage(
 }
 
 @Composable
-private fun ForumTitleChip(forum: SimpleForum, onForumClick: () -> Unit) {
-    Surface(
-        onClick = onForumClick,
-        modifier = Modifier
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                contentDescription = forum.second
-            },
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.secondaryContainer
+private fun ForumTitleChip(
+    forum: SimpleForum,
+    backdrop: Backdrop?,
+    onForumClick: () -> Unit,
+) {
+    GlassFloatingToolbar(
+        backdrop = backdrop,
+        outSidePadding = PaddingValues(0.dp),
     ) {
         Row(
             modifier = Modifier
                 .height(intrinsicSize = IntrinsicSize.Min)
+                .clickable(onClick = onForumClick)
+                .semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    contentDescription = forum.second
+                }
                 .padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Avatar(
                 data = forum.third,
                 modifier = Modifier
                     .fillMaxHeight()
-                    .aspectRatio(1f)
+                    .aspectRatio(1f),
             )
 
             val forumStyle = MaterialTheme.typography.titleMedium
-            Text(
+            MiuixText(
                 text = stringResource(id = R.string.title_forum, forum.second),
                 modifier = Modifier.padding(horizontal = 8.dp),
                 autoSize = TextAutoSize.StepBased(8.sp, forumStyle.fontSize),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = forumStyle
+                style = forumStyle,
             )
         }
+    }
+}
+
+/**
+ * 首楼滚出列表后接住共享 key 的离屏副本：布局时整张卡被摆到可视区上方，什么也看不见，
+ * 只有在返回动画里才以共享元素的身份从顶部飞回 feed 卡片。
+ */
+@Composable
+private fun ScrolledAwayFirstPostHolder(post: PostData, threadId: Long) {
+    Box(
+        modifier = Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) {
+                placeable.place(0, -placeable.height)
+            }
+        }
+    ) {
+        PostCard(
+            post = post,
+            sharedCardKey = threadId,
+            onMenuCopyClick = {},
+        )
     }
 }
 
@@ -560,46 +760,44 @@ private fun ThreadMenu(
         modifier = modifier.padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 两处细节决定了「对齐」：一是所有行都用同一套 SegmentedPreference（同一行高、同一图标槽、
-        // 同一文字样式），二是去掉外面那层 Card —— PreferenceGroupPosition 自己会按组首/组尾倒圆角，
-        // 一组行读起来就是一张连续卡片。以前开关组用 miuix SwitchPreference（自己画 container，
-        // 行高 71dp、底色和 Card 不同）、操作组用 BasicComponent（行高 66dp），两套节奏放在一个
-        // 面板里，看着就是图标/文字/开关没对上。
-        Column {
+        // 卡面规范：整组行放进 Miuix 的 Card —— 卡面颜色、squircle 圆角、以及按下高光都由 Card 统一
+        // （Miuix 的 Indication 画的是矩形遮罩，必须由卡片的 clip 收成卡片轮廓，否则就是一整条硬边矩形），
+        // 行本身用官方组件：开关行 SwitchPreference、动作行 BasicComponent，不再让行自绘透明卡、
+        // 也不再把开关外挂到行尾。
+        Card(
+            colors = CardDefaults.defaultColors(color = Color.Transparent),
+        ) {
             ThreadMenuSwitch(
                 title = R.string.title_see_lz,
-                icon = MiuixIcons.Filter,
+                icon = AppIcons.Filter,
                 checked = isSeeLz,
-                position = PreferenceGroupPosition.First,
                 onClick = onSeeLzClick,
             )
             ThreadMenuSwitch(
                 title = if (isCollected) R.string.title_collected else R.string.title_uncollected,
-                icon = MiuixIcons.Favorites,
+                icon = AppIcons.FavoriteOutline,
                 checked = isCollected,
-                position = PreferenceGroupPosition.Middle,
                 onClick = onCollectClick,
             )
             ThreadMenuSwitch(
                 title = R.string.title_pure_read,
-                icon = MiuixIcons.Notes,
+                icon = AppIcons.NotesOutline,
                 checked = isImmersiveMode,
-                position = PreferenceGroupPosition.Middle,
                 onClick = onImmersiveModeClick,
             )
             ThreadMenuSwitch(
                 title = R.string.title_sort,
-                icon = MiuixIcons.Sort,
+                icon = AppIcons.Sort,
                 checked = isDesc,
-                position = PreferenceGroupPosition.Last,
                 onClick = onDescClick,
             )
         }
-        Column {
+        Card(
+            colors = CardDefaults.defaultColors(color = Color.Transparent),
+        ) {
             ThreadMenuAction(
                 title = R.string.title_share,
-                icon = MiuixIcons.Share,
-                position = PreferenceGroupPosition.First,
+                icon = AppIcons.Share,
                 onClick = {
                     closeMenu()
                     onShareClick()
@@ -607,8 +805,7 @@ private fun ThreadMenu(
             )
             ThreadMenuAction(
                 title = R.string.title_copy_link,
-                icon = MiuixIcons.Copy,
-                position = PreferenceGroupPosition.Middle,
+                icon = AppIcons.Copy,
                 onClick = {
                     closeMenu()
                     onCopyLinkClick()
@@ -616,12 +813,7 @@ private fun ThreadMenu(
             )
             ThreadMenuAction(
                 title = R.string.title_report,
-                icon = MiuixIcons.Report,
-                position = if (onDeleteClick == null) {
-                    PreferenceGroupPosition.Last
-                } else {
-                    PreferenceGroupPosition.Middle
-                },
+                icon = AppIcons.Report,
                 onClick = {
                     closeMenu()
                     onReportClick()
@@ -630,8 +822,7 @@ private fun ThreadMenu(
             if (onDeleteClick != null) {
                 ThreadMenuAction(
                     title = R.string.title_delete,
-                    icon = MiuixIcons.Delete,
-                    position = PreferenceGroupPosition.Last,
+                    icon = AppIcons.Delete,
                     onClick = {
                         closeMenu()
                         onDeleteClick()
@@ -643,31 +834,29 @@ private fun ThreadMenu(
 }
 
 /**
- * 开关型菜单项：右侧开关只作展示，整行都可以点。
+ * 开关型菜单项：整行 + 开关由 miuix-preference 的 [SwitchPreference] 一个组件完成 ——
+ * 图标槽、标题基线、开关尺寸和它到行尾的间距都由组件自己排。
  *
- * 走 [SegmentedPreference] 而不是 miuix 的 SwitchPreference，是为了和设置页共用同一套行版式 —— 图标槽、
- * 标题基线、右侧控件位置都由同一个 BasicComponent 决定，多行并排时自然对齐。
+ * 之前是把一个 Miuix Switch 以外挂 trailingContent 的方式塞进设置页的行组件（SegmentedPreference）
+ * 里，行按 60dp 高、开关按自己的 28dp 尺寸各算各的，看上去像「文字行 + 一颗独立开关」两件拼起来。
  */
 @Composable
 private fun ThreadMenuSwitch(
     @StringRes title: Int,
     icon: ImageVector,
     checked: Boolean,
-    position: PreferenceGroupPosition,
     onClick: () -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    SegmentedPreference(
-        title = title,
-        position = position,
-        leadingIcon = icon,
-        interactionSource = interactionSource,
-        onClick = onClick,
-        trailingContent = {
-            MiuixSwitch(
-                checked = checked,
-                enabled = true,
-                onCheckedChange = null,
+    SwitchPreference(
+        checked = checked,
+        onCheckedChange = { onClick() },
+        title = stringResource(id = title),
+        startAction = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = preferenceIconTint(enabled = true),
+                modifier = Modifier.size(24.dp),
             )
         },
     )
@@ -677,13 +866,19 @@ private fun ThreadMenuSwitch(
 private fun ThreadMenuAction(
     @StringRes title: Int,
     icon: ImageVector,
-    position: PreferenceGroupPosition,
     onClick: () -> Unit,
 ) {
-    SegmentedPreference(
-        title = title,
-        position = position,
-        leadingIcon = icon,
+    BasicComponent(
+        modifier = Modifier.heightIn(min = PreferenceRowMinHeight),
+        title = stringResource(id = title),
+        startAction = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = preferenceIconTint(enabled = true),
+                modifier = Modifier.size(24.dp),
+            )
+        },
         onClick = onClick,
     )
 }
@@ -719,15 +914,42 @@ private fun CollectionsUpdateDialog(markedPost: PostData, onUpdate: (PostData) -
         updateCollectMarkDialogState.show()
     }
 
-    if (!updateCollectMarkDialogState.show) return
-    ConfirmDialog(
-        dialogState = updateCollectMarkDialogState,
-        onConfirm = {
-            onUpdate(markedPost)
-        },
-        onDismiss = onBack,
+    GlassDialog(
+        show = updateCollectMarkDialogState.show,
+        onDismissRequest = { updateCollectMarkDialogState.show = false },
+        onDismissFinished = onBack,
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
+        summary = stringResource(R.string.message_update_collect_mark, markedPost.floor),
     ) {
-        Text(stringResource(R.string.message_update_collect_mark, markedPost.floor))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GlassDialogButton(
+                onClick = { updateCollectMarkDialogState.show = false },
+                modifier = Modifier.weight(1f),
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_cancel),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+            GlassDialogButton(
+                onClick = {
+                    onUpdate(markedPost)
+                    updateCollectMarkDialogState.show = false
+                },
+                modifier = Modifier.weight(1f),
+                role = GlassDialogButtonRole.Primary,
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_sure),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+        }
     }
 }
 
@@ -743,61 +965,71 @@ private fun ThreadOrPostDeleteDialog(
         if (deletePost != null) dialogState.show()
     }
 
-    if (!dialogState.show || firstPost == null) return
-
     var deleting by remember { mutableStateOf(false) }
 
-    Dialog(
-        dialogState = dialogState,
-        dialogProperties = AnyPopDialogProperties(
-            direction = DirectionState.CENTER,
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false
-        ),
-        title = { Text(text = stringResource(R.string.title_delete)) },
-        buttons = {
-            AnimatedVisibility(visible = !deleting) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
-                ) {
-                    DialogNegativeButton(text = stringResource(R.string.button_cancel), onClick = onCancel)
-
-                    Button(
-                        onClick = {
-                            deleting = true
-                            onConfirm().invokeOnCompletion {
-                                dismiss()
-                                deleting = false
-                            }
-                        },
-                        content = { Text(text = stringResource(R.string.button_sure)) }
-                    )
-                }
-            }
-        }
+    // 旧弹窗是模态（dismissOnBackPress/dismissOnClickOutside 均 false），onDismissRequest 置空实现。
+    GlassDialog(
+        show = dialogState.show && firstPost != null,
+        onDismissRequest = {},
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
+        title = stringResource(R.string.title_delete),
     ) {
-        if (deletePost == null || deleting) {
-            Text(text = stringResource(id = R.string.dialog_content_wait))
+        if (deletePost == null || firstPost == null || deleting) {
+            MiuixText(text = stringResource(id = R.string.dialog_content_wait))
         } else {
             val postType = if (deletePost.id == firstPost.id) {
                 stringResource(id = R.string.this_thread)
             } else {
                 stringResource(R.string.tip_post_floor, deletePost.floor)
             }
-            Text(text = stringResource(id = R.string.message_confirm_delete, postType))
+            MiuixText(text = stringResource(id = R.string.message_confirm_delete, postType))
+        }
+        AnimatedVisibility(visible = !deleting) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GlassDialogButton(
+                    onClick = {
+                        dialogState.show = false
+                        onCancel()
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    MiuixText(
+                        text = stringResource(id = R.string.button_cancel),
+                        style = MiuixTheme.textStyles.button,
+                    )
+                }
+                GlassDialogButton(
+                    onClick = {
+                        deleting = true
+                        onConfirm().invokeOnCompletion {
+                            dialogState.show = false
+                            deleting = false
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                ) {
+                    MiuixText(
+                        text = stringResource(id = R.string.button_sure),
+                        style = MiuixTheme.textStyles.button,
+                    )
+                }
+            }
         }
     }
 }
 
 /**
- * 帖子页右下角的 miuix FAB：点开是「评论 / 跳页 / 点赞 / 更多」四项。
+ * 帖子页右下角的 miuix glass FAB：点开是「评论 / 跳页 / 点赞 / 更多」四项。
  *
- * 原来底部是一条 Material3 的 FloatingToolbar 长胶囊（头像 + 回复提示 + 三个图标），
- * 与吧内页的圆形 miuix FAB 不是同一套视觉语言，还占掉一整条列表高度。这里换成同一枚
- * [DefaultToggleFloatingActionButton]，把长胶囊上的按钮收进它的展开菜单。
- * */
-@OptIn(ExperimentalMaterial3Api::class)
+ * 触发器与菜单分别使用官方 GlassFloatingActionButton / GlassIconDropdownMenu；
+ * 展开、返回键、收起生命周期与 + → × 旋转由共享 [GlassFabMenu] 统一处理。
+ */
 @Composable
 private fun ThreadFabMenu(
     modifier: Modifier = Modifier,
@@ -809,93 +1041,78 @@ private fun ThreadFabMenu(
     onLiked: () -> Unit = {},
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    // 展开的四项画在 FAB 之外的浮层里，不会跟着按钮一起淡出，所以一滚动就先收起菜单。
-    LaunchedEffect(visible) { if (!visible) expanded = false }
-    BackHandler(expanded) { expanded = false }
 
-    val visibility by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
-        label = "threadFabVisibility",
-    )
-
-    // 点击菜单项时先收起再执行动作，避免收起动画期间的重复点击。
-    val collapse: (() -> Unit) -> Unit = { action ->
-        expanded = false
-        action()
-    }
-
-    FloatingActionButtonMenu(
-        // 缩到 70% 再下移一点，收起/恢复共用同一条 spring；scaffold 的槽位高度不变，
-        // 所以列表不会被这条动画推来推去。
-        modifier = modifier.graphicsLayer {
-            alpha = visibility
-            scaleX = 0.7f + 0.3f * visibility
-            scaleY = scaleX
-            translationY = (1f - visibility) * 32.dp.toPx()
-        },
-        expanded = expanded,
-        button = {
-            // 和吧内页 FAB 同一枚按钮：+ 号随展开旋转 45° 变成 ×，缩放同步脉冲。
-            DefaultToggleFloatingActionButton(
-                checked = expanded,
-                // 收起状态下按钮只剩 0 透明度，仍可能吃到手指；这一下不展开，等恢复显示再响应。
-                onCheckedChange = { if (visible) expanded = it },
-                contentDescription = stringResource(id = R.string.tip_reply_thread),
-            )
-        },
-    ) {
+    val items = buildList {
         if (onClickReply != null) {
-            DefaultFloatingActionButtonMenuItem(
-                onClick = { collapse(onClickReply) },
-                icon = {
-                    Icon(
-                        painter = rememberVectorPainter(MiuixIcons.Reply),
-                        contentDescription = null,
-                    )
-                },
-                text = { Text(text = stringResource(id = R.string.tip_reply_thread)) },
+            add(
+                DropdownItem(
+                    text = stringResource(id = R.string.tip_reply_thread),
+                    icon = { iconModifier ->
+                        Icon(
+                            imageVector = AppIcons.Reply,
+                            contentDescription = null,
+                            modifier = iconModifier,
+                        )
+                    },
+                    onClick = onClickReply,
+                )
             )
         }
-
-        DefaultFloatingActionButtonMenuItem(
-            onClick = { collapse(onJumpPage) },
-            icon = {
-                Icon(
-                    imageVector = Icons.Rounded.RocketLaunch,
-                    contentDescription = null,
-                )
-            },
-            text = { Text(text = stringResource(id = R.string.title_jump_page)) },
+        add(
+            DropdownItem(
+                text = stringResource(id = R.string.title_jump_page),
+                icon = { iconModifier ->
+                    Icon(
+                        imageVector = AppIcons.Rocket,
+                        contentDescription = null,
+                        modifier = iconModifier,
+                    )
+                },
+                onClick = onJumpPage,
+            )
         )
-
-        DefaultFloatingActionButtonMenuItem(
-            onClick = { collapse(onLiked) },
-            icon = {
-                Icon(
-                    imageVector = if (like.liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = null,
-                    // 已经赞过就用红的爱心，和列表卡片、楼中楼保持一致。
-                    tint = if (like.liked) LikeRed else LocalContentColor.current,
-                )
-            },
-            text = {
-                val likeLabel = stringResource(id = R.string.button_like)
-                Text(
-                    text = if (like.count > 0) "$likeLabel " + like.count.getShortNumString() else likeLabel
-                )
-            },
+        add(
+            DropdownItem(
+                text = stringResource(id = R.string.button_like).let { likeLabel ->
+                    if (like.count > 0) "$likeLabel " + like.count.getShortNumString() else likeLabel
+                },
+                icon = { iconModifier ->
+                    Icon(
+                        imageVector = if (like.liked) {
+                            AppIcons.FavoriteFill
+                        } else {
+                            AppIcons.FavoriteOutline
+                        },
+                        contentDescription = null,
+                        tint = if (like.liked) LikeRed else LocalContentColor.current,
+                        modifier = iconModifier,
+                    )
+                },
+                onClick = onLiked,
+            )
         )
-
-        DefaultFloatingActionButtonMenuItem(
-            onClick = { collapse(onClickMore) },
-            icon = {
-                Icon(
-                    imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = null,
-                )
-            },
-            text = { Text(text = stringResource(id = R.string.btn_more)) },
+        add(
+            DropdownItem(
+                text = stringResource(id = R.string.btn_more),
+                icon = { iconModifier ->
+                    Icon(
+                        imageVector = AppIcons.More,
+                        contentDescription = null,
+                        modifier = iconModifier,
+                    )
+                },
+                onClick = onClickMore,
+            )
         )
     }
+
+    GlassFabMenu(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        visible = visible,
+        contentDescription = stringResource(id = R.string.tip_reply_thread),
+        items = items,
+        // Hide/show motion is owned by GlassFabMenu so every FAB behaves identically.
+        modifier = modifier,
+    )
 }

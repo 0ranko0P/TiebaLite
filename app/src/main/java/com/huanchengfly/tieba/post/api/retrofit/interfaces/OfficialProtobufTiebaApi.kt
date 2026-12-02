@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.api.retrofit.interfaces
 
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeResponse
 import com.huanchengfly.tieba.post.api.models.protos.addPollPost.AddPollPostReponse
 import com.huanchengfly.tieba.post.api.models.protos.addThread.AddThreadResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideResponse
@@ -86,6 +87,11 @@ interface OfficialProtobufTiebaApi {
     fun pbFloorFlow(
         @Body body: MyMultipartBody,
     ): Flow<PbFloorResponse>
+
+    @POST("/c/u/feed/agreeme?cmd=309593&format=protobuf")
+    fun agreeMeFlow(
+        @Body body: MyMultipartBody,
+    ): Flow<AgreeMeResponse>
 
     @POST("/c/c/post/add?cmd=309731&format=protobuf")
     fun addPostFlow(

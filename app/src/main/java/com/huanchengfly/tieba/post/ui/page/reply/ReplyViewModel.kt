@@ -9,9 +9,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.util.fastForEach
 import androidx.core.net.toUri
 import androidx.core.text.getSpans
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import com.huanchengfly.tieba.post.App.Companion.AppBackgroundScope
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.UploadPictureResultBean
@@ -58,18 +56,26 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 
 @Stable
-@HiltViewModel
-class ReplyViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = ReplyViewModel.Factory::class)
+class ReplyViewModel @AssistedInject constructor(
     @ApplicationContext val context: Context,
     private val settingsRepo: SettingsRepository,
     private val draftDao: DraftDao,
-    savedStateHandle: SavedStateHandle
+    @Assisted private val params: Destination.Reply,
 ) : BaseViewModel<ReplyUiIntent, ReplyPartialChange, ReplyUiState, ReplyUiEvent>() {
 
-    private val params = savedStateHandle.toRoute<Destination.Reply>()
+    @AssistedFactory
+    interface Factory {
+        fun create(params: Destination.Reply): ReplyViewModel
+    }
+
+
+
 
     val forumId = params.forumId
     val forumName = params.forumName
@@ -285,6 +291,11 @@ class ReplyViewModel @Inject constructor(
                 replyUserId = replyUserId,
             )
         )
+    }
+
+    /** miuix TextField 版输入框的草稿同步：发送内容取自 [userDraft]。 */
+    fun updateDraft(text: CharSequence) {
+        userDraft = text
     }
 
     fun setEmoticonSpans(s: Editable?) {

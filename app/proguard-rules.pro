@@ -137,3 +137,22 @@
 -keepclassmembers,allowobfuscation class * {
  @com.google.gson.annotations.SerializedName <fields>;
 }
+
+# ITGSA SharedView Kit（一镜到底）：ROM 侧按类名/签名回调，不能被混淆或优化掉。
+# 与 AAR 自带的 consumer 规则一致——files() 方式引入不保证合并，这里双保险。
+-keeppackagenames com.itgsa.animation.sharedview.**
+-keep public class com.itgsa.animation.sharedview.ViewAnimationManager { public *; }
+-keep public class com.itgsa.animation.sharedview.ViewAnimationConfig { public *; }
+-keep public class com.itgsa.animation.sharedview.ViewAnimationExtras { public *; }
+-keep public class com.itgsa.animation.sharedview.ViewAnimationType { public *; }
+-keep public interface com.itgsa.animation.sharedview.ViewAnimationListener { *; }
+-keep class com.itgsa.animation.sharedview.internal.stub.CommonStubProtocolDelegate {
+    public <init>();
+}
+-keep class com.itgsa.animation.sharedview.internal.stub.CommonStubProtocolDelegate$CommonListenerAdapter {
+    public void onAnimationStart(int);
+    public void onAnimationCancel(int);
+    public void onAnimationEnd(int);
+}
+-dontwarn com.androidex.animation.sharedview.**
+-keep class com.androidex.animation.sharedview.** { *; }

@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -19,13 +20,21 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -34,14 +43,11 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,42 +86,35 @@ import com.huanchengfly.tieba.post.api.retrofit.exception.TiebaNotLoggedInExcept
 import com.huanchengfly.tieba.post.arch.isOverlapping
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.navigateDebounced
-import com.huanchengfly.tieba.post.theme.DefaultDarkColors
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
-import com.huanchengfly.tieba.post.ui.SearchToolbarSharedBoundsKey
-import com.huanchengfly.tieba.post.ui.common.LocalAnimatedVisibilityScope
 import com.huanchengfly.tieba.post.ui.common.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.ui.common.localSharedBounds
 import com.huanchengfly.tieba.post.ui.common.theme.compose.clickableNoIndication
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onCase
 import com.huanchengfly.tieba.post.ui.models.LikedForum
 import com.huanchengfly.tieba.post.ui.page.Destination
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
 import com.huanchengfly.tieba.post.ui.page.main.MainNavigationSuiteType.Companion.isFloatingNavigationBar
 import com.huanchengfly.tieba.post.ui.page.main.OnMainNavigationScrollTopEvent
 import com.huanchengfly.tieba.post.ui.page.main.bottomNavigationPlaceholder
 import com.huanchengfly.tieba.post.ui.page.main.calculateMainNavigationSuiteType
-import com.huanchengfly.tieba.post.ui.page.main.explore.topAppBarBlurEffect
-import com.huanchengfly.tieba.post.ui.widgets.compose.AccountNavIconIfCompact
-import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
-import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
 import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.plus
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListItemCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.MiuixTopBarRowHeight
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyVerticalGrid
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarPaged
 import com.huanchengfly.tieba.post.ui.widgets.compose.color
 import com.huanchengfly.tieba.post.ui.widgets.compose.placeholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
@@ -123,95 +122,22 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.MiuixLoadingIndicat
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.LocalAccount
 import com.huanchengfly.tieba.post.utils.TiebaUtil
-import com.huanchengfly.tieba.post.ui.miuix.rememberSearchBarGlass
 import kotlin.random.Random
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixEnterAlwaysScrollBehavior
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.InputField
-import top.yukonga.miuix.kmp.basic.SearchBar
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.extended.GridView
-import top.yukonga.miuix.kmp.icon.extended.ListView
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 private val FORUM_AVATAR_SIZE = 40.dp
-@Preview("HomeSearchBar")
-@Composable
-private fun HomeSearchBarPreview() {
-    Column {
-        TiebaLiteTheme {
-            HomeSearchBar(onClick = {})
-        }
-
-        TiebaLiteTheme(colorSchemeExt = DefaultDarkColors) {
-            HomeSearchBar(onClick = {})
-        }
-    }
-}
-
-/**
- * Home search entry built on the Miuix [SearchBar] / [InputField] pair.
- *
- * The home page only routes to the dedicated search screen (`Destination.Search` carries no query),
- * so the field is display-only: a transparent layer above it swallows the tap before the field can
- * take focus, which keeps the IME closed and sends every tap to [onClick]. Because the entry never
- * expands, [SearchBar]'s results slot stays empty.
- *
- * With a non-null [backdrop] the capsule is glass: the shared [rememberSearchBarGlass] treatment —
- * the same one `MiuixSearchTopBar` uses on the search page — blurs the content recorded by the host
- * Scaffold's full-screen capture (also the top bar's progressive-blur source). That capture is
- * recorded on every frame, which is what keeps the capsule readable while the page loads: a
- * page-level capture only exists in `StateScreen`'s content branch, and blurring an unrecorded layer
- * yields transparent black. Null (below API 33) falls back to the flat `surfaceContainerHigh`
- * capsule.
- *
- * @param backdrop the host capture recording the content behind the capsule (the Scaffold's, read in
- *   the `topBar` slot), or null to keep the flat capsule.
- */
-@Composable
-private fun HomeSearchBar(
-    modifier: Modifier = Modifier,
-    backdrop: LayerBackdrop? = null,
-    onClick: () -> Unit,
-) {
-    val glass = rememberSearchBarGlass(backdrop)
-
-    Box(
-        // SearchBar already insets its content by 12dp; add the remainder to line up with the
-        // page's 16dp gutter.
-        modifier = modifier.padding(horizontal = 4.dp, vertical = 8.dp)
-    ) {
-        SearchBar(
-            inputField = {
-                InputField(
-                    query = "",
-                    onQueryChange = {/* Display-only entry */ },
-                    onSearch = {/* Handled by the search screen */ },
-                    expanded = false,
-                    onExpandedChange = {/* Never expands */ },
-                    label = stringResource(id = R.string.hint_search),
-                    modifier = glass.modifier,
-                    color = glass.capsuleColor,
-                )
-            },
-            onExpandedChange = {/* Never expands */ },
-            expanded = false,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            // Unreachable: this entry routes to Destination.Search instead of searching in place.
-        }
-
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clickableNoIndication(onClick = onClick)
-        )
-    }
-}
 
 @Composable
 private fun Header(text: String, modifier: Modifier = Modifier, invert: Boolean = false) {
@@ -239,7 +165,7 @@ private fun ForumItemPlaceholder(showAvatar: Boolean) {
             Spacer(modifier = Modifier.width(14.dp))
         }
 
-        Text(
+        MiuixText(
             text = "",
             modifier = Modifier
                 .weight(1.0f)
@@ -254,7 +180,7 @@ private fun ForumItemPlaceholder(showAvatar: Boolean) {
                 .padding(vertical = 4.dp)
                 .placeholder(color = placeholderColor)
         ) {
-            Text(text = "0", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            MiuixText(text = "0", fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -279,7 +205,7 @@ fun HistoryItem(
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         avatar()
-        Text(text = title, color = contentColor, style = MaterialTheme.typography.labelMedium)
+        MiuixText(text = title, color = contentColor, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -306,7 +232,7 @@ private fun HistoryRow(modifier: Modifier = Modifier, history: List<History>, on
             Spacer(modifier = Modifier.weight(1f))
 
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                imageVector = AppIcons.ChevronForward,
                 contentDescription = stringResource(id = R.string.desc_show),
                 modifier = Modifier.graphicsLayer {
                     rotationZ = degrees
@@ -357,7 +283,7 @@ private fun ForumItemContent(forum: LikedForum, showAvatar: Boolean) {
         }
 
         Box(modifier = Modifier.weight(1.0f)) {  // Boxing for transition animation
-            Text(
+            MiuixText(
                 text = forum.name,
                 modifier = Modifier.onCase(showAvatar) { // Enable transition on List Mode (showAvatar)
                     localSharedBounds(key = ForumTitleSharedBoundsKey(forum.name, null))
@@ -372,20 +298,21 @@ private fun ForumItemContent(forum: LikedForum, showAvatar: Boolean) {
             modifier = Modifier.width(54.dp),
             // Half the enclosing card's radius, so the badge's corners stay concentric with it.
             shape = SquircleShape(Sizes.CornerRadius / 2),
-            color = MaterialTheme.colorScheme.secondary,
+            color = MiuixTheme.colorScheme.secondary,
+            contentColor = MiuixTheme.colorScheme.onSecondary,
         ) {
             Row(
                 modifier = Modifier.padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = forum.level, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                MiuixText(text = forum.level, fontSize = 11.sp, fontWeight = FontWeight.Bold)
 
                 if (forum.signed) {
                     Spacer(modifier = Modifier.width(4.dp))
 
                     Icon(
-                        imageVector = MiuixIcons.Basic.Check,
+                        imageVector = AppIcons.Ok,
                         contentDescription = stringResource(id = R.string.tip_signed),
                         modifier = Modifier.size(12.dp),
                     )
@@ -412,11 +339,17 @@ private fun LazyGridScope.forumItems(
         val forum = forums[it]
         if (forum != null) {
             ListItemCard(
-                modifier = Modifier.animateItem(
-                    placementSpec = ForumReflowPlacementSpec,
-                    fadeInSpec = ForumReflowFadeInSpec,
-                    fadeOutSpec = ForumReflowFadeOutSpec,
-                )
+                modifier = Modifier
+                    .navTransitionSource(
+                        route = Destination.Forum(forumName = forum.name, avatar = forum.avatar),
+                        cornerRadius = Sizes.CornerRadius,
+                        sourceKey = "forum-${forum.id}",
+                    )
+                    .animateItem(
+                        placementSpec = ForumReflowPlacementSpec,
+                        fadeInSpec = ForumReflowFadeInSpec,
+                        fadeOutSpec = ForumReflowFadeOutSpec,
+                    )
             ) {
                 LongClickMenu(
                     menuContent = {
@@ -495,24 +428,15 @@ fun AnimatedVisibilityScope.HomePage(
     val loggedIn = LocalAccount.current != null
     val sharedTransitionScope = LocalSharedTransitionScope.current
     val context = LocalContext.current
-    val navigator = LocalNavController.current
+    val navigator = currentAppNavigator
     val gridState = rememberLazyGridState()
     val scrollBehavior = rememberMiuixEnterAlwaysScrollBehavior()
+    val onOverscrollOffsetChanged: (Float) -> Unit = remember(scrollBehavior) {
+        { offset -> scrollBehavior.state.overscrollOffset = offset }
+    }
 
     var unfollowForum by remember { mutableStateOf<LikedForum?>(null) }
     val confirmUnfollowDialog = rememberDialogState()
-    unfollowForum?.let {
-        ConfirmDialog(
-            dialogState = confirmUnfollowDialog,
-            onConfirm = {
-                viewModel.onDislikeForum(forum = it)
-            },
-            onDismiss = { unfollowForum = null },
-            title = { Text(text = stringResource(R.string.button_unfollow)) }
-        ) {
-            Text(text = stringResource(R.string.title_dialog_unfollow_forum, it.name))
-        }
-    }
 
     // Read once, above the scaffold: the toggle lives in the top bar while the grid lives in the
     // content lambda, and both need the same value to stay in sync.
@@ -534,57 +458,106 @@ fun AnimatedVisibilityScope.HomePage(
             // Scaffold lays the body out from (0, 0) — also covers the strip the bar floats over,
             // including the pull-to-refresh container's displaced content.
             val glassBackdrop = LocalLiquidGlassBackdrop.current
-            TopAppBarPaged(
-                modifier = Modifier
-                    .topAppBarBlurEffect(
-                        sharedTransitionScope = sharedTransitionScope,
-                        rootAnimatedVisibilityScope = LocalAnimatedVisibilityScope.current,
-                        blurEnabled = { gridState.canScrollBackward || scrollBehavior.isOverlapping },
-                    ),
-                // No page title: the account avatar and the action icons already identify the page.
-                title = {},
-                navigationIcon = {
-                    AccountNavIconIfCompact(onLoginClicked = { navigator.navigate(Destination.Login) })
-                },
+            val contentScrolled by remember {
+                derivedStateOf {
+                    sharedTransitionScope?.isTransitionActive != true &&
+                        !transition.isRunning && gridState.canScrollBackward
+                }
+            }
+            // Use the official non-progressive action-bar material path. With progressiveBlur=false
+            // GlassTopAppBar gives child buttons rawBackdrop + ActionBarMask directly; progressive
+            // mode instead routes them through the separately recorded band without that underlay.
+            // The former is independent of whether the pixels behind the actions are one large card
+            // or two narrow cards, so both list modes render the same capsule and cannot lose the
+            // capsule to the progressive band's capture gating.
+            GlassTopAppBar(
+                title = "",
+                isContentScrolled = contentScrolled,
+                expandable = false,
+                progressiveBlur = false,
+                backdrop = glassBackdrop,
+                scrollBehavior = scrollBehavior,
                 actions = {
                     if (loggedIn) {
                         val isSinging by viewModel.isOkSignWorkerRunning.collectAsStateWithLifecycle(true)
-                        ActionItem(
-                            icon = MiuixIcons.Ok,
-                            contentDescription = R.string.title_oksign,
-                            enabled = !isSinging
-                        ) {
-                            TiebaUtil.startSign(context)
-                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GlassIconButton(
+                                onClick = { if (!isSinging) TiebaUtil.startSign(context) },
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Ok,
+                                    contentDescription = stringResource(R.string.title_oksign),
+                                    tint = if (isSinging) {
+                                        MiuixTheme.colorScheme.disabledOnSecondaryVariant
+                                    } else {
+                                        MiuixTheme.colorScheme.onSurface
+                                    },
+                                )
+                            }
 
-                        ActionItem(
-                            // Icon doubles as the state indicator: list view while in single-column
-                            // mode, grid view while in two-column mode.
-                            icon = if (listSingle) MiuixIcons.ListView else MiuixIcons.GridView,
-                            contentDescription = R.string.title_switch_list_single,
-                            onClick = viewModel::onListModeChanged
-                        )
+                            GlassIconButton(
+                                onClick = viewModel::onListModeChanged,
+                            ) {
+                                // Icon doubles as the state indicator: list view while in single-column
+                                // mode, grid view while in two-column mode.
+                                Icon(
+                                    imageVector = if (listSingle) AppIcons.ListView else AppIcons.GridView,
+                                    contentDescription = stringResource(R.string.title_switch_list_single),
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
                     }
                 },
-                scrollBehavior = scrollBehavior,
-                canScrollBackward = {
-                    sharedTransitionScope?.isTransitionActive != true && !transition.isRunning && gridState.canScrollBackward
-                },
-                backdrop = glassBackdrop,
-            ) {
-                HomeSearchBar(
-                    modifier = Modifier.localSharedBounds(key = SearchToolbarSharedBoundsKey, zIndexInOverlay = 2.0f),
-                    // The same capture the top bar's progressive blur samples: the capsule blurs
-                    // the page content that scrolls underneath it, in every page state.
-                    backdrop = glassBackdrop,
-                    onClick = { navigator.navigateDebounced(route = Destination.Search) },
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-            }
+            )
         },
         bottomBar = bottomNavigationPlaceholder, // MainPage BottomNavBar placeholder
         bottomBarAtop = calculateMainNavigationSuiteType().isFloatingNavigationBar,
     ) { contentPaddings ->
+
+        // GlassDialog 必须组合在 Scaffold 内部（Scaffold 提供 LocalDialogStates 渲染通道），
+        // 否则注册进孤儿列表、永远不渲染。
+    unfollowForum?.let {
+        GlassDialog(
+            show = confirmUnfollowDialog.show,
+            onDismissRequest = { confirmUnfollowDialog.show = false },
+            onDismissFinished = { unfollowForum = null },
+            backdrop = LocalLiquidGlassPopupBackdrop.current,
+            title = stringResource(R.string.button_unfollow),
+            summary = stringResource(R.string.title_dialog_unfollow_forum, it.name),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GlassDialogButton(
+                    onClick = { confirmUnfollowDialog.show = false },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    MiuixText(
+                        text = stringResource(id = R.string.button_cancel),
+                        style = MiuixTheme.textStyles.button,
+                    )
+                }
+                GlassDialogButton(
+                    onClick = {
+                        viewModel.onDislikeForum(forum = it)
+                        confirmUnfollowDialog.show = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                ) {
+                    MiuixText(
+                        text = stringResource(id = R.string.button_sure),
+                        style = MiuixTheme.textStyles.button,
+                    )
+                }
+            }
+        }
+    }
+
         val coroutineScope = rememberCoroutineScope()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         val forums = viewModel.forums.collectAsLazyPagingItems()
@@ -655,6 +628,7 @@ fun AnimatedVisibilityScope.HomePage(
                         .fillMaxSize()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     state = gridState,
+                    onOverscrollOffsetChanged = onOverscrollOffsetChanged,
                     // Gutters and rhythm match the other card lists; the item's own horizontal
                     // padding was removed so the cards line up with them.
                     contentPadding = contentPaddings + PaddingValues(horizontal = 16.dp),
@@ -715,7 +689,7 @@ private fun ExploreButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
         modifier = modifier,
         colors = ButtonDefaults.buttonColors(),
     ) {
-        Text(
+        MiuixText(
             text = stringResource(R.string.button_go_to_explore),
             color = MiuixTheme.colorScheme.onSecondaryVariant,
             style = MiuixTheme.textStyles.button,
@@ -741,26 +715,25 @@ private fun GuestScreen(
     // 无插画：HyperOS 的未登录态用纯文字承载，宇航员动画只保留给登录后的空列表页。
     TipScreen(
         title = {
-            Text(text = stringResource(id = R.string.title_not_logged_in))
+            MiuixText(text = stringResource(id = R.string.title_not_logged_in))
         },
         modifier = modifier,
         message = {
-            Text(text = stringResource(R.string.home_empty_login), textAlign = TextAlign.Center)
+            MiuixText(text = stringResource(R.string.home_empty_login), textAlign = TextAlign.Center)
         },
         actions = {
             Button(
                 onClick = onLoginClicked,
-                modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColorsPrimary(),
             ) {
-                Text(
+                MiuixText(
                     text = stringResource(R.string.button_login),
                     color = MiuixTheme.colorScheme.onPrimary,
                     style = MiuixTheme.textStyles.button,
                 )
             }
 
-            ExploreButton(modifier = Modifier.fillMaxWidth(), onClick = onExploreClicked)
+            ExploreButton(onClick = onExploreClicked)
         }
     )
 }
@@ -769,7 +742,7 @@ private fun GuestScreen(
 private fun EmptyScreen(modifier: Modifier = Modifier, onExploreClicked: () -> Unit) {
     TipScreen(
         title = {
-            Text(text = stringResource(id = R.string.title_empty))
+            MiuixText(text = stringResource(id = R.string.title_empty))
         },
         modifier = modifier,
         image = {

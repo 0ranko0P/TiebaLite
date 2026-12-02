@@ -3,8 +3,6 @@ package com.huanchengfly.tieba.post.ui.page.user.followlist
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Immutable
-import androidx.lifecycle.SavedStateHandle
-import androidx.navigation.toRoute
 import com.huanchengfly.tieba.post.api.models.FollowListBean.FollowUserBean
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.arch.BaseStateViewModel
@@ -30,7 +28,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.util.Objects
-import javax.inject.Inject
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 
 sealed interface FollowListUiEvent : UiEvent {
     data class FollowFailed(val message: String) : FollowListUiEvent
@@ -51,19 +51,25 @@ data class FollowListUiState(
     val users: List<FollowUser> = emptyList(),
 ) : UiState
 
-@HiltViewModel
-class FollowListViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = FollowListViewModel.Factory::class)
+class FollowListViewModel @AssistedInject constructor(
     @param:ApplicationContext val context: Context,
     private val userProfileRepo: UserProfileRepository,
-    savedStateHandle: SavedStateHandle
+    @Assisted private val param: Destination.UserFollowList,
 ) : BaseStateViewModel<FollowListUiState>() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(param: Destination.UserFollowList): FollowListViewModel
+    }
+
 
     override val errorHandler = CoroutineExceptionHandler { _, e ->
         Log.e(TAG, "onError: ", e)
         _uiState.update { it.copy(isRefreshing = false, isLoadingMore = false, error = e) }
     }
 
-    private val param = savedStateHandle.toRoute<Destination.UserFollowList>()
+
     val uid: Long = param.uid
 
     val filteredUsers: StateFlow<List<FollowUser>> = _uiState

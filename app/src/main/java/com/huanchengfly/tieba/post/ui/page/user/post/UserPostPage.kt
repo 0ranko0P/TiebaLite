@@ -10,10 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -33,7 +34,6 @@ import com.huanchengfly.tieba.post.ui.models.user.PostContent
 import com.huanchengfly.tieba.post.ui.models.user.PostListItem
 import com.huanchengfly.tieba.post.ui.page.Destination.SubPosts
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
 import com.huanchengfly.tieba.post.ui.page.user.post.UserPostViewModel.Companion.UserPostVmFactory
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadStaggeredGrid
@@ -42,6 +42,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
 
 @Composable
 fun UserPostPage(
@@ -49,9 +50,10 @@ fun UserPostPage(
     fluid: Boolean = false,
     gridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    header: @Composable () -> Unit = {},
     viewModel: UserPostViewModel = hiltViewModel<UserPostViewModel, UserPostVmFactory> { it.create(uid) },
 ) {
-    val navigator = LocalNavController.current
+    val navigator = currentAppNavigator
 
     val isRefreshing by viewModel.uiState.collectPartialAsState(
         prop1 = UserPostUiState::isRefreshing,
@@ -101,7 +103,7 @@ fun UserPostPage(
             SwipeUpLazyLoadStaggeredGrid(
                 modifier = Modifier.fillMaxSize(),
                 state = gridState,
-                columns = StaggeredGridCells.Adaptive(400.dp),
+                columns = StaggeredGridCells.Adaptive(320.dp),
                 contentPadding = contentPadding + PaddingValues(
                     start = 16.dp,
                     top = 12.dp,
@@ -113,6 +115,7 @@ fun UserPostPage(
                 onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
                 bottomIndicator = defaultBottomIndicator,
             ) {
+                item(key = "profile_header", span = StaggeredGridItemSpan.FullLine) { header() }
                 itemsIndexed(data, key = { _, it -> it.lazyListKey }) { _, post ->
                     UserPostItem(
                         post = post,

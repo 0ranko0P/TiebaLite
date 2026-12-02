@@ -1,38 +1,23 @@
 package com.huanchengfly.tieba.post.ui.page.dialogs
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CopyAll
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.FloatingToolbarExitDirection
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,19 +26,22 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.toastShort
-import com.huanchengfly.tieba.post.ui.common.theme.compose.onNotNull
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.ExtendedFabHeight
-import com.huanchengfly.tieba.post.ui.widgets.compose.PlainTooltipBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.ToolbarToFabGap
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGestureAwareInsets
+import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixPinnedScrollBehavior
+import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixScaffoldBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.utils.TiebaUtil
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Share
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 fun CopyTextDialogPage(
@@ -61,109 +49,117 @@ fun CopyTextDialogPage(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val toolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(
-        exitDirection = FloatingToolbarExitDirection.Bottom
-    )
+    val scrollState = rememberScrollState()
+    val scrollBehavior = rememberMiuixPinnedScrollBehavior()
 
-    Scaffold(
+    MyScaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(text = stringResource(id = R.string.menu_copy))
-                        Text(
-                            text = stringResource(id = R.string.tip_copy_text),
-                            style = MaterialTheme.typography.bodySmall
+            GlassTopAppBar(
+                title = stringResource(R.string.menu_copy),
+                isContentScrolled = scrollState.canScrollBackward,
+                expandable = false,
+                progressiveBlur = true,
+                backdrop = rememberMiuixScaffoldBackdrop(),
+                scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    GlassIconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = AppIcons.Back,
+                            contentDescription = stringResource(R.string.button_back),
+                            tint = MiuixTheme.colorScheme.onSurface,
                         )
                     }
                 },
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = onBack)
-                },
-                scrollBehavior = scrollBehavior
             )
         },
         bottomBar = {
-            Spacer(modifier = Modifier.windowInsetsBottomHeight(rememberGestureAwareInsets(WindowInsets.navigationBars)))
-        }
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .clipToBounds(),
-            contentAlignment = Alignment.Center
-        ) {
-            val colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
-            val fabElevation = FloatingActionButtonDefaults.loweredElevation()
-
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .offset(y = -FloatingToolbarDefaults.ScreenOffset / 2)
-                    .zIndex(1f)
-                    .onNotNull(toolbarScrollBehavior) {
-                        with(it) { floatingScrollBehavior() }
-                    },
-                horizontalArrangement = Arrangement.spacedBy(ToolbarToFabGap),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ExtendedFloatingActionButton(
-                    text = {
-                        Text(text = stringResource(R.string.btn_copy_all))
-                    },
-                    icon = { Icon(imageVector = Icons.Rounded.CopyAll, contentDescription = null) },
-                    onClick = {
-                        TiebaUtil.copyText(context, text)
-                        onBack()
-                    },
-                    containerColor = colors.toolbarContainerColor,
-                    contentColor = LocalContentColor.current,
-                    elevation = fabElevation
-                )
-
-                val shareContentDescription = stringResource(R.string.title_share)
-                PlainTooltipBox(
-                    positionProvider = rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
-                    contentDescription = shareContentDescription,
+                Row(
+                    modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     FloatingActionButton(
-                        modifier = Modifier.size(ExtendedFabHeight),
                         onClick = {
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                putExtra(Intent.EXTRA_TEXT, text)
-                                type = "text/plain"
-                            }
-                            val shareIntent = Intent.createChooser(intent, shareContentDescription)
-                            runCatching {
-                                context.startActivity(shareIntent)
-                            }
-                            .onFailure { context.toastShort(text = it.getErrorMessage()) }
+                            TiebaUtil.copyText(context, text)
+                            context.toastShort(R.string.toast_copy_success)
                         },
-                        containerColor = colors.fabContainerColor,
-                        contentColor = colors.fabContentColor,
-                        elevation = fabElevation,
                     ) {
-                        Icon(MiuixIcons.Share, contentDescription = shareContentDescription)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Copy,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MiuixTheme.colorScheme.onPrimary,
+                            )
+                            Text(
+                                text = stringResource(R.string.btn_copy_all),
+                                color = MiuixTheme.colorScheme.onPrimary,
+                                style = MiuixTheme.textStyles.button,
+                            )
+                        }
+                    }
+                    FloatingActionButton(
+                        onClick = {
+                            val sendIntent = Intent(Intent.ACTION_SEND)
+                                .setType("text/plain")
+                                .putExtra(Intent.EXTRA_TEXT, text)
+                            runCatching {
+                                context.startActivity(Intent.createChooser(sendIntent, null))
+                            }.onFailure {
+                                context.toastShort(it.getErrorMessage())
+                            }
+                        },
+                        containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Share,
+                            contentDescription = stringResource(R.string.title_share),
+                            tint = MiuixTheme.colorScheme.primary,
+                        )
                     }
                 }
+                Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
-
-            SelectionContainer(
+        },
+    ) { contentPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .clipToBounds()
+                .verticalScroll(scrollState)
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .overScrollVertical(),
+        ) {
+            Column(
                 modifier = Modifier
-                    .nestedScroll(connection = scrollBehavior.nestedScrollConnection)
-                    .nestedScroll(connection = toolbarScrollBehavior)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
+                    .fillMaxWidth()
+                    .padding(contentPadding),
             ) {
-                Text(
-                    text = text,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                SmallTitle(text = stringResource(R.string.tip_copy_text))
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                    insideMargin = PaddingValues(16.dp),
+                ) {
+                    SelectionContainer {
+                        Text(
+                            text = text,
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MiuixTheme.colorScheme.onSurfaceContainer,
+                            style = MiuixTheme.textStyles.paragraph,
+                        )
+                    }
+                }
             }
         }
     }

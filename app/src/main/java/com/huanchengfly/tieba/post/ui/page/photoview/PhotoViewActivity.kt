@@ -188,10 +188,20 @@ class PhotoViewActivity : AppCompatActivity() {
             }
         }
 
-        fun launchSinglePhoto(context: Context, url: String) {
+        fun launchSinglePhoto(
+            context: Context,
+            url: String,
+            morphState: MorphState? = null,
+            anchor: MorphAnchor? = null,
+        ) {
             if (url.isNotEmpty() && url.isNotBlank()) {
                 val picItem = PicItem(picId = ImageUtil.getPicId(url), picIndex = 1, url)
-                launch(context, data = PhotoViewData(data = null, picItems = listOf(picItem)))
+                launch(
+                    context = context,
+                    data = PhotoViewData(data = null, picItems = listOf(picItem)),
+                    morphState = morphState,
+                    anchor = anchor,
+                )
             } else {
                 context.toastShort(R.string.desc_image_empty_url)
             }

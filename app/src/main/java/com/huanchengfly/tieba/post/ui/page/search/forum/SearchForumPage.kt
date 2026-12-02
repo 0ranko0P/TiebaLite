@@ -12,7 +12,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +30,6 @@ import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.common.localSharedBounds
 import com.huanchengfly.tieba.post.ui.models.search.SearchForum
 import com.huanchengfly.tieba.post.ui.page.Destination.Forum
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
@@ -39,6 +38,8 @@ import com.huanchengfly.tieba.post.plus
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListItemCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 @Composable
 fun SearchForumPage(
@@ -71,7 +72,7 @@ fun SearchForumPage(
             onRefresh = viewModel::onRefresh,
             contentPadding = contentPadding,
         ) {
-            val navigator = LocalNavController.current
+            val navigator = currentAppNavigator
             val headerContentType = Integer.MAX_VALUE
 
             val onForumClickedListener: (SearchForum) -> Unit = {
@@ -98,7 +99,13 @@ fun SearchForumPage(
                         )
                     }
                     item(key = exactMatchForum.id) {
-                        ListItemCard {
+                        ListItemCard(
+                            modifier = Modifier.navTransitionSource(
+                                route = Forum(forumName = exactMatchForum.name, avatar = exactMatchForum.avatar),
+                                cornerRadius = Sizes.CornerRadius,
+                                sourceKey = "search-forum-exact-${exactMatchForum.id}",
+                            )
+                        ) {
                             SearchForumItem(forum = exactMatchForum, onClick = onForumClickedListener)
                         }
                     }
@@ -113,7 +120,13 @@ fun SearchForumPage(
                         )
                     }
                     items(fuzzyMatchForums, key = { it.id }) {
-                        ListItemCard {
+                        ListItemCard(
+                            modifier = Modifier.navTransitionSource(
+                                route = Forum(forumName = it.name, avatar = it.avatar),
+                                cornerRadius = Sizes.CornerRadius,
+                                sourceKey = "search-forum-${it.id}",
+                            )
+                        ) {
                             SearchForumItem(forum = it, onClick = onForumClickedListener)
                         }
                     }

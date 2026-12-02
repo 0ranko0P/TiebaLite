@@ -7,9 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.Error
 import com.huanchengfly.tieba.post.api.TiebaApi
@@ -32,7 +33,6 @@ import com.huanchengfly.tieba.post.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.ui.models.PostData
 import com.huanchengfly.tieba.post.ui.models.SubPostItemData
 import com.huanchengfly.tieba.post.ui.page.Destination
-import com.huanchengfly.tieba.post.ui.page.Destination.Companion.navTypeOf
 import com.huanchengfly.tieba.post.ui.page.Destination.Reply
 import com.huanchengfly.tieba.post.ui.page.Destination.SubPosts
 import com.huanchengfly.tieba.post.ui.page.threadstore.ThreadStoreUiEvent
@@ -41,6 +41,7 @@ import com.huanchengfly.tieba.post.utils.extension.set
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -57,25 +58,23 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
-import kotlin.reflect.typeOf
 
 @Stable
-@HiltViewModel
-class ThreadViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = ThreadViewModel.Factory::class)
+class ThreadViewModel @AssistedInject constructor(
     @ApplicationContext val context: Context,
     private val historyRepo: HistoryRepository,
     private val storeRepo: ThreadStoreRepository,
     private val threadRepo: PbPageRepository,
     settingsRepository: SettingsRepository,
-    savedStateHandle: SavedStateHandle
+    @Assisted private val params: Destination.Thread,
 ) : BaseStateViewModel<ThreadUiState>() {
 
-    private val params = savedStateHandle.toRoute<Destination.Thread>(
-        typeMap = mapOf(typeOf<ThreadFrom?>() to navTypeOf<ThreadFrom?>(isNullableAllowed = true))
-    )
-
-    private val threadId: Long = params.threadId
+    @AssistedFactory
+    interface Factory {
+        fun create(params: Destination.Thread): ThreadViewModel
+    }
+    val threadId: Long = params.threadId
     private val postId: Long = params.postId
     private val historyTimeStamp = System.currentTimeMillis()
 
@@ -145,20 +144,31 @@ class ThreadViewModel @Inject constructor(
     }
 
     init {
-        requestLoad(page = 0, postId = postId, scrollToReply = params.scrollToReply)
+        // 点击时已经发出的首屏请求（若有）直接接管，省掉导航+首次组合这段时间。
+        requestLoad(
+            page = 0,
+            postId = postId,
+            scrollToReply = params.scrollToReply,
+            prefetched = ThreadPrefetchCache.consume(params.prefetchKey()),
+        )
         viewModelScope.launch {
             hideReply = settingsRepository.habitSettings.snapshot().hideReply
         }
     }
 
-    fun requestLoad(page: Int = 1, postId: Long, scrollToReply: Boolean = true) {
+    fun requestLoad(
+        page: Int = 1,
+        postId: Long,
+        scrollToReply: Boolean = true,
+        prefetched: Deferred<PbPageUiResponse>? = null,
+    ) {
         if (isRefreshing) return // Check refreshing
 
         val oldState = _uiState.updateAndGet { it.copy(isRefreshing = true, error = null) }
         launchInVM {
             val sortType = oldState.sortType
             val fromType = from.takeIf { it == FROM_STORE }.orEmpty()
-            val response = threadRepo
+            val response = prefetched?.await() ?: threadRepo
                 .pbPage(threadId, page, postId, forumId, oldState.seeLz, sortType, from = fromType)
             val pageData = response.page.let {
                 it.mapToUiModel(
@@ -644,6 +654,8 @@ class ThreadViewModel @Inject constructor(
 
     fun onOpenSubPost(post: PostData, subPostId: Long) {
         val forumId = forumId ?: return
+        // Keep the actual clicked parent floor composed during the sub-reply page's first load.
+        SubPostsPreviewCache.put(threadId, post)
         sendUiEvent(
             ThreadUiEvent.ToSubPostsDestination(SubPosts(threadId, forumId, post.id, subPostId))
         )

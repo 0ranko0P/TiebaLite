@@ -1,11 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
 import android.os.Build
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.ContentPasteSearch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.R
@@ -16,6 +14,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPrefer
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SettingsSegmentedPrefsScope
 import com.huanchengfly.tieba.post.utils.buildAppSettingsIntent
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun PrivacySettingsPage(
@@ -37,7 +36,10 @@ fun PrivacySettingsPage(
     }
 }
 
-fun SettingsSegmentedPrefsScope<PrivacySettings>.appLinkPreference() = customPreference { position ->
+fun SettingsSegmentedPrefsScope<PrivacySettings>.appLinkPreference(
+    containerColor: Color? = null,
+    containerBorderColor: Color? = null,
+) = customPreference { position ->
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = LocalSnackbarHostState.current
@@ -45,8 +47,8 @@ fun SettingsSegmentedPrefsScope<PrivacySettings>.appLinkPreference() = customPre
     SegmentedPreference(
         title = R.string.title_settings_app_link,
         position = position,
-        summary = R.string.summary_app_link,
-        leadingIcon = Icons.AutoMirrored.Outlined.OpenInNew,
+        containerColor = containerColor ?: MiuixTheme.colorScheme.surfaceContainer,
+        containerBorderColor = containerBorderColor,
         onClick = {
             runCatching {
                 context.startActivity(
@@ -70,7 +72,5 @@ fun SettingsSegmentedPrefsScope<PrivacySettings>.clipboardPreference() {
     toggleablePreference(
         property = PrivacySettings::readClipBoardLink,
         title = R.string.title_settings_clipboard_link,
-        summary = R.string.summary_clipboard_link,
-        leadingIcon = Icons.Outlined.ContentPasteSearch
     )
 }

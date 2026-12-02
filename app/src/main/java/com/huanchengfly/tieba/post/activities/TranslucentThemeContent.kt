@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.activities
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -8,13 +9,14 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,32 +29,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconButtonShapes
-import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.IconToggleButtonColors
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSliderState
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonColors
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SliderDefaults
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +56,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
@@ -67,6 +64,11 @@ import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -88,9 +90,6 @@ import com.huanchengfly.tieba.post.utils.ColorUtils
 import com.huanchengfly.tieba.post.utils.DisplayUtil
 import com.huanchengfly.tieba.post.utils.DisplayUtil.toDpSize
 import kotlin.math.abs
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.extended.Refresh
 
 private val ColorThumbSize = DpSize(4.dp, 38.dp)
 
@@ -145,18 +144,25 @@ private fun TranslucentThemeContent(
 ) {
     val maxWidth = Modifier.fillMaxWidth()
     Column(modifier = modifier) {
-        val buttonColor = ButtonDefaults.elevatedButtonColors(
-            disabledContainerColor = MaterialTheme.colorScheme.primary,
-            disabledContentColor = MaterialTheme.colorScheme.onPrimary
+        val buttonColor = ButtonDefaults.buttonColors(
+            color = MiuixTheme.colorScheme.surface,
+            disabledColor = MiuixTheme.colorScheme.primary,
+            contentColor = MiuixTheme.colorScheme.primary,
+            disabledContentColor = MiuixTheme.colorScheme.onPrimary,
         )
 
-        TextButton(
+        Button(
             onClick = onSelectWallpaper,
             modifier = Modifier.fillMaxWidth(),
-            shape = SquircleShape(SquircleCornerRadius.Medium),
-            colors = buttonColor
+            cornerRadius = SquircleCornerRadius.Medium,
+            colors = buttonColor,
+            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            Text(stringResource(R.string.title_select_pic), fontWeight = FontWeight.Bold)
+            Text(
+                text = stringResource(R.string.title_select_pic),
+                style = MiuixTheme.textStyles.button,
+                fontWeight = FontWeight.Bold,
+            )
         }
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -204,15 +210,16 @@ private fun TranslucentThemeContent(
 
         Spacer(modifier = Modifier.height(16.dp))
         Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = SquircleShape(SquircleCornerRadius.Small)
+            color = MiuixTheme.colorScheme.secondaryContainer,
+            contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
+            shape = SquircleShape(SquircleCornerRadius.Small),
         ) {
             Row(
                 modifier = maxWidth.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Warning,
+                    imageVector = AppIcons.Error,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                     tint = Color.Red
@@ -325,7 +332,10 @@ private fun WallpaperOverlay(
 private fun SelectableTextButton(
     modifier: Modifier = Modifier,
     @StringRes text: Int,
-    colors: ButtonColors = ButtonDefaults.textButtonColors(),
+    colors: ButtonColors = ButtonDefaults.buttonColors(
+        color = MiuixTheme.colorScheme.surface,
+        contentColor = MiuixTheme.colorScheme.primary,
+    ),
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -335,24 +345,38 @@ private fun SelectableTextButton(
         label = "SelectableTextButtonAnimation"
     )
 
-    TextButton(
+    Button(
         onClick = onClick,
         modifier = modifier.graphicsLayer {
             scaleX = scaleAnim
             scaleY = scaleAnim
         },
         enabled = !selected,
-        shape = SquircleShape(SquircleCornerRadius.Medium),
-        colors = colors
+        cornerRadius = SquircleCornerRadius.Medium,
+        colors = colors,
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Icon(
-            imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-            contentDescription = null
-        )
+        if (selected) {
+            Icon(
+                imageVector = AppIcons.Ok,
+                contentDescription = null,
+            )
+        } else {
+            val indicatorColor = LocalContentColor.current
+            Canvas(modifier = Modifier.size(24.dp)) {
+                val strokeWidth = 2.dp.toPx()
+                drawCircle(
+                    color = indicatorColor,
+                    radius = size.minDimension / 2f - strokeWidth / 2f,
+                    style = Stroke(strokeWidth),
+                )
+            }
+        }
         Text(
             text = stringResource(text),
             color = LocalContentColor.current,
             modifier = Modifier.fillMaxWidth(),
+            style = MiuixTheme.textStyles.button,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
@@ -365,7 +389,7 @@ private fun ColorSliderResetButton(modifier: Modifier = Modifier, tint: Color, o
         modifier = modifier.size(ColorThumbSize.height).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(imageVector = MiuixIcons.Refresh, contentDescription = null, tint = tint)
+        Icon(imageVector = AppIcons.Refresh, contentDescription = null, tint = tint)
     }
 }
 
@@ -379,63 +403,63 @@ private fun ImageFilterPanel(
 ) {
     val titleStyle = MaterialTheme.typography.titleSmall
     val accentColorAnim by animateColorAsState(color, spring(stiffness = Spring.StiffnessLow))
-    val sliderColors = SliderDefaults.colors(
-        activeTrackColor = accentColorAnim,
-        inactiveTrackColor = accentColorAnim.copy(0.3f),
-        thumbColor = remember(color) { Color(ColorUtils.getDarkerColor(color.toArgb())) }
+    val thumbColor = remember(color) { Color(ColorUtils.getDarkerColor(color.toArgb())) }
+    val sliderColors = SliderDefaults.sliderColors(
+        foregroundColor = accentColorAnim,
+        backgroundColor = accentColorAnim.copy(0.3f),
+        thumbColor = thumbColor,
     )
 
-    // Delay blur progress changes until onValueChangeFinished
-    val blurState = rememberSliderState(value = blur, steps = 124, valueRange = 0f..125.0f)
-    LaunchedEffect(onBlurChanged, blurState) {
-        blurState.onValueChangeFinished = { onBlurChanged(blurState.value) }
-    }
+    // Keep the drag value local and publish blur only when the gesture finishes.
+    var blurValue by rememberSaveable { mutableFloatStateOf(blur) }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val interactionSource = remember { MutableInteractionSource() }
-
         Text(text = stringResource(R.string.title_translucent_theme_alpha), style = titleStyle)
-        Slider(
-            value = alpha,
-            onValueChange = onAlphaChanged,
-            modifier = Modifier.weight(1.0f).padding(start = 8.dp),
-            colors = sliderColors,
-            interactionSource = interactionSource,
-            thumb = {
-                SliderDefaults.Thumb(interactionSource, colors = sliderColors, thumbSize = ColorThumbSize)
-            },
-            track = { sliderState ->
-                SliderDefaults.Track(sliderState, colors = sliderColors)
-            },
-        )
-        ColorSliderResetButton(tint = sliderColors.thumbColor) {
+        Box(
+            modifier = Modifier
+                .weight(1.0f)
+                .height(48.dp)
+                .padding(start = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Slider(
+                value = alpha,
+                onValueChange = onAlphaChanged,
+                modifier = Modifier.fillMaxWidth(),
+                colors = sliderColors,
+            )
+        }
+        ColorSliderResetButton(tint = thumbColor) {
             onAlphaChanged(1.0f)
         }
     }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val interactionSource = remember { MutableInteractionSource() }
-
         Text(text = stringResource(R.string.title_translucent_theme_blur), style = titleStyle)
-        Slider(
-            state = blurState,
-            modifier = Modifier.weight(1.0f).padding(start = 8.dp),
-            colors = sliderColors,
-            interactionSource = interactionSource,
-            thumb = {
-                SliderDefaults.Thumb(interactionSource, colors = sliderColors, thumbSize = ColorThumbSize)
-            },
-            track = {
-                SliderDefaults.Track(it, colors = sliderColors, drawTick = { _, _ -> /* NoTick */ })
-            }
-        )
-        ColorSliderResetButton(tint = sliderColors.thumbColor) {
+        Box(
+            modifier = Modifier
+                .weight(1.0f)
+                .height(48.dp)
+                .padding(start = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Slider(
+                value = blurValue,
+                onValueChange = { blurValue = it },
+                onValueChangeFinished = { onBlurChanged(blurValue) },
+                modifier = Modifier.fillMaxWidth(),
+                valueRange = 0f..125f,
+                steps = 124,
+                colors = sliderColors,
+            )
+        }
+        ColorSliderResetButton(tint = thumbColor) {
             onBlurChanged(0f)
         }
 
         // Sync after vm initialize saved blur value
         LaunchedEffect(blur) {
-            if (abs(blur - blurState.value) > 0.01f) blurState.value = blur
+            if (abs(blur - blurValue) > 0.01f) blurValue = blur
         }
     }
 }
@@ -448,46 +472,42 @@ private fun ColorPanel(
     onColorPickerClicked: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shapes = IconButtonDefaults.toggleableShapes(
-        shape = SquircleShape(SquircleCornerRadius.Small),
-        pressedShape = SquircleShape(SquircleCornerRadius.Medium),
-        checkedShape = CircleShape
-    )
-    val colorsList = remember(list) {
-        list.map {
-            val contentColor = if (ColorUtils.isColorLight(it.toArgb())) Grey800 else Color.White
-            IconToggleButtonColors(it, contentColor, Color.Transparent, Color.Transparent, it, contentColor)
-        }
-    }
-
     Row(modifier = modifier.fillMaxWidth()) {
         IconButton(
             onClick = onColorPickerClicked,
-            shapes = IconButtonShapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
             modifier = Modifier.padding(end = 4.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(),
+            backgroundColor = MiuixTheme.colorScheme.primary,
+            cornerRadius = SquircleCornerRadius.Small,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Palette,
+                imageVector = AppIcons.Theme,
                 contentDescription = stringResource(R.string.title_custom_color),
-                modifier = Modifier.size(size = Sizes.Tiny)
+                modifier = Modifier.size(size = Sizes.Tiny),
+                tint = MiuixTheme.colorScheme.onPrimary,
             )
         }
 
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            itemsIndexed(list, key = { _, item -> item.value.toString() }) { i, item ->
-                IconToggleButton(
-                    checked = item == selected,
-                    onCheckedChange = {
-                        if (it) onSelect(item)
+            itemsIndexed(list, key = { _, item -> item.value.toString() }) { _, item ->
+                val contentColor = if (ColorUtils.isColorLight(item.toArgb())) Grey800 else Color.White
+                IconButton(
+                    onClick = { if (item != selected) onSelect(item) },
+                    backgroundColor = item,
+                    cornerRadius = if (item == selected) 20.dp else SquircleCornerRadius.Small,
+                    modifier = Modifier.semantics(mergeDescendants = true) {
+                        role = Role.Checkbox
+                        toggleableState = ToggleableState(item == selected)
                     },
-                    shapes = shapes,
-                    colors = colorsList.getOrNull(i) ?: IconButtonDefaults.iconToggleButtonVibrantColors(),
                 ) {
                     if (item == selected) {
-                        Icon(MiuixIcons.Basic.Check, contentDescription = null, Modifier.size(Sizes.Tiny))
+                        Icon(
+                            imageVector = AppIcons.Ok,
+                            contentDescription = null,
+                            modifier = Modifier.size(Sizes.Tiny),
+                            tint = contentColor,
+                        )
                     }
                 }
             }

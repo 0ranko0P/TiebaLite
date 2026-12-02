@@ -15,6 +15,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.arch.unsafeLazy
 import kotlin.math.PI
 import kotlin.math.cos
@@ -101,6 +102,58 @@ class NavTransitions(
             )
         }
 
+        /**
+         * Port of Miuix's `NavTransitions.expansion()` — component-as-page expansion — onto
+         * Navigation Compose, following the same approach as [DefaultTransitions].
+         *
+         * Official geometry (`NavExpansionPreset` / `NavTransitions.expansion`):
+         * `initialScale = 0.85f`, source corner radius 28.dp relaxing to the target radius,
+         * `dimAmount = 0.5f` scrim under the entering page, and `NavMotion.Default` timing
+         * (the 500 ms settle already reproduced by [NavSettleEasing]).
+         *
+         * Navigation Compose has no source-rect recording layer, so this is the preset's
+         * documented fallback path — a centred zoom with a rounded moving frame
+         * (`scaleIn(shape = ...)` clips only while the transition runs, so settled pages carry no
+         * clip, matching `cornerClipRadius` semantics). The covered page dims instead of receiving a
+         * separate scrim layer, since a destination cannot draw outside its own bounds here.
+         */
+        val ExpansionTransitions: NavTransitions by unsafeLazy {
+            val settleFloat = tween<Float>(
+                durationMillis = MiuixProgrammaticDurationMillis,
+                easing = NavSettleEasing()
+            )
+            NavTransitions(
+                // The page draws its own rounded moving frame (see ThreadExpansionFrame); the
+                // navigation layer only dims the covered page, exactly like Expansion's scrim.
+                enterTransition = EnterTransition.None,
+                // The covered page is dimmed while the new one expands over it.
+                exitTransition = fadeOut(
+                    animationSpec = settleFloat,
+                    targetAlpha = 1f - ExpansionScrimAlpha
+                ),
+                popEnterTransition = fadeIn(
+                    animationSpec = settleFloat,
+                    initialAlpha = 1f - ExpansionScrimAlpha
+                ),
+                popExitTransition = fadeOut(animationSpec = settleFloat, targetAlpha = 0f),
+            )
+        }
+
+        /** `NavExpansionPreset` scale for the moving page frame. */
+        internal const val ExpansionInitialScale = 0.85f
+
+        /** `NavTransitions.expansion()` corner radius of the moving frame, relaxed to zero. */
+        internal val ExpansionCornerRadius = 28.dp
+
+        /** The moving-frame settle: `NavMotion.Default` timing on the ported Miuix curve. */
+        internal fun expansionRevealSpec(): FiniteAnimationSpec<Float> = tween(
+            durationMillis = MiuixProgrammaticDurationMillis,
+            easing = NavSettleEasing()
+        )
+
+        /** `NavDisplayEffects.dimAmount`: max scrim alpha under the expanding page. */
+        private const val ExpansionScrimAlpha = 0.5f
+
         /** Duration of Miuix's programmatic page settle, in ms (`NavDriverSpec`). */
         private const val MiuixProgrammaticDurationMillis = 500
 
@@ -121,7 +174,7 @@ class NavTransitions(
          * @param response oscillation period of the underlying spring, in units of the played duration.
          * @param damping damping ratio of the underlying spring (`< 1`, underdamped).
          */
-        private class NavSettleEasing(
+        internal class NavSettleEasing(
             response: Float = 0.8f,
             damping: Float = 0.95f,
         ) : Easing {

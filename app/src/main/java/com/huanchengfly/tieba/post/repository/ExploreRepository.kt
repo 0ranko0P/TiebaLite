@@ -2,7 +2,9 @@ package com.huanchengfly.tieba.post.repository
 
 import android.util.SparseArray
 import androidx.collection.LruCache
+import com.huanchengfly.tieba.post.api.HotRankingQuery
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
+import com.huanchengfly.tieba.post.api.retrofit.RetrofitTiebaApi
 import com.huanchengfly.tieba.post.api.models.protos.abstractText
 import com.huanchengfly.tieba.post.api.models.protos.hotThreadList.HotThreadListResponseData
 import com.huanchengfly.tieba.post.api.models.protos.personalized.DislikeReason
@@ -13,6 +15,7 @@ import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.di.ApplicationScope
 import com.huanchengfly.tieba.post.repository.source.local.ExploreLocalDataSource
 import com.huanchengfly.tieba.post.repository.source.network.ExploreNetworkDataSource
+import com.huanchengfly.tieba.post.repository.source.network.ForumNetworkDataSource
 import com.huanchengfly.tieba.post.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.ui.models.Author
 import com.huanchengfly.tieba.post.ui.models.Like
@@ -20,9 +23,14 @@ import com.huanchengfly.tieba.post.ui.models.LikeZero
 import com.huanchengfly.tieba.post.ui.models.SimpleForum
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.models.explore.Dislike
+import com.huanchengfly.tieba.post.ui.models.explore.ForumMeasure
 import com.huanchengfly.tieba.post.ui.models.explore.HotTab
 import com.huanchengfly.tieba.post.ui.models.explore.HotTopicData
+import com.huanchengfly.tieba.post.ui.models.explore.RankedForum
+import com.huanchengfly.tieba.post.ui.models.explore.RankedThread
 import com.huanchengfly.tieba.post.ui.models.explore.RecommendTopic
+import com.huanchengfly.tieba.post.ui.models.explore.ThreadMeasure
+import com.huanchengfly.tieba.post.ui.models.explore.toRankedThreadItem
 import com.huanchengfly.tieba.post.ui.page.main.explore.ExplorePageItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.buildThreadContent
 import com.huanchengfly.tieba.post.utils.AccountUtil
@@ -69,6 +77,51 @@ class ExploreRepository @Inject constructor(
     private val dislikePoll = SparseArray<Dislike>()
 
     suspend fun loadHotTopic(cached: Boolean = false) = loadHotThreads(HOT_THREAD_TAB_ALL, cached)
+
+    /** 帖子日榜（Oolong threadbang 同款）：返回榜单规则文案 + 带名次/上榜理由的帖子。 */
+    suspend fun loadThreadRanking(measure: ThreadMeasure): Pair<String, List<RankedThread>> =
+        withContext(Dispatchers.Default) {
+            val tab = RetrofitTiebaApi.HOT_RANKING_API.threadRanking(
+                HotRankingQuery.signed(listOf("tab_code" to measure.code, "is_need_tab" to "0"))
+            ).data?.tabs?.firstOrNull { it.threads.isNotEmpty() }
+                ?: return@withContext "" to emptyList()
+            val habit = habitSettings.snapshot()
+            val threads = tab.threads.mapIndexed { index, web ->
+                RankedThread(
+                    rank = index + 1,
+                    thread = web.toRankedThreadItem(habit.showBothName, blockRepo::isBlocked),
+                    reason = tab.labels.getOrNull(index).orEmpty(),
+                )
+            }
+            tab.rule.replace("24h内", "近一天") to threads
+        }
+
+    /** 贴吧日榜（Oolong forumbang 同款）。 */
+    suspend fun loadForumRanking(measure: ForumMeasure): Pair<String, List<RankedForum>> =
+        withContext(Dispatchers.Default) {
+            val tab = RetrofitTiebaApi.HOT_RANKING_API.forumRanking(
+                HotRankingQuery.signed(listOf("tab_code" to measure.code, "is_need_tab" to "0"))
+            ).data?.tabs?.firstOrNull { it.forums.isNotEmpty() }
+                ?: return@withContext "" to emptyList()
+            val forums = tab.forums.mapIndexed { index, forum ->
+                RankedForum(
+                    rank = index + 1,
+                    id = forum.id,
+                    name = forum.name,
+                    avatar = forum.avatar,
+                    members = forum.members,
+                    liked = forum.liked == 1,
+                    reason = forum.score,
+                )
+            }
+            tab.rule.replace("24h内", "近一天") to forums
+        }
+
+    /** 日榜里关注贴吧，失败抛异常由调用方回滚 UI。 */
+    suspend fun followForum(forumId: Long, forumName: String) {
+        val tbs = AccountUtil.requireAccount().tbs
+        ForumNetworkDataSource.like(forumId, forumName, tbs)
+    }
 
     suspend fun loadHotThreads(tabCode: String, cached: Boolean): HotTopicData {
         val habit = habitSettings.snapshot()
@@ -161,7 +214,11 @@ class ExploreRepository @Inject constructor(
 
                 ExplorePageItem.Personalized -> localDataSource.updatePersonalizedLike(threadId, like)
 
-                ExplorePageItem.Hot -> localDataSource.updateHotThreadLike(hotTab!!.tabCode, threadId, like)
+                // 新版日榜走 web 榜单接口，不落本地热帖缓存，调用方也不传 hotTab。
+                // 只有旧热榜流程带 tabCode 时才同步缓存，避免空指针把整页打成错误屏。
+                ExplorePageItem.Hot -> hotTab?.let {
+                    localDataSource.updateHotThreadLike(it.tabCode, threadId, like)
+                }
             }
         }.await()
     }
@@ -181,13 +238,14 @@ class ExploreRepository @Inject constructor(
     private fun getCachedDislike(dislikeReason: DislikeReason): Dislike {
         val id = dislikeReason.dislikeId
         val reason = dislikeReason.dislikeReason
+        val schema = dislikeReason.schema.takeIf { it.isNotBlank() }
         // 16: 重复、旧闻, 17: 广告软文, 18: 色情低俗, 19: 低质水贴, 200: 恐怖恶心
         return if (id in 16..19 || id == 200) {
             synchronized(dislikePoll) {
-                dislikePoll[id] ?: Dislike(id, reason, dislikeReason.extra).also { dislikePoll[id] = it }
+                dislikePoll[id] ?: Dislike(id, reason, dislikeReason.extra, schema).also { dislikePoll[id] = it }
             }
         } else {
-            Dislike(id, reason, dislikeReason.extra)
+            Dislike(id, reason, dislikeReason.extra, schema)
         }
     }
 

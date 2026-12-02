@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package tieba.im;
+
+option java_package = "com.huanchengfly.tieba.post.api.models.protos.im";
+
+// IM 长连接通用类型，仅保留一期文本私信所需字段。
+message ImError {
+    int64 errorno = 1;
+    string errmsg = 2;
+}
+
+message ImUserInfo {
+    int64 userId = 1;
+    string userName = 2;
+    string portrait = 4;
+}

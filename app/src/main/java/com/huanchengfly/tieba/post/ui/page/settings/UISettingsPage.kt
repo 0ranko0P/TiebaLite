@@ -1,58 +1,38 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
-import android.os.Build
-import androidx.compose.animation.graphics.res.animatedVectorResource
-import androidx.compose.animation.graphics.vector.AnimatedImageVector
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.automirrored.outlined.LabelImportant
-import androidx.compose.material.icons.automirrored.outlined.LabelOff
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.filled.TabletAndroid
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.AutoAwesomeMotion
-import androidx.compose.material.icons.outlined.ColorLens
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.FontDownload
-import androidx.compose.material.icons.outlined.House
-import androidx.compose.material.icons.outlined.Houseboat
-import androidx.compose.material.icons.outlined.NightsStay
-import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material.icons.outlined.ViewColumn
-import androidx.compose.material.icons.outlined.WatchLater
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.navigation.NavController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.repository.user.Settings
 import com.huanchengfly.tieba.post.ui.models.settings.DarkPreference
-import com.huanchengfly.tieba.post.ui.models.settings.NavigationLabel
 import com.huanchengfly.tieba.post.ui.models.settings.UISettings
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsDestination.AppFont
-import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import com.huanchengfly.tieba.post.ui.page.settings.theme.ThemeModePreview
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SettingsSegmentedPrefsScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.preference
-import com.huanchengfly.tieba.post.utils.AppIconUtil
-import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import kotlinx.collections.immutable.persistentMapOf
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 
 @Composable
 fun UISettingsPage(
     settings: Settings<UISettings>,
-    navigator: NavController,
+    navigator: AppNavigator,
     /** 面板模式：平板设置页的右栏自己画标题栏，本页不再画自己的顶栏。 */
     paneMode: Boolean = false,
     /** 面板模式下由外层接管子页（平板两栏不跳转）；为 null 时保持原来的页面跳转。 */
     onOpenAppFont: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    val toyFansIcon = AnimatedImageVector.animatedVectorResource(R.drawable.ic_animated_toy_fans)
-
     SettingsScaffold(
         titleRes = R.string.title_settings_custom,
         onBack = navigator::navigateUp,
@@ -60,82 +40,27 @@ fun UISettingsPage(
         settings = settings,
         initialValue = UISettings(),
     ) {
-        group(title = R.string.settings_group_display) {
-            preference(
-                title = R.string.title_custom_font_size,
-                leadingIcon = Icons.Outlined.FontDownload,
-                trailingIcon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                onClick = onOpenAppFont ?: {
-                    navigator.navigate(AppFont)
-                }
-            )
-
-            toggleablePreference(
-                property = UISettings::reduceMotion,
-                title = R.string.title_reduce_motion,
-                leadingIcon = Icons.Outlined.AutoAwesomeMotion,
-            )
-        }
-
         group(title = R.string.settings_group_theme) {
-            darkThemeModePreference()
+            darkThemeModePreference(settings)
 
             darkImagePreference()
         }
 
-        group(title = R.string.settings_group_icon) {
-            listPref(
-                value = currentPreference.appIcon,
-                title = context.getString(R.string.settings_app_icon),
-                leadingIcon = Icons.Outlined.Apps,
-                options = persistentMapOf(
-                    LauncherIcons.NEW_ICON to context.getString(R.string.icon_new),
-                    LauncherIcons.NEW_ICON_INVERT to context.getString(R.string.icon_new_invert),
-                    LauncherIcons.OLD_ICON to context.getString(R.string.icon_old)
-                ),
-                optionsIconSupplier = { option ->
-                    val icon = when (option) {
-                        LauncherIcons.NEW_ICON -> R.drawable.ic_launcher_new_round
-                        LauncherIcons.NEW_ICON_INVERT -> R.drawable.ic_launcher_new_invert_round
-                        LauncherIcons.OLD_ICON -> R.drawable.ic_launcher_round
-                        else -> throw RuntimeException("Invalid icon option: $option")
-                    }
-                    Image(painter = painterResource(icon), null, Modifier.size(Sizes.Medium))
-                },
-                onValueChange = { newIcon ->
-                    settings.save { old -> old.copy(appIcon = newIcon) }
-                    AppIconUtil.setIcon(newIcon, context)
-                },
+        group(title = R.string.settings_group_display) {
+            preference(
+                title = R.string.title_custom_font_size,
+                trailingIcon = AppIcons.ChevronForward,
+                onClick = onOpenAppFont ?: {
+                    navigator.navigate(com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.AppFont)
+                }
             )
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                toggleablePreference(
-                    property = UISettings::appIconThemed,
-                    onCheckedChange = { checked ->
-                        val newIcon = when {
-                            !currentPreference.appIcon.supportThemedIcon() -> null
-                            checked -> LauncherIcons.NEW_ICON_THEMED
-                            else -> currentPreference.appIcon
-                        }
-                        if (newIcon != null) {
-                            AppIconUtil.setIcon(newIcon, context.applicationContext)
-                        }
-                    },
-                    title = R.string.title_settings_use_themed_icon,
-                    // enabled = uiSettings.appIcon.supportThemedIcon(),
-                    leadingIcon = Icons.Outlined.ColorLens,
-                    summary = R.string.tip_themed_icon_unsupported.takeIf {
-                        !currentPreference.appIcon.supportThemedIcon()
-                    }
-                )
-            }
         }
 
         group(title = R.string.settings_group_main_page) {
             listPref(
                 property = UISettings::defaultStartPage,
                 title = R.string.settings_default_start,
-                leadingIcon = Icons.Default.TabletAndroid,
                 options = persistentMapOf(
                     0 to R.string.title_main,
                     1 to R.string.title_explore,
@@ -147,41 +72,16 @@ fun UISettingsPage(
             toggleablePreference(
                 property = UISettings::bottomNavFloating,
                 title = R.string.settings_nav_floating,
-                summary = R.string.summary_nav_floating,
-                leadingIcon = if (currentPreference.bottomNavFloating) {
-                    Icons.Outlined.Houseboat
-                } else  {
-                    Icons.Outlined.House
-                }
             )
-
-            listPref(
-                property = UISettings::bottomNavLabel,
-                title = R.string.settings_nav_label,
-                leadingIcon = when (currentPreference.bottomNavLabel) {
-                    NavigationLabel.ALWAYS -> Icons.AutoMirrored.Outlined.Label
-                    NavigationLabel.SELECTED -> Icons.AutoMirrored.Outlined.LabelImportant
-                    NavigationLabel.NONE -> Icons.AutoMirrored.Outlined.LabelOff
-                },
-                options = persistentMapOf(
-                    NavigationLabel.ALWAYS to R.string.title_nav_label_always,
-                    NavigationLabel.SELECTED to R.string.title_nav_label_selected,
-                    NavigationLabel.NONE to R.string.title_nav_label_none
-                ),
-            )
-
-            forumListPreference()
 
             toggleablePreference(
                 property = UISettings::showHistoryInHome,
                 title = R.string.settings_home_page_show_history_forum,
-                leadingIcon = Icons.Outlined.WatchLater
             )
 
             toggleablePreference(
                 property = UISettings::hideExplore,
                 title = R.string.title_hide_explore,
-                leadingIcon = toyFansIcon.imageVector,
             )
         }
     }
@@ -191,37 +91,75 @@ fun SettingsSegmentedPrefsScope<UISettings>.darkImagePreference() {
     toggleablePreference(
         property = UISettings::darkenImage,
         title = R.string.settings_image_darken_when_night_mode,
-        leadingIcon = Icons.Outlined.NightsStay,
         enabled = currentPreference.darkPreference != DarkPreference.DISABLED
     )
 }
 
-fun SettingsSegmentedPrefsScope<UISettings>.darkThemeModePreference() {
-    listPref(
-        property = UISettings::darkPreference,
-        title = R.string.title_theme_mode,
-        leadingIcon = Icons.Outlined.DarkMode,
-        // Ordered lightest -> darkest, matching the HyperOS theme mode picker
-        options = persistentMapOf(
-            DarkPreference.FOLLOW_SYSTEM to R.string.summary_theme_mode_system,
-            DarkPreference.DISABLED to R.string.summary_theme_mode_light,
-            DarkPreference.ALWAYS to R.string.summary_theme_mode_dark,
-        ),
-        onValueChanged = {
-            ThemeUtil.overrideDarkMode(darkMode = null) // Clear user override
+/**
+ * Miuix 深浅色切换（仿 HyperOS / miuix 主题模式选择）：浅色 / 深色两张预览卡片 + 「跟随系统」开关行。
+ * 预览卡片独立呈现于设置卡上方，开关行与随后的设置行（如「夜间模式压暗缩略图」）组成同一张卡。
+ * 显式选择写入 [Settings.save] 并清除临时夜间覆盖（与原主题模式列表项行为一致）。
+ */
+fun SettingsSegmentedPrefsScope<UISettings>.darkThemeModePreference(settings: Settings<UISettings>) {
+    fun pick(preference: DarkPreference) {
+        ThemeUtil.overrideDarkMode(darkMode = null) // 清除用户临时夜间覆盖
+        settings.save { it.copy(darkPreference = preference) }
+    }
+
+    // 预览卡片：套一层空分组（只产生组边界）隔开，避免卡片区域被算进相邻设置行的连续卡
+    group {
+        customPreference {
+            val isDark = when (currentPreference.darkPreference) {
+                DarkPreference.ALWAYS -> true
+                DarkPreference.DISABLED -> false
+                DarkPreference.FOLLOW_SYSTEM -> isSystemInDarkTheme()
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp)
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                ThemeModePreview(
+                    title = stringResource(R.string.summary_theme_mode_light),
+                    dark = false,
+                    isSelected = !isDark,
+                    onClick = { pick(DarkPreference.DISABLED) },
+                    modifier = Modifier.weight(1f),
+                )
+                ThemeModePreview(
+                    title = stringResource(R.string.summary_theme_mode_dark),
+                    dark = true,
+                    isSelected = isDark,
+                    onClick = { pick(DarkPreference.ALWAYS) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+
+    // 「跟随系统」开关行：整行可点（同 toggleablePreference）；关闭时按当前生效外观钉住浅 / 深色。
+    // onClick 不是 @Composable，系统深色态在 trailingContent 合成时写入本地变量供其读取。
+    var isSystemDark = false
+    preference(
+        onClick = {
+            val followSystem = currentPreference.darkPreference == DarkPreference.FOLLOW_SYSTEM
+            pick(
+                when {
+                    !followSystem -> DarkPreference.FOLLOW_SYSTEM
+                    isSystemDark -> DarkPreference.ALWAYS
+                    else -> DarkPreference.DISABLED
+                }
+            )
+        },
+        title = { Text(text = stringResource(R.string.summary_theme_mode_system)) },
+        trailingContent = {
+            isSystemDark = isSystemInDarkTheme()
+            MiuixSwitch(
+                checked = currentPreference.darkPreference == DarkPreference.FOLLOW_SYSTEM,
+                onCheckedChange = null,
+            )
         },
     )
 }
-
-fun SettingsSegmentedPrefsScope<UISettings>.forumListPreference() {
-    toggleablePreference(
-        property = UISettings::homeForumList,
-        title = R.string.settings_forum_single,
-        leadingIcon = if (currentPreference.homeForumList) {
-            Icons.Outlined.ViewAgenda
-        } else {
-            Icons.Outlined.ViewColumn
-        }
-    )
-}
-

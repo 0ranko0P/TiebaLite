@@ -17,7 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.getActivityWindow
+import com.huanchengfly.tieba.post.getActivityWindow
 import kotlin.math.roundToInt
 
 @Composable

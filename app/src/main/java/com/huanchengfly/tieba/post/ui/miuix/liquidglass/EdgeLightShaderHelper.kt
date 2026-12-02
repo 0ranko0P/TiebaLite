@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.PI
@@ -45,13 +46,10 @@ internal fun Canvas.clipOutline(outline: Outline, path: Path?) {
     }
 }
 
-// asFrameworkPaint() 在 Compose 1.11 被废弃，官方建议的平台专属扩展本版本尚未提供
-// （AndroidPaint.internalPaint 为库内部可见），改持 android.graphics.Paint 需要重写渲染管线，
-// 风险大于收益。等 Compose 给出正式替代再改。
-@Suppress("DEPRECATION")
+// Compose 1.13 提供了正式替代：平台专属扩展 nativePaint() 返回 android.graphics.Paint。
 internal fun androidx.compose.ui.graphics.Paint.blur(radius: Float) {
     if (radius > 0f) {
-        asFrameworkPaint().apply {
+        nativePaint.apply {
             maskFilter = android.graphics.BlurMaskFilter(
                 radius,
                 android.graphics.BlurMaskFilter.Blur.NORMAL
@@ -60,9 +58,8 @@ internal fun androidx.compose.ui.graphics.Paint.blur(radius: Float) {
     }
 }
 
-@Suppress("DEPRECATION")
 internal fun androidx.compose.ui.graphics.Paint.setRuntimeShader(runtimeShader: RuntimeShader?) {
-    asFrameworkPaint().shader = runtimeShader
+    nativePaint.shader = runtimeShader
 }
 
 internal fun getCornerRadii(

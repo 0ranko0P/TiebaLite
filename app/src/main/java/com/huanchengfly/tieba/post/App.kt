@@ -22,6 +22,7 @@ import com.huanchengfly.tieba.post.activities.CrashActivity
 import com.huanchengfly.tieba.post.components.ConfigInitializer
 import com.huanchengfly.tieba.post.components.coil.TbImageLoaderFactory
 import com.huanchengfly.tieba.post.di.RepositoryEntryPoint
+import com.huanchengfly.tieba.post.im.ImManager
 import com.huanchengfly.tieba.post.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.ui.miuix.ShaderBlurProbe
 import com.huanchengfly.tieba.post.utils.EmoticonManager
@@ -120,6 +121,8 @@ class App : Application(), Configuration.Provider {
                 }
         }
         EmoticonManager.init(this)
+        // 一期私信跟随 App 前台进程运行；账号登录、切换和退出由 ImManager 自行监听。
+        ImManager.onAppStart()
         if (BuildConfig.DEBUG) {
             // Enable verbose Compose stack traces for local debugging
             Composer.setDiagnosticStackTraceMode(ComposeStackTraceMode.SourceInformation)

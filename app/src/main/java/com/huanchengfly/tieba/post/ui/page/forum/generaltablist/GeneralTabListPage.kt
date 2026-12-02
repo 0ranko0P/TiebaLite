@@ -3,9 +3,6 @@ package com.huanchengfly.tieba.post.ui.page.forum.generaltablist
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -24,19 +21,20 @@ import com.huanchengfly.tieba.post.plus
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.navigateDebounced
 import com.huanchengfly.tieba.post.ui.page.Destination
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
+import com.huanchengfly.tieba.post.ui.page.LocalThreadOpener
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListViewModel.Companion.GeneralTabListVMFactory
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.forumThreadList
+import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumListLoadingScreen
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumListTopSpacing
 import com.huanchengfly.tieba.post.ui.page.main.explore.ConsumeThreadPageResult
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
-import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadStaggeredGrid
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import kotlinx.collections.immutable.persistentListOf
 import java.util.Objects
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
 
 @Composable
 fun GeneralTabListPage(
@@ -48,13 +46,15 @@ fun GeneralTabListPage(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues.Zero,
     gridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
+    header: (@Composable () -> Unit)? = null,
     viewModel: GeneralTabListViewModel = hiltViewModel<GeneralTabListViewModel, GeneralTabListVMFactory>(
         key = Objects.hash(forumId, forumName, navTabInfo.tabId).toString()
     ) {
         it.create(forumName, forumId, navTabInfo, initialSortType)
     },
 ) {
-    val navigator = LocalNavController.current
+    val navigator = currentAppNavigator
+    val openThread = LocalThreadOpener.current
 
     val isRefreshing by viewModel.uiState.collectPartialAsState(
         prop1 = GeneralTabListUiState::isRefreshing,
@@ -83,6 +83,7 @@ fun GeneralTabListPage(
         isEmpty = threadList.isEmpty(),
         isLoading = isRefreshing,
         error = error,
+        loadingScreen = { ForumListLoadingScreen(header) },
         screenPadding = contentPadding,
     ) {
         val hideBlocked by viewModel.hideBlocked.collectAsStateWithLifecycle()
@@ -94,13 +95,13 @@ fun GeneralTabListPage(
             SwipeUpLazyLoadStaggeredGrid(
                 modifier = modifier.fillMaxSize(),
                 state = gridState,
-                columns = StaggeredGridCells.Adaptive(400.dp),
+                columns = StaggeredGridCells.Adaptive(320.dp),
                 // Same card grid metrics as the 最新/精华 tab: 16dp side margins, a top inset so the
                 // first card clears the tab row, and 16dp between cards. Those three were missing
                 // here, which is why every custom tab's cards hugged the screen edge and each other.
                 contentPadding = contentPadding + PaddingValues(
                     start = 16.dp,
-                    top = ForumListTopSpacing,
+                    top = if (header == null) ForumListTopSpacing else 0.dp,
                     end = 16.dp,
                 ),
                 verticalItemSpacing = 16.dp,
@@ -112,16 +113,9 @@ fun GeneralTabListPage(
                     LoadMoreIndicator(noMore = !uiState.hasMore, onThreshold = it)
                 }
             ) {
-                if (navTabInfo.sub_tab_list.isNotEmpty()) {
-                    item(span = StaggeredGridItemSpan.FullLine) {
-                        LazyRow(
-                            modifier = Modifier.padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(items = navTabInfo.sub_tab_list, key = { it.class_id }) { menu ->
-                                Chip(text = menu.class_name)
-                            }
-                        }
+                if (header != null) {
+                    item(key = "ForumHeader", span = StaggeredGridItemSpan.FullLine) {
+                        header()
                     }
                 }
 
@@ -131,9 +125,19 @@ fun GeneralTabListPage(
                     onLikeClicked = viewModel::onThreadLikeClicked,
                     onOriginThreadClicked = {
                         val route = Destination.Thread(threadId = it.tid.toLong(), forumId = it.fid)
-                        navigator.navigateDebounced(route)
+                        openThread(route)
                     },
                     hideBlocked = hideBlocked,
+                    // 置顶帖没有卡片共享源，用普通页面层级切换直接跳转（与本吧吧规一致）。
+                    onTopThreadClicked = { thread ->
+                        navigator.navigateDebounced(
+                            Destination.Thread(
+                                threadId = thread.id,
+                                forumId = thread.simpleForum.first,
+                                plainTransition = true,
+                            )
+                        )
+                    },
                 )
             }
         }

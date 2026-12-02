@@ -1,11 +1,13 @@
 package com.huanchengfly.tieba.post.ui.page.forum.detail
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -14,17 +16,18 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Text
+import com.huanchengfly.tieba.post.theme.ProvideMiuixTextStyle
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -44,14 +47,18 @@ import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.BebasFamily
 import com.huanchengfly.tieba.post.ui.common.theme.compose.clickableNoIndication
 import com.huanchengfly.tieba.post.ui.miuix.SquircleCornerRadius
+import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixScaffoldBackdrop
 import com.huanchengfly.tieba.post.ui.models.forum.ForumManager
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
@@ -59,68 +66,91 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 
 @Composable
 fun ForumDetailPage(
-    viewModel: ForumDetailViewModel = hiltViewModel(),
+    viewModel: ForumDetailViewModel,
     onManagerClicked: (uid: Long) -> Unit,
     onBack: () -> Unit,
 ) {
     val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    val scrollBehavior = MiuixScrollBehavior()
 
-    StateScreen(
-        error = uiState.error,
-        isLoading = uiState.isLoading,
-        onReload = viewModel::reload,
-    ) {
-        MyScaffold(
-            topBar = {
-                CenterAlignedTopAppBar(
-                    title = { Text(stringResource(id = R.string.title_forum_info)) },
-                    navigationIcon = { BackNavigationIcon(onBackPressed = onBack) }
-                )
-            }
-        ) { paddingValues ->
-            val forumDetail = uiState.detail ?: return@MyScaffold
+    // 页面骨架立即参与导航转场，首屏网络状态只替换已打开页面的内容区。
+    MyScaffold(
+        topBar = {
+            GlassTopAppBar(
+                title = stringResource(R.string.title_forum_info),
+                largeTitle = stringResource(R.string.title_forum_info),
+                progressiveBlur = true,
+                backdrop = rememberMiuixScaffoldBackdrop(),
+                scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    GlassIconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = AppIcons.ChevronBackward,
+                            contentDescription = stringResource(R.string.button_back),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                },
+            )
+        }
+    ) { paddingValues ->
+        StateScreen(
+            error = uiState.error,
+            isLoading = uiState.isLoading,
+            onReload = viewModel::reload,
+            screenPadding = paddingValues,
+        ) {
+            val forumDetail = uiState.detail ?: return@StateScreen
             val layoutDirection = LocalLayoutDirection.current
-            Column(
+            LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    // Bottom inset stays out of the viewport so the page scrolls behind the
-                    // floating gesture handle; the trailing spacer keeps the last card readable.
                     .padding(
                         start = paddingValues.calculateStartPadding(layoutDirection),
-                        top = paddingValues.calculateTopPadding(),
                         end = paddingValues.calculateEndPadding(layoutDirection),
                     )
                     .padding(horizontal = 16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = PaddingValues(
+                    top = paddingValues.calculateTopPadding(),
+                    bottom = paddingValues.calculateBottomPadding(),
+                ),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                ForumDetailContent(
-                    avatar = forumDetail.avatar,
-                    name = forumDetail.name,
-                    memberCount = forumDetail.memberCount,
-                    threadCount = forumDetail.threadCount,
-                    postCount = forumDetail.postCount
-                )
-
-                IntroItem(slogan = forumDetail.slogan, intro = forumDetail.intro)
-
+                item(key = "forum-summary") {
+                    ForumDetailContent(
+                        avatar = forumDetail.avatar,
+                        name = forumDetail.name,
+                        memberCount = forumDetail.memberCount,
+                        threadCount = forumDetail.threadCount,
+                        postCount = forumDetail.postCount,
+                    )
+                }
+                item(key = "forum-intro") {
+                    IntroItem(slogan = forumDetail.slogan, intro = forumDetail.intro)
+                }
                 if (forumDetail.managers != null) {
-                    SmallTitle(text = stringResource(id = R.string.title_forum_manager))
-
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        LazyRow {
-                            items(forumDetail.managers, key = { it.id }) {
-                                ManagerItem(manager = it) {
-                                    onManagerClicked(it.id)
+                    item(key = "forum-managers-title") {
+                        SmallTitle(text = stringResource(id = R.string.title_forum_manager))
+                    }
+                    item(key = "forum-managers") {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            LazyRow {
+                                items(forumDetail.managers, key = { it.id }) {
+                                    ManagerItem(manager = it) {
+                                        onManagerClicked(it.id)
+                                    }
                                 }
                             }
                         }
                     }
                 } else {
-                    SmallTitle(text = stringResource(id = R.string.title_forum_manager_none))
+                    item(key = "forum-managers-empty") {
+                        SmallTitle(text = stringResource(id = R.string.title_forum_manager_none))
+                    }
                 }
-
-                Spacer(modifier = Modifier.height(paddingValues.calculateBottomPadding()))
             }
         }
     }
@@ -152,8 +182,10 @@ private fun ForumDetailContent(
         )
     }
 
+    Spacer(modifier = Modifier.height(16.dp))
+
     Card(modifier = Modifier.fillMaxWidth()) {
-        ProvideTextStyle(
+        ProvideMiuixTextStyle(
             value = MaterialTheme.typography.titleLarge.copy(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Medium,

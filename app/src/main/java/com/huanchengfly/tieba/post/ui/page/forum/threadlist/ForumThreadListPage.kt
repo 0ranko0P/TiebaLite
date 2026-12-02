@@ -2,6 +2,8 @@ package com.huanchengfly.tieba.post.ui.page.forum.threadlist
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +16,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -37,7 +39,7 @@ import com.huanchengfly.tieba.post.ui.models.ThreadItem
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.Destination.ForumRuleDetail
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
+import com.huanchengfly.tieba.post.ui.page.LocalThreadOpener
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListViewModel.Companion.ForumVMFactory
 import com.huanchengfly.tieba.post.ui.page.main.explore.ConsumeThreadPageResult
 import com.huanchengfly.tieba.post.ui.page.main.explore.ThreadClickListeners
@@ -47,13 +49,16 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.huanchengfly.tieba.post.ui.common.threadExpansionSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadStaggeredGrid
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.MiuixLoadingIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadBlockedTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import java.util.Objects
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
 
 /**
  * Extra top inset for the thread list so its first card does not touch the tab row above it: the
@@ -102,6 +107,34 @@ private fun TopThreadItem(
     }
 }
 
+/**
+ * Keep the forum identity visible while the thread request is in flight. Without this loading
+ * slot, StateScreen removes the whole grid (including its header) between the forum response and
+ * the thread response, so the shared title and avatar disappear for several frames.
+ */
+@Composable
+internal fun ForumListLoadingScreen(
+    header: (@Composable () -> Unit)?,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (header != null) {
+            // Match the grid's horizontal contentPadding so the shared header does not jump when
+            // the loading slot hands over to the real list.
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                header()
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.Center,
+        ) {
+            MiuixLoadingIndicator()
+        }
+    }
+}
+
 @Composable
 fun ForumThreadList(
     modifier: Modifier = Modifier,
@@ -113,13 +146,15 @@ fun ForumThreadList(
     forumRuleTitle: String?,
     contentPadding: PaddingValues,
     gridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
+    header: (@Composable () -> Unit)? = null,
     viewModel: ForumThreadListViewModel = hiltViewModel<ForumThreadListViewModel, ForumVMFactory>(
         key = Objects.hash(forumId, forumName, type).toString()
     ) {
         it.create(forumName, forumId, type, initialSortType)
     }
 ) {
-    val navigator = LocalNavController.current
+    val navigator = currentAppNavigator
+    val openThread = LocalThreadOpener.current
 
     viewModel.uiEvent.collectCommonUiEventWithLifecycle()
 
@@ -158,6 +193,7 @@ fun ForumThreadList(
         isEmpty = threadList.isEmpty(),
         isLoading = isLoading,
         error = error,
+        loadingScreen = { ForumListLoadingScreen(header) },
         screenPadding = contentPadding,
     ) {
         val hideBlocked by viewModel.hideBlocked.collectAsStateWithLifecycle()
@@ -169,12 +205,12 @@ fun ForumThreadList(
             SwipeUpLazyLoadStaggeredGrid(
                 modifier = modifier.fillMaxSize(),
                 state = gridState,
-                columns = StaggeredGridCells.Adaptive(400.dp),
+                columns = StaggeredGridCells.Adaptive(320.dp),
                 // The scaffold padding only accounts for the top bar's height, so without this extra
                 // top inset the first card butts straight up against the tab row.
                 contentPadding = contentPadding + PaddingValues(
                     start = 16.dp,
-                    top = ForumListTopSpacing,
+                    top = if (header == null) ForumListTopSpacing else 0.dp,
                     end = 16.dp,
                 ),
                 verticalItemSpacing = 16.dp,
@@ -186,6 +222,12 @@ fun ForumThreadList(
                     LoadMoreIndicator(noMore = !uiState.hasMore, onThreshold = it)
                 }
             ) {
+                if (header != null) {
+                    item(key = "ForumHeader", span = StaggeredGridItemSpan.FullLine) {
+                        header()
+                    }
+                }
+
                 forumRuleTitle?.let { rule ->
                     if (rule.isEmpty()) return@let
                     item(key = "ForumRule", span = StaggeredGridItemSpan.FullLine) {
@@ -206,9 +248,19 @@ fun ForumThreadList(
                     onLikeClicked = viewModel::onThreadLikeClicked,
                     onOriginThreadClicked = {
                         val route = Thread(threadId = it.tid.toLong(), forumId = it.fid)
-                        navigator.navigateDebounced(route)
+                        openThread(route)
                     },
                     hideBlocked = hideBlocked,
+                    // 置顶帖没有卡片共享源，用普通页面层级切换直接跳转（与本吧吧规一致）。
+                    onTopThreadClicked = { thread ->
+                        navigator.navigateDebounced(
+                            Thread(
+                                threadId = thread.id,
+                                forumId = thread.simpleForum.first,
+                                plainTransition = true,
+                            )
+                        )
+                    },
                 )
             }
         }
@@ -221,6 +273,8 @@ fun LazyStaggeredGridScope.forumThreadList(
     onLikeClicked: (ThreadItem) -> Unit,
     onOriginThreadClicked: (OriginThreadInfo) -> Unit = {},
     hideBlocked: Boolean = false,
+    /** 置顶帖的打开方式：按普通页面层级切换，不走帖子卡的共享元素动画。 */
+    onTopThreadClicked: (ThreadItem) -> Unit,
 ) {
     itemsIndexed(
         items = threads,
@@ -244,7 +298,9 @@ fun LazyStaggeredGridScope.forumThreadList(
             Card(modifier = Modifier.fillMaxWidth()) {
                 TopThreadItem(
                     title = thread.title,
-                    onClick = { threadClickListeners.onClicked(thread) }
+                    // 置顶帖没有 sharedThreadCard 共享源，一镜到底只会退化成半截动画；
+                    // 直接按普通页面层级切换（与本吧吧规同一形态），也不做帖子预览预热。
+                    onClick = { onTopThreadClicked(thread) }
                 )
             }
         } else {
@@ -254,7 +310,12 @@ fun LazyStaggeredGridScope.forumThreadList(
                 hideBlockedContent = hideBlocked
             ) {
                 // One Miuix group card per feed item, no divider lines
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .threadExpansionSource(thread)
+                        .threadExpansionSource(thread, scrollToReply = true)
+                ) {
                     FeedCard(
                         thread = thread,
                         onClick = threadClickListeners.onClicked,

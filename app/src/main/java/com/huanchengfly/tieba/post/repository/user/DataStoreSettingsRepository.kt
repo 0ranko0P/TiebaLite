@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.repository.user
 
 import android.content.Context
-import android.os.Build
 import android.util.Log
 import androidx.compose.ui.util.packFloats
 import androidx.compose.ui.util.unpackFloat1
@@ -30,7 +29,6 @@ import com.huanchengfly.tieba.post.ui.models.settings.ClientConfig
 import com.huanchengfly.tieba.post.ui.models.settings.DarkPreference
 import com.huanchengfly.tieba.post.ui.models.settings.ForumSortType
 import com.huanchengfly.tieba.post.ui.models.settings.HabitSettings
-import com.huanchengfly.tieba.post.ui.models.settings.NavigationLabel
 import com.huanchengfly.tieba.post.ui.models.settings.PrivacySettings
 import com.huanchengfly.tieba.post.ui.models.settings.SignConfig
 import com.huanchengfly.tieba.post.ui.models.settings.Theme
@@ -38,11 +36,9 @@ import com.huanchengfly.tieba.post.ui.models.settings.ThemeSettings
 import com.huanchengfly.tieba.post.ui.models.settings.UISettings
 import com.huanchengfly.tieba.post.ui.models.settings.WaterType
 import com.huanchengfly.tieba.post.ui.models.settings.randomSignTime
-import com.huanchengfly.tieba.post.utils.DeviceUtils
 import com.huanchengfly.tieba.post.utils.HmTime
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.JobQueue
-import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -142,7 +138,8 @@ private object HabitSettingsTransformer : PreferenceTransformer<HabitSettings> {
             imageWatermarkType = it[intPreferencesKey(KEY_IMAGE_WATERMARK_TYPE)] ?: WaterType.FORUM_NAME,
             incognitoMode = it[booleanPreferencesKey(KEY_INCOGNITO_MODE)] == true,
             showBothName = it[booleanPreferencesKey(KEY_SHOW_NICKNAME)] == true,
-            stickyHeader = it[booleanPreferencesKey(KEY_STICKY_HEADER)] ?: true,
+            // 与 HabitSettings 默认值一致：默认「跟随帖子滚动」
+            stickyHeader = it[booleanPreferencesKey(KEY_STICKY_HEADER)] ?: false,
             videoAutoplay = it[booleanPreferencesKey(KEY_VIDEO_AUTOPLAY)] ?: true
         )
     }
@@ -235,20 +232,12 @@ private object ThemeSettingsTransformer : PreferenceTransformer<ThemeSettings> {
 private object UISettingsTransformer: PreferenceTransformer<UISettings> {
     override val get: (Preferences) -> UISettings = {
         val darkPrefOrdinal = it[intPreferencesKey(KEY_DARK_THEME_MODE)] ?: DarkPreference.FOLLOW_SYSTEM.ordinal
-        val appIconOrdinal = it[intPreferencesKey(KEY_APP_ICON)] ?: LauncherIcons.NEW_ICON.ordinal
-        val bottomNavLabelOrdinal =
-            it[intPreferencesKey(KEY_BOTTOM_NAV_LABEL)] ?: NavigationLabel.ALWAYS.ordinal
-
         UISettings(
-            appIcon = LauncherIcons.entries[appIconOrdinal],
-            appIconThemed = it[booleanPreferencesKey(KEY_APP_THEMED_ICON)] == true,
             bottomNavFloating = it[booleanPreferencesKey(KEY_BOTTOM_NAV_FLOATING)] == true,
-            bottomNavLabel = NavigationLabel.entries[bottomNavLabelOrdinal],
             darkPreference = DarkPreference.entries[darkPrefOrdinal],
             darkenImage = it[booleanPreferencesKey(KEY_DARKEN_IMAGE_ON_NIGHT)] ?: true,
             defaultStartPage = it[intPreferencesKey(KEY_DEFAULT_START)] ?: 0,
             hideExplore = it[booleanPreferencesKey(KEY_HIDE_EXPLORE)] == true,
-            reduceMotion = it[booleanPreferencesKey(KEY_REDUCE_MOTION)] ?: (DeviceUtils.PRODUCT_FIRST_API_LEVEL < Build.VERSION_CODES.S),
             setupFinished = it[booleanPreferencesKey(KEY_SETUP_FINISHED)] == true,
             homeForumList = it[booleanPreferencesKey(KEY_HOME_SINGLE_FORUM_LIST)] == true,
             railExpanded = it[booleanPreferencesKey(KEY_RAIL_EXPANDED)] == true,
@@ -257,25 +246,18 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
     }
 
     override val set: (MutablePreferences, UISettings) -> Unit = { it, ui ->
-        it[intPreferencesKey(KEY_APP_ICON)] = ui.appIcon.ordinal
-        it[booleanPreferencesKey(KEY_APP_THEMED_ICON)] = ui.appIconThemed
         it[booleanPreferencesKey(KEY_BOTTOM_NAV_FLOATING)] = ui.bottomNavFloating
-        it[intPreferencesKey(KEY_BOTTOM_NAV_LABEL)] = ui.bottomNavLabel.ordinal
         it[intPreferencesKey(KEY_DARK_THEME_MODE)] = ui.darkPreference.ordinal
         it[booleanPreferencesKey(KEY_DARKEN_IMAGE_ON_NIGHT)] = ui.darkenImage
         it[intPreferencesKey(KEY_DEFAULT_START)] = ui.defaultStartPage
         it[booleanPreferencesKey(KEY_HIDE_EXPLORE)] = ui.hideExplore
-        it[booleanPreferencesKey(KEY_REDUCE_MOTION)] = ui.reduceMotion
         it[booleanPreferencesKey(KEY_SETUP_FINISHED)] = ui.setupFinished
         it[booleanPreferencesKey(KEY_HOME_SINGLE_FORUM_LIST)] = ui.homeForumList
         it[booleanPreferencesKey(KEY_RAIL_EXPANDED)] = ui.railExpanded
         it[booleanPreferencesKey(KEY_HOME_PAGE_SHOW_HISTORY)] = ui.showHistoryInHome
     }
 
-    private const val KEY_APP_ICON = "app_icon"
-    private const val KEY_APP_THEMED_ICON = "app_themed_icon"
     private const val KEY_BOTTOM_NAV_FLOATING = "ui_bottom_nav_floating"
-    private const val KEY_BOTTOM_NAV_LABEL = "ui_bottom_nav_label"
 
     /**
      * Dark mode preferences, Default mode is [DarkPreference.FOLLOW_SYSTEM]
@@ -289,7 +271,6 @@ private object UISettingsTransformer: PreferenceTransformer<UISettings> {
     private const val KEY_DEFAULT_START = "defaultStart"
     private const val KEY_HIDE_EXPLORE = "ui_hide_explore"
     private const val KEY_SETUP_FINISHED = "ui_setup"
-    private const val KEY_REDUCE_MOTION = "ui_reduce_motion"
     private const val KEY_HOME_SINGLE_FORUM_LIST = "ui_forum_list_in_home"
     private const val KEY_RAIL_EXPANDED = "ui_rail_expanded"
     private const val KEY_HOME_PAGE_SHOW_HISTORY = "ui_history_in_home"

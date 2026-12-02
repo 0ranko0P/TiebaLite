@@ -1,10 +1,10 @@
 package com.huanchengfly.tieba.post.ui.common.windowsizeclass
 
 import android.app.Activity
-import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
@@ -25,16 +25,18 @@ fun calculateWindowSizeClass(activity: Activity): WindowSizeClass {
 }
 
 /**
- * Current orientation, observed through Compose.
+ * Whether the current *window* is wider than tall.
  *
- * [LocalConfiguration] is republished on every configuration change, so reading it from a
- * @Composable recomposes on rotation without the activity restarting — the same reason
- * [calculateWindowSizeClass] reads it instead of using `Activity#onConfigurationChanged`.
+ * Derived from the window's container size rather than [android.content.res.Configuration] so
+ * split-screen, freeform and desktop windows report their own aspect instead of the display's
+ * orientation (the display orientation no longer describes the app window on Android 15+).
  */
 @ReadOnlyComposable
 @Composable
-fun isWindowLandscape(): Boolean =
-    LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+fun isWindowLandscape(): Boolean {
+    val size = LocalWindowInfo.current.containerSize
+    return size.width > size.height
+}
 
 @ReadOnlyComposable
 @Composable

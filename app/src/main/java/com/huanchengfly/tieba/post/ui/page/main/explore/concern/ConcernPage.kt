@@ -15,14 +15,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
 import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.navigateDebounced
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.explore.ConsumeThreadPageResult
 import com.huanchengfly.tieba.post.ui.page.main.explore.LaunchedFabStateEffect
+import com.huanchengfly.tieba.post.ui.page.LocalThreadOpener
 import com.huanchengfly.tieba.post.ui.page.main.explore.createThreadClickListeners
+import com.huanchengfly.tieba.post.ui.common.threadExpansionSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadStaggeredGrid
@@ -30,13 +31,14 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadContentType
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
 import top.yukonga.miuix.kmp.basic.Card
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 
 @Composable
 fun ConcernPage(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues,
     gridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
-    navigator: NavController,
+    navigator: AppNavigator,
     onHideFab: (Boolean) -> Unit,
     viewModel: ConcernViewModel = hiltViewModel(),
 ) {
@@ -57,8 +59,12 @@ fun ConcernPage(
 
     LaunchedFabStateEffect(gridState, onHideFab, isRefreshing, isError = error != null)
 
-    val threadClickListeners = remember(navigator) {
-        createThreadClickListeners(onNavigate = navigator::navigateDebounced)
+    val openThread = LocalThreadOpener.current
+    val threadClickListeners = remember(navigator, openThread) {
+        createThreadClickListeners(
+            onNavigate = navigator::navigateDebounced,
+            onOpenThread = openThread,
+        )
     }
 
     ConsumeThreadPageResult<Destination.Main>(navigator, viewModel::onThreadResult)
@@ -82,7 +88,7 @@ fun ConcernPage(
             SwipeUpLazyLoadStaggeredGrid(
                 modifier = modifier.fillMaxSize(),
                 state = gridState,
-                columns = StaggeredGridCells.Adaptive(400.dp),
+                columns = StaggeredGridCells.Adaptive(320.dp),
                 contentPadding = contentPadding,
                 verticalItemSpacing = 16.dp,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -92,7 +98,12 @@ fun ConcernPage(
             ) {
                 itemsIndexed(data, key = { _, it -> it.id }, ThreadContentType) { i, thread ->
                     // One Miuix group card per feed item, no divider lines between them
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .threadExpansionSource(thread)
+                            .threadExpansionSource(thread, scrollToReply = true)
+                    ) {
                         FeedCard(
                             thread = thread,
                             onClick = threadClickListeners.onClicked,

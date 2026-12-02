@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.node.DrawModifierNode
@@ -241,7 +242,7 @@ internal class EdgeLightNode(
                 android.graphics.BlurMaskFilter(blurRadius, android.graphics.BlurMaskFilter.Blur.NORMAL)
             } else null
         }
-        paint.asFrameworkPaint().maskFilter = cachedBlurMaskFilter
+        paint.nativePaint.maskFilter = cachedBlurMaskFilter
 
         if (isRuntimeShaderSupported() && edgeLight.style !is EdgeLightStyle.Uniform) {
             val shader = createEdgeLightShader(

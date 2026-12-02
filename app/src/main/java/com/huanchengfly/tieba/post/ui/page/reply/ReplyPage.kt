@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.reply
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,6 +36,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
@@ -44,25 +47,20 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material.icons.outlined.InsertPhoto
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Checkbox
+import top.yukonga.miuix.kmp.basic.Badge
+import top.yukonga.miuix.kmp.basic.BadgedBox
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.minimumInteractiveComponentSize
+import top.yukonga.miuix.kmp.basic.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.isWindowWidthCompact
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -76,6 +74,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -84,6 +83,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -93,7 +93,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.core.widget.doAfterTextChanged
 import coil3.compose.AsyncImage
 import com.huanchengfly.tieba.post.LocalHabitSettings
@@ -113,12 +114,19 @@ import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.NONE
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyViewModel.Companion.MAX_SELECTABLE_IMAGE
 import com.huanchengfly.tieba.post.ui.utils.imeNestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BaseTextField
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.TextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultDialogContentPadding
-import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmoticonInlineImage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
@@ -138,10 +146,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Send
 
 private enum class ReplyPanelType {
     NONE,
@@ -164,17 +168,31 @@ private val threadTitleTextStyle: TextStyle
 fun ReplyPageBottomSheet(
     params: Reply,
     onBack: () -> Unit,
-    viewModel: ReplyViewModel = pageViewModel(),
+    viewModel: ReplyViewModel,
 ) {
+    // ITGSA 2.2.5.4: on medium/expanded windows the reply editor is a centred modal panel instead
+    // of a full-width sheet, so the thread stays visible and the line length stays readable.
+    val isCompact = isWindowWidthCompact()
     Box(
         modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.BottomStart
+        contentAlignment = if (isCompact) Alignment.BottomStart else Alignment.BottomCenter
     ) {
         // Close when blank area clicked
         Box(modifier = Modifier.matchParentSize().clickableNoIndication(onClick = onBack))
 
         Surface(
-            color = MaterialTheme.colorScheme.background
+            modifier = if (isCompact) {
+                Modifier
+            } else {
+                Modifier.fillMaxWidth(0.6f).widthIn(max = 640.dp)
+            },
+            shape = if (isCompact) {
+                RectangleShape
+            } else {
+                RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            },
+            color = MiuixTheme.colorScheme.surface,
+            contentColor = MiuixTheme.colorScheme.onSurface,
         ) {
             ReplyPageContent(
                 viewModel = viewModel,
@@ -237,7 +255,11 @@ private fun ReplyPageContent(
     val isTopicThread = viewModel.isTopicThread
 
     var inputLength by remember { mutableIntStateOf(0) }
-    var editTextView by remember { mutableStateOf<UndoableEditText?>(null) }
+    // 官方 miuix TextField 的纯文本状态（整块替换 UndoableEditText）：
+    // 表情码不再渲染为内联图片、不再有撤销/重做，其余交互保留。
+    var fieldValue by remember { mutableStateOf(TextFieldValue("")) }
+    val focusRequester = remember { FocusRequester() }
+    val softwareKeyboardController = LocalSoftwareKeyboardController.current
     val (threadTitle, setThreadTitle) = remember { mutableStateOf("") }
 
     viewModel.onEvent<CommonUiEvent.Toast> {
@@ -263,17 +285,12 @@ private fun ReplyPageContent(
     }
 
     fun showKeyboard() {
-        editTextView?.apply {
-            showKeyboard(this)
-            requestFocus()
-        }
+        focusRequester.requestFocus()
+        softwareKeyboardController?.show()
     }
 
     fun hideKeyboard() {
-        editTextView?.apply {
-            hideKeyboard(this)
-            clearFocus()
-        }
+        softwareKeyboardController?.hide()
     }
 
     var curKeyboardType by remember { mutableStateOf(NONE) }
@@ -326,20 +343,12 @@ private fun ReplyPageContent(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (account != null) {
-                Avatar(
-                    data = remember { StringUtil.getAvatarUrl(account.portrait) },
-                    size = Sizes.Tiny,
-                    contentDescription = account.name,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-            Text(
+            MiuixText(
                 text = topTitle,
                 modifier = Modifier.weight(1f),
                 style = MiuixTheme.textStyles.title4,
             )
-            Text(
+            MiuixText(
                 text = inputLength.toString(),
                 color = MiuixTheme.colorScheme.onBackgroundVariant,
                 style = MiuixTheme.textStyles.footnote2,
@@ -359,72 +368,35 @@ private fun ReplyPageContent(
                 .height(Dp.Hairline)
                 .background(MiuixTheme.colorScheme.onBackgroundVariant.copy(alpha = 0.15f))
         )
-        Box(
-            modifier = Modifier
-                .wrapContentHeight()
-                .imeNestedScroll(textFieldScrollState),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    // MIUI input surface: layout_reply_edit_text sets the EditText's own background
-                    // to transparent, so this squircle shows through and reproduces the rounded field
-                    // of the MIUI reference dialog.
-                    .squircleBackground(
-                        color = MiuixTheme.colorScheme.surfaceContainer,
-                        cornerRadius = Sizes.CornerRadius,
-                    )
-                    .squircleClip(Sizes.CornerRadius)
-                    .requiredHeightIn(min = minHeight, max = maxHeight)
-                    .verticalScroll(textFieldScrollState)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                AndroidView(
-                    factory = { ctx ->
-                        (View.inflate(
-                            ctx,
-                            R.layout.layout_reply_edit_text,
-                            null
-                        ) as UndoableEditText).apply {
-                            editTextView = this
-                            hint = when {
-                                isTopicThread -> ctx.getString(R.string.tip_thread_content)
-                                subPostId != null && subPostId != 0L && replyUserName != null ->
-                                    ctx.getString(R.string.hint_reply, replyUserName)
-                                else -> ctx.getString(R.string.tip_reply)
-                            }
-
-                            setOnFocusChangeListener { _, hasFocus ->
-                                if (hasFocus) {
-                                    switchToPanel(NONE)
-                                }
-                            }
-
-                            doAfterTextChanged { inputLength = it?.length ?: 0 }
-                            doAfterTextChanged(viewModel::setEmoticonSpans)
-
-                            val emoticonSize = (-paint.ascent() + paint.descent()).roundToInt()
-                            viewModel.setEmoticonSize(emoticonSize)
-
-                            // Restore draft if exists
-                            coroutineScope.launch {
-                                viewModel.getDraft()?.let { setText(it) }
-                            }
-
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(align = Alignment.Top),
-                    update = {
-                        it.setTextColor(colors.onSurface.toArgb())
-                        it.setHintTextColor(colors.onSurfaceVariant.toArgb())
-                    }
-                )
-            }
-
+        // 官方 miuix TextField：squircle 外壳、焦点态、占位符全内置（整块替换 UndoableEditText）。
+        LaunchedEffect(Unit) {
+            viewModel.getDraft()?.let { fieldValue = TextFieldValue(it.toString()) }
         }
+        val replyHint = when {
+            isTopicThread -> stringResource(R.string.tip_thread_content)
+            subPostId != null && subPostId != 0L && replyUserName != null ->
+                stringResource(R.string.hint_reply, replyUserName)
+            else -> stringResource(R.string.tip_reply)
+        }
+        TextField(
+            value = fieldValue,
+            onValueChange = {
+                fieldValue = it
+                inputLength = it.text.length
+                viewModel.updateDraft(it.text)
+            },
+            label = replyHint,
+            useLabelAsPlaceholder = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .requiredHeightIn(min = minHeight, max = maxHeight)
+                .onFocusChanged { if (it.isFocused) switchToPanel(NONE) }
+                .focusRequester(focusRequester),
+            singleLine = false,
+            maxLines = Int.MAX_VALUE,
+            minLines = 2,
+        )
 
         ImeActionRow(
             onPanelClicked = ::switchToPanel,
@@ -464,13 +436,17 @@ private fun ReplyPageContent(
                         modifier = Modifier.height(panelHeightAni),
                         emoticons = viewModel.emoticons,
                         onEmoticonClick = { emoticon ->
-                            editTextView?.let {
-                                val start = it.selectionStart
-                                val emoText = EmoticonUtil.inlineTextFormat(name = emoticon.name)
-                                it.text?.insert(start, emoText)
-                                it.setSelection(start + emoText.length)
-                                haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                            }
+                            val emoText = EmoticonUtil.inlineTextFormat(name = emoticon.name)
+                            val start = fieldValue.selection.min
+                            val end = fieldValue.selection.max
+                            val text = fieldValue.text
+                            fieldValue = TextFieldValue(
+                                text = text.substring(0, start) + emoText + text.substring(end),
+                                selection = TextRange(start + emoText.length),
+                            )
+                            inputLength = fieldValue.text.length
+                            viewModel.updateDraft(fieldValue.text)
+                            haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                         }
                     )
                 }
@@ -515,11 +491,13 @@ private fun ThreadTitleTextField(
     modifier: Modifier = Modifier,
     textStyle: TextStyle = threadTitleTextStyle
 ) {
-    BaseTextField(
+    TextField(
         value = value,
         onValueChange = {
             if (it.length <= ThreadTitleMaxLength) onValueChange(it)
         },
+        label = stringResource(id = R.string.hint_thread_title),
+        useLabelAsPlaceholder = true,
         modifier = modifier
             .fillMaxWidth()
             .padding(start = 16.dp, top = Dp.Hairline, end = 16.dp, bottom = 8.dp),
@@ -528,14 +506,6 @@ private fun ThreadTitleTextField(
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Sentences,
         ),
-        placeholder = {
-            Text(
-                text = stringResource(id = R.string.hint_thread_title),
-                fontWeight = FontWeight.Normal,
-                style = textStyle,
-            )
-        },
-        colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent)
     )
 }
 
@@ -558,16 +528,15 @@ private fun ImeActionRow(
             modifier = Modifier.size(size = Sizes.Tiny)
         ) {
             Icon(
-                imageVector = Icons.Outlined.EmojiEmotions,
+                imageVector = AppIcons.Smile,
                 contentDescription = stringResource(id = R.string.insert_emotions),
             )
         }
 
         if (selectedImageProvider != null) {
-            Box (
-                modifier = Modifier
-                    .size(size = Sizes.Tiny)
-                    .clickableNoIndication(onClick = { onPanelClicked(IMAGE) })
+            IconButton(
+                onClick = { onPanelClicked(IMAGE) },
+                modifier = Modifier.size(size = Sizes.Tiny)
             ) {
                 BadgedBox(
                     badge = {
@@ -576,13 +545,13 @@ private fun ImeActionRow(
                             Badge(
                                 containerColor = colorScheme.primary,
                                 contentColor = colorScheme.onPrimary,
-                                content = { Text(text = selectedImageList.size.toString()) }
+                                content = { MiuixText(text = selectedImageList.size.toString()) }
                             )
                         }
                     }
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.InsertPhoto,
+                        imageVector = AppIcons.ImageOutline,
                         contentDescription = stringResource(id = R.string.insert_photo),
                         modifier = Modifier.fillMaxSize()
                     )
@@ -602,7 +571,7 @@ private fun ImeActionRow(
                 modifier = Modifier.size(Sizes.Tiny)
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Send,
+                    imageVector = AppIcons.Send,
                     contentDescription = stringResource(id = R.string.send_reply)
                 )
             }
@@ -623,7 +592,7 @@ private fun EmoticonPanel(
     ) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = emoSize),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().overScrollVertical(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -648,10 +617,8 @@ private fun ImagePanel(
     onIsOriginImageChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val iconButtonColors = IconButtonDefaults.iconButtonColors(
-        containerColor = MaterialTheme.colorScheme.tertiary,
-        contentColor = MaterialTheme.colorScheme.onTertiary,
-    )
+    val iconButtonBackground = MiuixTheme.colorScheme.primaryVariant
+    val iconButtonContent = MiuixTheme.colorScheme.onPrimaryVariant
 
     Column(
         modifier = modifier.padding(16.dp),
@@ -678,11 +645,12 @@ private fun ImagePanel(
                     IconButton(
                         onClick = { onRemoveImage(index) },
                         modifier = Modifier.align(Alignment.TopEnd),
-                        colors = iconButtonColors,
+                        backgroundColor = iconButtonBackground,
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Close,
-                            contentDescription = stringResource(id = R.string.desc_remove_image)
+                            imageVector = AppIcons.Close,
+                            contentDescription = stringResource(id = R.string.desc_remove_image),
+                            tint = iconButtonContent,
                         )
                     }
                 }
@@ -693,15 +661,15 @@ private fun ImagePanel(
                         modifier = Modifier
                             .fillMaxHeight()
                             .aspectRatio(1f)
-                            .background(MaterialTheme.colorScheme.secondary)
+                            .background(MiuixTheme.colorScheme.secondary)
                             .clickable(onClick = onAddImageClicked),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Add,
+                            imageVector = AppIcons.Add,
                             contentDescription = stringResource(id = R.string.desc_add_image),
-                            modifier = Modifier.minimumInteractiveComponentSize(),
-                            tint = MaterialTheme.colorScheme.onSecondary
+                            modifier = Modifier.sizeIn(minWidth = 40.dp, minHeight = 40.dp),
+                            tint = MiuixTheme.colorScheme.onSecondary
                         )
                     }
                 }
@@ -716,8 +684,11 @@ private fun ImagePanel(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Checkbox(checked = isOriginImage, onCheckedChange = onIsOriginImageChange)
-            Text(text = stringResource(id = R.string.origin_image))
+            Checkbox(
+                state = ToggleableState(isOriginImage),
+                onClick = { onIsOriginImageChange(!isOriginImage) }
+            )
+            MiuixText(text = stringResource(id = R.string.origin_image))
         }
     }
 }
@@ -778,40 +749,59 @@ private fun ReplyWarningDialog(
     onLaunchOfficialApp: () -> Unit,
     onBack: () -> Unit,
 ) {
-    Dialog(
+    GlassDialog(
+        show = dialogState.show,
+        onDismissRequest = { dialogState.show = false },
+        onDismissFinished = onDismiss,
+        // 回复页是导航 dialog 窗口，会继承主窗口的根 Scaffold 通道——renderInRootScaffold=true
+        // 会把弹窗注册到主窗口渲染（垫在本窗口评论框下面）。false = 注册进本窗口 Scaffold。
+        renderInRootScaffold = false,
         modifier = modifier,
-        dialogState = dialogState,
-        onDismiss = onDismiss,
-        title = { Text(text = stringResource(id = R.string.title_dialog_reply_warning)) },
-        buttons = {
-            Column(
-                modifier = Modifier.padding(horizontal = DefaultDialogContentPadding),
-                // 2.dp left the pills visually touching. MIUI separates stacked dialog actions by
-                // roughly 12–16.dp; 12.dp matches the reference SuperDialog and keeps each button's
-                // 40.dp touch target clearly bounded.
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
+        title = stringResource(id = R.string.title_dialog_reply_warning),
+    ) {
+        MiuixText(text = stringResource(id = R.string.message_dialog_reply_warning))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            GlassDialogButton(
+                onClick = {
+                    dialogState.show = false
+                    onLaunchOfficialApp()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                role = GlassDialogButtonRole.Primary,
             ) {
-                DialogPositiveButton(
-                    modifier = Modifier.fillMaxWidth(),
+                MiuixText(
                     text = stringResource(id = R.string.button_official_client_reply),
-                    onClick = onLaunchOfficialApp
-                )
-                DialogNegativeButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = stringResource(id = R.string.btn_continue_reply),
-                )
-                DialogNegativeButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    text = stringResource(id = R.string.btn_cancel_reply),
-                    onClick = onBack
+                    style = MiuixTheme.textStyles.button,
                 )
             }
-        },
-    ) {
-        Text(
-            text = stringResource(id = R.string.message_dialog_reply_warning),
-            modifier = Modifier.padding(horizontal = 20.dp)
-        )
+            GlassDialogButton(
+                onClick = { dialogState.show = false },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.btn_continue_reply),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+            GlassDialogButton(
+                onClick = {
+                    dialogState.show = false
+                    onBack()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.btn_cancel_reply),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+        }
     }
 }
 

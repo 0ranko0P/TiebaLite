@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.movableContentWithReceiverOf
@@ -48,7 +47,6 @@ import com.huanchengfly.tieba.post.ui.page.subposts.PostLikeButton
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadHeader
 import com.huanchengfly.tieba.post.ui.page.thread.Type
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarPlaceholder
-import com.huanchengfly.tieba.post.ui.widgets.compose.MiuixBackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.fade
 import com.huanchengfly.tieba.post.ui.widgets.compose.placeholder
@@ -59,9 +57,12 @@ import kotlinx.coroutines.withTimeout
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.Surface
+import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 fun StickyHeaderSettingsPage(
@@ -81,21 +82,29 @@ fun StickyHeaderSettingsPage(
             habitSettings.save { it.copy(stickyHeader = newValue) }
         }
     }
+    // GlassTopAppBar 的 progressive blur 与玻璃按钮采样的页面层
+    val backdrop = rememberMiuixBarBackdrop()
 
     MiuixScaffold(
         topBar = {
             if (!paneMode) {
-                // Miuix large title bar, matching the other HyperOS settings sub-pages
-                MiuixTopAppBar(
+                // 与其余设置页同一紧凑栏：无大标题展开态，静止态返回钮保持透明，
+                // 只有下拉回弹时才浮起玻璃胶囊（scrolled = false 覆盖 GlassTopAppBar 的默认推断）。
+                SettingsTopBar(
                     title = stringResource(R.string.title_settings_sticky_header),
-                    navigationIcon = { MiuixBackNavigationIcon(onBackPressed = onBack) },
+                    backdrop = backdrop,
+                    onBack = onBack,
+                    scrolled = false,
                 )
             }
         },
         contentWindowInsets = rememberGestureAwareInsets(),
     ) { contentPadding ->
         Box(
-            modifier = Modifier.fillMaxSize().padding(contentPadding),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                .padding(contentPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
             BoxWithConstraints(
@@ -134,18 +143,17 @@ fun StickyHeaderSettingsPage(
                 SmallTitle(text = stringResource(R.string.tip_sticky_header))
 
                 Card(modifier = Modifier.padding(horizontal = 12.dp)) {
+                    // 「跟随帖子滚动」在前：它是默认项，也符合从「不占空间」到「固定占位」的取舍顺序。
                     RadioButtonPreference(
-                        title = stringResource(R.string.settings_sticky_header_on),
-                        summary = stringResource(R.string.summary_sticky_header_on),
-                        selected = selected,
-                        onClick = { onSelectChanged(true) },
+                        title = stringResource(R.string.settings_sticky_header_off),
+                        selected = !selected,
+                        onClick = { onSelectChanged(false) },
                     )
 
                     RadioButtonPreference(
-                        title = stringResource(R.string.settings_sticky_header_off),
-                        summary = stringResource(R.string.summary_sticky_header_off),
-                        selected = !selected,
-                        onClick = { onSelectChanged(false) },
+                        title = stringResource(R.string.settings_sticky_header_on),
+                        selected = selected,
+                        onClick = { onSelectChanged(true) },
                     )
                 }
             }
@@ -177,8 +185,11 @@ private fun ThreadColumnWithStickyHeader(
 ) {
     val headerMovableContent = remember {
         movableContentWithReceiverOf<LazyItemScope> {
-            Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
-                ThreadHeader(replyNum = 999, isSeeLz = false)
+            Surface(
+                color = MiuixTheme.colorScheme.tertiaryContainer,
+                contentColor = MiuixTheme.colorScheme.onTertiaryContainer,
+            ) {
+                ThreadHeader(replyNum = 999)
             }
         }
     }
@@ -193,11 +204,14 @@ private fun ThreadColumnWithStickyHeader(
     Surface(
         modifier = modifier,
         shape = SquircleShape(SquircleCornerRadius.Small),
-        color = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground,
+        color = MiuixTheme.colorScheme.background,
+        contentColor = MiuixTheme.colorScheme.onBackground,
         shadowElevation = 1.dp,
     ) {
-        LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().overScrollVertical(),
+            state = listState,
+        ) {
             item(contentType = Type.FirstPost) {
                 UserPostCardWidget(account = null, postText = R.string.title_empty)
             }

@@ -9,18 +9,18 @@ import android.provider.Settings
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import androidx.navigation.NavController
 import androidx.work.WorkManager
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.components.TiebaWebView
 import com.huanchengfly.tieba.post.toastShort
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.huanchengfly.tieba.post.ui.page.Destination
 import java.io.IOException
 
 fun launchUrl(
     context: Context,
-    navigator: NavController,
+    navigator: AppNavigator,
     url: String,
 ) {
     val uri = Uri.parse(url)

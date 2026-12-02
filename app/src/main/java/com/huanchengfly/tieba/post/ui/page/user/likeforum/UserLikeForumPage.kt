@@ -12,7 +12,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -28,7 +28,6 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.page.Destination.Forum
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
@@ -39,6 +38,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
 import top.yukonga.miuix.kmp.basic.Card
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import kotlinx.collections.immutable.persistentListOf
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
 
 @Composable
 fun UserLikeForumPage(
@@ -46,9 +46,10 @@ fun UserLikeForumPage(
     fluid: Boolean = false,
     lazyListState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    header: @Composable () -> Unit = {},
     viewModel: UserLikeForumViewModel = pageViewModel(),
 ) {
-    val navigator = LocalNavController.current
+    val navigator = currentAppNavigator
 
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(UserLikeForumUiIntent.Refresh(uid))
@@ -113,6 +114,7 @@ fun UserLikeForumPage(
                 }.takeIf { hasMore },
                 bottomIndicator = defaultBottomIndicator,
             ) {
+                item(key = "profile_header") { header() }
                 items(items = forums, key = { it.id }) { forumBean ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         UserLikeForumItem(Modifier.fillMaxWidth(), item = forumBean) {

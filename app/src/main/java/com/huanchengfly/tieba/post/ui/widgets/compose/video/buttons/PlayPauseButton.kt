@@ -1,16 +1,9 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.video.buttons
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.sharp.Replay
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonColors
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -18,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -28,20 +22,24 @@ import androidx.media3.ui.compose.material3.R
 import androidx.media3.ui.compose.state.PlayerStateObserver
 import androidx.media3.ui.compose.state.observeState
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * A Material3 [IconButton][androidx.compose.material3.IconButton] that plays or pauses the current
- * media item.
+ * A Miuix [IconButton] that plays or pauses the current media item.
  *
  * When clicked, it will pause the [player] if it's currently playing, or play it otherwise. The
  * button's state (e.g., whether it's enabled and the current play/pause icon) is managed by a
- * [androidx.media3.ui.compose.state.PlayPauseButtonState] instance derived from the provided [player].
+ * [PlayPauseButtonState] instance derived from the provided [player].
  *
- * @param player The [androidx.media3.common.Player] to control.
- * @param modifier The [androidx.compose.ui.Modifier] to be applied to the button.
- * @param colors [androidx.compose.material3.IconButtonColors] that will be used to resolve the colors used for this icon
- *   button in different states. See [androidx.compose.material3.IconButtonDefaults.iconButtonColors].
+ * @param player The [Player] to control.
+ * @param modifier The [Modifier] to be applied to the button.
+ * @param colors Optional background color for the Miuix button. Disabled buttons use the same
+ *   color at reduced opacity.
  * @param onClick The optional action to be performed when the button is clicked.
  */
 @UnstableApi
@@ -49,35 +47,54 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 fun PlayPauseButton(
     player: Player?,
     modifier: Modifier = Modifier,
-    colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
+    colors: Color? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val state = rememberPlayPauseButtonState(player)
-    IconButton(
-        onClick = {
-            state.onClick()
-            onClick?.invoke()
-        },
-        modifier = modifier,
-        enabled = state.isEnabled,
-        colors = colors
-    ) {
-        val iconModifier = Modifier.size(Sizes.Small)
-        with(state) {
-            when {
-                !isEnabled || playbackState == Player.STATE_BUFFERING -> CircularProgressIndicator()
+    val contentColor = if (state.isEnabled) {
+        LocalContentColor.current
+    } else {
+        MiuixTheme.colorScheme.disabledOnSurface
+    }
+    val backgroundColor = colors?.let { color ->
+        color.copy(alpha = if (state.isEnabled) color.alpha else color.alpha * 0.38f)
+    } ?: Color.Unspecified
 
-                playbackState == Player.STATE_ENDED -> Icon(
-                    imageVector = Icons.Sharp.Replay,
-                    contentDescription = stringResource(com.huanchengfly.tieba.post.R.string.button_replay),
-                    modifier = iconModifier,
-                )
+    CompositionLocalProvider(LocalContentColor provides contentColor) {
+        IconButton(
+            onClick = {
+                state.onClick()
+                onClick?.invoke()
+            },
+            modifier = modifier,
+            enabled = state.isEnabled,
+            backgroundColor = backgroundColor,
+        ) {
+            val iconModifier = Modifier.size(Sizes.Small)
+            with(state) {
+                when {
+                    !isEnabled || playbackState == Player.STATE_BUFFERING -> CircularProgressIndicator(
+                        modifier = iconModifier,
+                        colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                            foregroundColor = contentColor,
+                            backgroundColor = Color.Transparent,
+                        ),
+                    )
 
-                else -> Icon(
-                    imageVector = if (showPlay) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                    contentDescription = stringResource(if (showPlay) R.drawable.media3_icon_pause else R.string.playpause_button_pause),
-                    modifier = iconModifier,
-                )
+                    playbackState == Player.STATE_ENDED -> Icon(
+                        imageVector = AppIcons.Refresh,
+                        contentDescription = stringResource(com.huanchengfly.tieba.post.R.string.button_replay),
+                        modifier = iconModifier,
+                    )
+
+                    else -> Icon(
+                        imageVector = if (showPlay) AppIcons.Play else AppIcons.Pause,
+                        contentDescription = stringResource(
+                            if (showPlay) com.huanchengfly.tieba.post.R.string.btn_play else R.string.playpause_button_pause
+                        ),
+                        modifier = iconModifier,
+                    )
+                }
             }
         }
     }
@@ -101,7 +118,7 @@ private fun rememberPlayPauseButtonState(player: Player?): PlayPauseButtonState 
  * component representing a PlayPause button.
  *
  * @property[isEnabled] true if [player] is not `null`, [Player.COMMAND_PLAY_PAUSE] is available and
- *   we have something in the [Timeline][androidx.media3.common.Timeline] to play. See
+ *   we have something in [Timeline][androidx.media3.common.Timeline] to play. See
  *   [shouldEnablePlayPauseButton] for more details.
  * @property[playbackState] the current playback [State][Player.State] of the player.
  */
@@ -149,9 +166,9 @@ private class PlayPauseButtonState(private val player: Player?) {
     /**
      * Subscribes to updates from [Player.Events] and listens to
      * * [Player.EVENT_PLAYBACK_STATE_CHANGED] and [Player.EVENT_PLAY_WHEN_READY_CHANGED] in order to
-     *   determine whether a play or a pause button should be presented on a UI element for playback
+     *   determine if the play or pause button should be presented in the UI element for playback
      *   control.
-     * * [Player.EVENT_AVAILABLE_COMMANDS_CHANGED] in order to determine whether the button should be
+     * * [Player.EVENT_AVAILABLE_COMMANDS_CHANGED] in order to determine if the button should be
      *   enabled, i.e. respond to user input.
      */
     suspend fun observe() {

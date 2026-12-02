@@ -4,32 +4,46 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.NumberPicker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.repository.user.Settings
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onCase
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
-import com.huanchengfly.tieba.post.ui.widgets.compose.TimePickerDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.HmTime
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +53,19 @@ import kotlin.reflect.full.instanceParameter
 import kotlin.reflect.full.memberFunctions
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * 宿主页面顶栏的滚动行为，由 [com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold]
+ * 提供。列表用它回填 `overscrollOffset`——官方 `pageScrollModifiers` 同一接线：滑动超出边界时
+ * 内容弹簧位移，顶栏玻璃随回弹浮现。没有宿主（欢迎页等）时为 null，列表仍保留回弹手感。
+ */
+val LocalPrefsScrollBehavior = staticCompositionLocalOf<ScrollBehavior?> { null }
 
 interface SegmentedPrefsScope{
 
@@ -122,14 +149,14 @@ interface SegmentedPrefsScope{
      * @param enabled controls the enabled state of this pref. When `false`, this component will
      *   not respond to user input, and it will appear visually disabled.
      *
-     * @see [androidx.compose.material3.TimePicker]
+     * @see [top.yukonga.miuix.kmp.basic.NumberPicker]
      */
     fun timePreference(
         time: HmTime,
         onTimeChange: (HmTime) -> Unit,
         title: @Composable () -> Unit,
         summary: @Composable (() -> Unit)? = null,
-        dialogTitle: @Composable (() -> Unit)? = null,
+        @StringRes dialogTitle: Int? = null,
         leadingIcon: ImageVector? = null,
         enabled: Boolean = true,
     )
@@ -222,6 +249,9 @@ private sealed interface ItemType {
 
 private open class SegmentedPrefsScopeImpl(
     lazyListScope: LazyListScope,
+    /** Null keeps the standard opaque Miuix row color outside the welcome flow. */
+    protected val rowContainerColor: Color? = null,
+    protected val rowContainerBorderColor: Color? = null,
 ): SegmentedPrefsScope, LazyListScope by lazyListScope {
 
     /** For group position tracking, see [rowPosition] */
@@ -265,6 +295,9 @@ private open class SegmentedPrefsScopeImpl(
                 trailingContent = trailingContent,
                 summary = summary,
                 enabled = enabled,
+                containerColor = this@SegmentedPrefsScopeImpl.rowContainerColor
+                    ?: MiuixTheme.colorScheme.surfaceContainer,
+                containerBorderColor = this@SegmentedPrefsScopeImpl.rowContainerBorderColor,
                 onClick = onClick,
             )
         }
@@ -280,13 +313,26 @@ private open class SegmentedPrefsScopeImpl(
     ) {
         preference(
             onClick = onClick,
-            title = { Text(text = title) },
-            summary = summary?.let { { Text(text = it) } },
+            title = { MiuixText(text = title) },
+            summary = summary?.let { { MiuixText(text = it) } },
             icon = icon?.let { imageVector ->
                 { Icon(imageVector, contentDescription = null) }
             },
             trailingContent = trailingIcon?.let { imageVector ->
-                { Icon(imageVector, contentDescription = null) }
+                {
+                    // HyperOS 行尾箭头约定（同上游 ArrowPreference）：小尺寸 + 灰色，
+                    // 与下拉值文本同色，禁用行随行组件一起去饱和。
+                    Icon(
+                        imageVector = imageVector,
+                        contentDescription = null,
+                        tint = if (enabled) {
+                            MiuixTheme.colorScheme.onSurfaceVariantActions
+                        } else {
+                            MiuixTheme.colorScheme.disabledOnSecondaryVariant
+                        },
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             },
             enabled = enabled,
         )
@@ -312,6 +358,9 @@ private open class SegmentedPrefsScopeImpl(
                 useSelectedAsSummary = useSelectedAsSummary,
                 leadingIcon = leadingIcon,
                 position = position,
+                containerColor = this@SegmentedPrefsScopeImpl.rowContainerColor
+                    ?: MiuixTheme.colorScheme.surfaceContainer,
+                containerBorderColor = this@SegmentedPrefsScopeImpl.rowContainerBorderColor,
                 onValueChange = onValueChange
             )
         }
@@ -322,7 +371,7 @@ private open class SegmentedPrefsScopeImpl(
         onTimeChange: (HmTime) -> Unit,
         title: @Composable (() -> Unit),
         summary: @Composable (() -> Unit)?,
-        dialogTitle: @Composable (() -> Unit)?,
+        @StringRes dialogTitle: Int?,
         leadingIcon: ImageVector?,
         enabled: Boolean
     ) {
@@ -335,21 +384,88 @@ private open class SegmentedPrefsScopeImpl(
                 leadingIcon = leadingIcon?.let { { Icon(imageVector = it, contentDescription = null) } },
                 summary = summary,
                 enabled = enabled,
+                containerColor = this@SegmentedPrefsScopeImpl.rowContainerColor
+                    ?: MiuixTheme.colorScheme.surfaceContainer,
+                containerBorderColor = this@SegmentedPrefsScopeImpl.rowContainerBorderColor,
                 onClick = dialogState::show
             )
 
-            if (dialogState.show) {
-                TimePickerDialog(
-                    initialTime = time,
-                    title = dialogTitle,
-                    onConfirm = { state ->
-                        val newTime = HmTime(hourOfDay = state.hour, minute = state.minute)
-                        if (newTime != time) {
-                            onTimeChange(newTime)
-                        }
-                    },
-                    dialogState = dialogState,
-                )
+            GlassDialog(
+                show = dialogState.show,
+                onDismissRequest = { dialogState.show = false },
+                backdrop = LocalLiquidGlassPopupBackdrop.current,
+                title = dialogTitle?.let { stringResource(id = it) },
+            ) {
+                var selectedHour by remember(dialogState.show, time) {
+                    mutableIntStateOf(time.hourOfDay)
+                }
+                var selectedMinute by remember(dialogState.show, time) {
+                    mutableIntStateOf(time.minute)
+                }
+                val onConfirm = {
+                    val newTime = HmTime(hourOfDay = selectedHour, minute = selectedMinute)
+                    if (newTime != time) {
+                        onTimeChange(newTime)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    NumberPicker(
+                        value = selectedHour,
+                        onValueChange = { selectedHour = it },
+                        range = 0..23,
+                        label = { it.toString().padStart(2, '0') },
+                        wrapAround = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MiuixText(
+                        text = ":",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    NumberPicker(
+                        value = selectedMinute,
+                        onValueChange = { selectedMinute = it },
+                        range = 0..59,
+                        label = { it.toString().padStart(2, '0') },
+                        wrapAround = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    GlassDialogButton(
+                        onClick = { dialogState.show = false },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        MiuixText(
+                            text = stringResource(id = R.string.button_cancel),
+                            style = MiuixTheme.textStyles.button,
+                        )
+                    }
+                    GlassDialogButton(
+                        onClick = {
+                            onConfirm()
+                            dialogState.show = false
+                        },
+                        modifier = Modifier.weight(1f),
+                        role = GlassDialogButtonRole.Primary,
+                    ) {
+                        MiuixText(
+                            text = stringResource(id = R.string.button_sure),
+                            style = MiuixTheme.textStyles.button,
+                        )
+                    }
+                }
             }
         }
     }
@@ -414,7 +530,13 @@ private class SettingsSegmentedPrefsScopeImpl<T>(
     lazyListScope: LazyListScope,
     private val state: State<T>,
     private val saver: SettingsSaver<T>,
-): SettingsSegmentedPrefsScope<T>, SegmentedPrefsScopeImpl(lazyListScope) {
+    rowContainerColor: Color?,
+    rowContainerBorderColor: Color?,
+): SettingsSegmentedPrefsScope<T>, SegmentedPrefsScopeImpl(
+    lazyListScope = lazyListScope,
+    rowContainerColor = rowContainerColor,
+    rowContainerBorderColor = rowContainerBorderColor,
+) {
 
     override val currentPreference: T
         get() = state.value
@@ -448,6 +570,9 @@ private class SettingsSegmentedPrefsScopeImpl<T>(
                     )
                 },
                 summary = summary,
+                containerColor = this@SettingsSegmentedPrefsScopeImpl.rowContainerColor
+                    ?: MiuixTheme.colorScheme.surfaceContainer,
+                containerBorderColor = this@SettingsSegmentedPrefsScopeImpl.rowContainerBorderColor,
                 interactionSource = interactionSource,
             )
         }
@@ -480,6 +605,9 @@ private class SettingsSegmentedPrefsScopeImpl<T>(
                 leadingIcon = leadingIcon,
                 position = position,
                 enabled = enabled,
+                containerColor = this@SettingsSegmentedPrefsScopeImpl.rowContainerColor
+                    ?: MiuixTheme.colorScheme.surfaceContainer,
+                containerBorderColor = this@SettingsSegmentedPrefsScopeImpl.rowContainerBorderColor,
                 onValueChange = { newOption ->
                     this@SettingsSegmentedPrefsScopeImpl.saver.update(property, newOption)
                     onValueChanged?.invoke(newOption)
@@ -499,15 +627,27 @@ fun SegmentedPrefsScope.preference(
 ) =
     preference(
         onClick = onClick,
-        title = { Text(text = stringResource(id = title)) },
+        title = { MiuixText(text = stringResource(id = title)) },
         summary = summary?.let {
-            { Text(text = stringResource(id = it)) }
+            { MiuixText(text = stringResource(id = it)) }
         },
         icon = leadingIcon?.let { imageVector ->
             { Icon(imageVector, contentDescription = null) }
         },
         trailingContent = trailingIcon?.let { imageVector ->
-            { Icon(imageVector, contentDescription = null) }
+            {
+                // HyperOS 行尾箭头约定（同上游 ArrowPreference）：小尺寸 + 灰色。
+                Icon(
+                    imageVector = imageVector,
+                    contentDescription = null,
+                    tint = if (enabled) {
+                        MiuixTheme.colorScheme.onSurfaceVariantActions
+                    } else {
+                        MiuixTheme.colorScheme.disabledOnSecondaryVariant
+                    },
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         },
         enabled = enabled,
     )
@@ -535,6 +675,11 @@ fun <T> SegmentedPrefsScreen(
     initialValue: T,
     contentPadding: PaddingValues = PaddingValues.Zero,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(0.dp),
+    /** Optional screen-local override; null preserves every existing caller's opaque cards. */
+    containerColor: Color? = null,
+    containerBorderColor: Color? = null,
+    /** Welcome cards are fixed above the action bar and do not need drag scrolling. */
+    scrollEnabled: Boolean = true,
     content: SettingsSegmentedPrefsScope<T>.() -> Unit
 ) {
     val latestContent by rememberUpdatedState(content)
@@ -545,17 +690,40 @@ fun <T> SegmentedPrefsScreen(
         minActiveState = Lifecycle.State.CREATED,
         context = Dispatchers.IO
     )
+    val scrollBehavior = LocalPrefsScrollBehavior.current
+    val onOffsetChanged: (Float) -> Unit = remember(scrollBehavior) {
+        { offset -> scrollBehavior?.state?.overscrollOffset = offset }
+    }
 
     Container {
         LazyColumn(
-            modifier = modifier,
+            modifier = modifier
+                // 官方 pageScrollModifiers 顺序：overScroll 外、nestedScroll 内。
+                // 行为挂在祖先容器上时，顶部下拉会先被回弹消费——顶栏收不回去、模糊闪没。
+                .then(
+                    if (scrollEnabled) {
+                        Modifier.overScrollVertical(onOffsetChanged = onOffsetChanged)
+                    } else {
+                        Modifier
+                    }
+                )
+                .then(
+                    if (scrollEnabled && scrollBehavior != null) {
+                        Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+                    } else {
+                        Modifier
+                    }
+                ),
             contentPadding = contentPadding,
             verticalArrangement = verticalArrangement,
+            userScrollEnabled = scrollEnabled,
         ) {
             val scope = SettingsSegmentedPrefsScopeImpl(
                 lazyListScope = this,
                 state = settingsState,
-                saver = settingsSaver
+                saver = settingsSaver,
+                rowContainerColor = containerColor,
+                rowContainerBorderColor = containerBorderColor,
             )
             scope.latestContent()
         }
@@ -571,9 +739,25 @@ fun SegmentedTextPrefsScreen(
 ) {
     val latestContent by rememberUpdatedState(content)
 
+    // 与 settings 变体同规范：列表超出边界时弹簧位移，并把位移回填给宿主顶栏。
+    val scrollBehavior = LocalPrefsScrollBehavior.current
+    val onOffsetChanged: (Float) -> Unit = remember(scrollBehavior) {
+        { offset -> scrollBehavior?.state?.overscrollOffset = offset }
+    }
+
     Container {
         LazyColumn(
-            modifier = modifier,
+            modifier = modifier
+                // 官方 pageScrollModifiers 顺序：overScroll 外、nestedScroll 内。
+                // 行为挂在祖先容器上时，顶部下拉会先被回弹消费——顶栏收不回去、模糊闪没。
+                .overScrollVertical(onOffsetChanged = onOffsetChanged)
+                .then(
+                    if (scrollBehavior != null) {
+                        Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+                    } else {
+                        Modifier
+                    }
+                ),
             contentPadding = contentPadding,
             verticalArrangement = verticalArrangement,
         ) {

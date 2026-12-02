@@ -62,6 +62,9 @@ import com.huanchengfly.tieba.post.api.models.protos.addThread.AddThreadResponse
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequest
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequestData
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeRequest
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeRequestData
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideRequest
 import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideRequestData
 import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideResponse
@@ -549,6 +552,23 @@ object MixedTiebaApiImpl : ITiebaApi {
 
     override fun agreeMe(page: Int): Call<MessageListBean> =
         RetrofitTiebaApi.NEW_TIEBA_API.agreeMe(page)
+
+    override fun agreeMeFlow(after: Long): Flow<AgreeMeResponse> =
+        RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.agreeMeFlow(
+            buildProtobufRequestBody(
+                AgreeMeRequest(
+                    AgreeMeRequestData(
+                        common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V12),
+                        id = after,
+                        rn = 20,
+                        scr_dip = App.ScreenInfo.DENSITY.toInt(),
+                        scr_h = getScreenHeight(),
+                        scr_w = getScreenWidth(),
+                    )
+                ),
+                clientVersion = ClientVersion.TIEBA_V12,
+            )
+        )
 
     override fun threadContent(
         threadId: String, page: Int, seeLz: Boolean, reverse: Boolean

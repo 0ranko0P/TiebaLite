@@ -1,12 +1,17 @@
 package com.huanchengfly.tieba.post.ui.page.search
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,13 +32,15 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -54,7 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.huanchengfly.tieba.post.PaddingNone
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
@@ -64,9 +72,15 @@ import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.SearchToolbarSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.common.localSharedBounds
 import com.huanchengfly.tieba.post.ui.common.theme.compose.clickableNoIndication
-import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassBackdrop
+import com.huanchengfly.tieba.post.ui.miuix.SquircleShape
 import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import com.huanchengfly.tieba.post.ui.miuix.MiuixProgressiveBlurBar
+import com.huanchengfly.tieba.post.ui.miuix.MiuixTopBarBlurBandHeight
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.huanchengfly.tieba.post.ui.models.search.SearchForum
 import com.huanchengfly.tieba.post.ui.models.search.SearchSuggestion
 import com.huanchengfly.tieba.post.ui.page.Destination
@@ -78,12 +92,14 @@ import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadPage
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadSortType
 import com.huanchengfly.tieba.post.ui.page.search.user.SearchUserPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
-import com.huanchengfly.tieba.post.ui.widgets.compose.MiuixTabRow
+import com.huanchengfly.tieba.post.ui.miuix.AppSegmentedTabRow
+import top.yukonga.miuix.kmp.blur.Backdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.MiuixSearchTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.SortMenuButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.Options
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.isWindowWidthCompact
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPagerListStates
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPagerStaggeredGridStates
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
@@ -94,14 +110,9 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ExpandLess
-import top.yukonga.miuix.kmp.icon.extended.ExpandMore
-import top.yukonga.miuix.kmp.icon.extended.Search
 
 
 private enum class SearchPages(val titleRes: Int) {
@@ -112,12 +123,20 @@ private enum class SearchPages(val titleRes: Int) {
 
 @Composable
 fun SearchPage(
-    navigator: NavController,
+    navigator: AppNavigator,
+    initialKeyword: String = "",
+    hideTopBar: Boolean = false,
+    controlledKeyword: String? = null,
+    submitSignal: Int = 0,
+    onOpenResults: ((String) -> Unit)? = null,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = rememberSnackbarHostState()
+    // ITGSA 3.1.5: on medium/expanded windows the search session reads as a shallow window below
+    // the capsule instead of stretching every suggestion across the full width.
+    val isWideWindow = !isWindowWidthCompact()
 
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -145,10 +164,11 @@ fun SearchPage(
     val listStates = rememberPagerListStates(pages.size)
     // Only the 搜贴 tab is a thread feed; 搜吧 / 搜用户 stay plain lists.
     val gridStates = rememberPagerStaggeredGridStates(pages.size)
-    // Pinned semantics: the bar never scrolls away, the pager content moves underneath it.
-    // Miuix expresses this through `canScroll = { false }`; there is no separate pinned factory.
-    val scrollBehaviors = rememberTopAppBarScrollBehaviors(pages.size) { state ->
-        MiuixScrollBehavior(state = state, canScroll = { false })
+    // Pin the bar from the start (heightOffsetLimit = 0)：嵌入 glass 覆盖层时 (hideTopBar)
+    // 本页不组合 TopAppBar，没人跑 SideEffect 去钉 limit；若保留 -Float.MAX_VALUE 初始值，
+    // 这条 connection 会在 pre-scroll 阶段吃掉上滑增量，导致结果列表完全无法滑动。
+    val scrollBehaviors = rememberTopAppBarScrollBehaviors(pages.size, initialHeightOffsetLimit = 0f) { state ->
+        MiuixScrollBehavior(state = state)
     }
 
     fun resetCurrentListState() {
@@ -183,15 +203,55 @@ fun SearchPage(
     }
 
     var inputKeyword by rememberSaveable { mutableStateOf("") }
+    // 搜索词与结果模式需要一起跨帖子导航恢复。ViewModel 存活时恢复提交会直接返回；
+    // ViewModel 重建时则由它重新建立 submittedKeyword，避免只恢复输入框而落在联想态。
+    var lastSubmittedKeyword by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Callback for HistoryList, SearchBox and SuggestionList
     val onKeywordSubmit: (String) -> Unit = {
         keyboardController?.hide()
         val newKeyword = it.trim()
-        viewModel.onSubmitKeyword(newKeyword)
-        if (inputKeyword != newKeyword) inputKeyword = newKeyword
-        focusManager.clearFocus(force = true)
-        resetCurrentListState()
+        if (newKeyword.isNotBlank() && onOpenResults != null) {
+            // 输入覆盖层只负责历史与联想；结果页必须进入导航栈，帖子返回才有真正的上一页。
+            focusManager.clearFocus(force = true)
+            onOpenResults(newKeyword)
+        } else {
+            lastSubmittedKeyword = newKeyword
+            viewModel.onSubmitKeyword(newKeyword)
+            if (inputKeyword != newKeyword) inputKeyword = newKeyword
+            focusManager.clearFocus(force = true)
+            resetCurrentListState()
+        }
+    }
+
+    // 从帖子返回时恢复结果模式，不调用 onKeywordSubmit，因而不会清空焦点或重置列表位置。
+    LaunchedEffect(Unit) {
+        lastSubmittedKeyword
+            ?.takeIf { it.isNotBlank() }
+            ?.let(viewModel::onSubmitKeyword)
+    }
+
+    // glass 搜索覆盖层带入的关键词：进场即提交（历史 + 结果），搜索框同步预填
+    LaunchedEffect(initialKeyword) {
+        // 首次进入结果路由时提交；从帖子返回已由 rememberSaveable 恢复，不再重置列表。
+        if (initialKeyword.isNotBlank() && lastSubmittedKeyword == null) {
+            onKeywordSubmit(initialKeyword.trim())
+        }
+    }
+
+    // 嵌入 glass 搜索覆盖层时：外部输入框（覆盖层字段）是唯一输入源，
+    // inputKeyword 跟随外部词（历史/联想/结果三态全部由它驱动）；submitSignal
+    // 自增即提交当前词（覆盖层键盘 Done 触发）。
+    LaunchedEffect(controlledKeyword) {
+        if (controlledKeyword != null && controlledKeyword != inputKeyword) {
+            inputKeyword = controlledKeyword
+            viewModel.onKeywordInputChanged(keyword = controlledKeyword.trim())
+        }
+    }
+    LaunchedEffect(submitSignal) {
+        if (submitSignal > 0) {
+            controlledKeyword?.trim()?.takeIf { it.isNotBlank() }?.let { onKeywordSubmit(it) }
+        }
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -216,28 +276,78 @@ fun SearchPage(
 
     MyScaffold(
         topBar = {
-            // The search field's glass samples the **Scaffold's** full-screen capture, read HERE
-            // for two reasons:
-            //
-            //  * Placement: `MyScaffold` provides `LocalLiquidGlassBackdrop` around the Miuix
-            //    Scaffold, so a read in the page body — above that provider — always returns null.
-            //    `rememberSearchBarGlass(null)` then falls back to the flat `surfaceContainerHigh`
-            //    capsule, i.e. the blur silently disappears.
-            //  * Source: this field lives in the top bar, and the page's own `tabBackdrop` is only
-            //    recorded by the result pager, which is not composed in the history/suggestion
-            //    states. Blurring an unrecorded layer reads as transparent black, which rendered the
-            //    capsule #616161 in light mode. The Scaffold's capture is recorded in every state and
-            //    — because Miuix's Scaffold lays the body out from (0, 0) — also holds the content
-            //    that scrolls under the bar.
-            val glassBackdrop = LocalLiquidGlassBackdrop.current
+            // 嵌入 glass 搜索覆盖层时隐藏自带搜索框（覆盖层的字段是唯一输入源），
+            // 但结果态的 TabRow 仍要显示——否则结果 pager 没有标签行，只能盲滑切换。
+            if (hideTopBar) {
+                AnimatedVisibility(
+                    visible = isInputKeywordNotEmpty && isKeywordNotEmpty && !showSuggestion,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    // 覆盖层的页面现在全屏铺满（GlassSearchOverlay 不再用 Column 下压页面），顶栏从
+                    // 屏幕顶起排：先为浮层搜索框让出「状态栏 + 搜索框行」——覆盖层字段行
+                    // （44dp + 4+4dp）与 MiuixTopBarRowHeight(52dp) 同值，故 MiuixTopBarBlurBandHeight()
+                    // 正好给出该偏移（且读 rootWindowInsets，不受 insets 消费链影响）；tab 行
+                    // 落在它下方；band 高度覆盖整个顶部区（状态栏 + 浮层 + tab 区 8+40+8 +
+                    // 余量 48dp），列表滚入搜索框背后时被渐进模糊吃掉——与吧内搜索结果页同一形态。
+                    // 驱动接官方 offset ramp（当前页 pinned behavior，contentOffset 活跃）。
+                    val embeddedFieldOffset = MiuixTopBarBlurBandHeight()
+                    MiuixProgressiveBlurBar(
+                        backdrop = tabBackdrop,
+                        scrollBehavior = scrollBehaviors[pagerState.currentPage],
+                        blurBandHeight = embeddedFieldOffset +
+                                GlassSegmentedTabRowDefaults.Height + 16.dp +
+                                GlassTopAppBarDefaults.BandOverhang,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = embeddedFieldOffset)
+                                .padding(top = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SearchTabRow(
+                                pagerState = pagerState,
+                                pages = pages,
+                                sortTypes = sortTypes,
+                                selectedSortType = uiState.sortType,
+                                onSelectSortType = viewModel::onSortTypeChanged,
+                                backdrop = tabBackdrop,
+                            )
+                        }
+                    }
+                }
+                return@MyScaffold
+            }
+            // 双行栏（搜索行+tab 行）默认 band 公式 (前景+20dp)×1.2 过hang 太大，
+            // 渐变零点落到栏下缘外、糊到行间隙与首卡顶：钳回前景实测高，淡出恰在栏下缘收干净。
+            val barDensity = LocalDensity.current
+            var barForegroundHeight by remember { mutableStateOf(0.dp) }
             TopAppBar(
-                modifier = Modifier,
+                modifier = Modifier.onSizeChanged {
+                    barForegroundHeight = with(barDensity) { it.height.toDp() }
+                },
+                blurBandHeight = barForegroundHeight.takeIf { it > 0.dp },
+                barSurface = true,
                 title = {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
                     MiuixSearchTopBar(
                         modifier = Modifier
-                            .padding(start = Dp.Hairline, top = 8.dp, end = 18.dp, bottom = 8.dp)
+                            .then(
+                                if (isWideWindow) {
+                                    Modifier.fillMaxWidth(0.7f).widthIn(max = 720.dp)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .padding(start = Dp.Hairline, top = 4.dp, bottom = 4.dp)
                             .localSharedBounds(key = SearchToolbarSharedBoundsKey, zIndexInOverlay = 2.0f),
                         keyword = inputKeyword,
+                        // 结果态该 backdrop 由下方结果 pager 录制，搜索框胶囊据此透出并模糊背后内容。
+                        backdrop = tabBackdrop,
                         onKeywordChange = {
                             inputKeyword = it
                             viewModel.onKeywordInputChanged(keyword = it.trim())
@@ -253,25 +363,37 @@ fun SearchPage(
                                 navigator.navigateUp()
                             }
                         },
-                        // The Scaffold's full-screen capture, read in this slot (see above).
-                        backdrop = glassBackdrop,
                     )
+                    }
                 },
                 scrollBehavior = scrollBehaviors[pagerState.currentPage],
                 backdrop = tabBackdrop,
             ) {
                 AnimatedVisibility(
                     visible = isInputKeywordNotEmpty && isKeywordNotEmpty && !showSuggestion,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    enter = fadeIn(),
+                    exit = fadeOut(),
                 ) {
-                    SearchTabRow(
-                        pagerState = pagerState,
-                        pages = pages,
-                        sortTypes = sortTypes,
-                        selectedSortType = uiState.sortType,
-                        onSelectSortType = viewModel::onSortTypeChanged,
-                        backdrop = tabBackdrop,
-                    )
+                    Box(
+                        modifier = Modifier.then(
+                            if (isWideWindow) {
+                                Modifier.fillMaxWidth(0.7f).widthIn(max = 720.dp)
+                            } else {
+                                Modifier.fillMaxWidth()
+                            }
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SearchTabRow(
+                            pagerState = pagerState,
+                            pages = pages,
+                            sortTypes = sortTypes,
+                            selectedSortType = uiState.sortType,
+                            onSelectSortType = viewModel::onSortTypeChanged,
+                            backdrop = tabBackdrop,
+                        )
+                    }
                 }
             }
         },
@@ -279,49 +401,113 @@ fun SearchPage(
     ) { contentPadding ->
         var isSearchHistoryExpanded by rememberSaveable { mutableStateOf(false) }
 
+        // 嵌入覆盖层时页面全屏、搜索框是浮层：历史/联想态的 topBar 为空，Scaffold 的
+        // contentPadding.top 掉到 0，内容会顶到状态栏与浮层下面（历史标题飞出屏幕的根因）。
+        // 统一把顶部内缩钳到浮层下缘（状态栏 + 52dp 搜索框行）；结果态 topBar 已含该偏移，
+        // maxOf 不会重复计算。
+        val adjustedPadding: PaddingValues = if (hideTopBar) {
+            PaddingValues(
+                top = maxOf(contentPadding.calculateTopPadding(), MiuixTopBarBlurBandHeight()),
+                bottom = contentPadding.calculateBottomPadding(),
+            )
+        } else {
+            contentPadding
+        }
+
+        val historyContent: @Composable () -> Unit = {
+            val history by viewModel.searchHistories.collectAsStateWithLifecycle()
+            SearchHistoryList(
+                history = history,
+                onHistoryClick = onKeywordSubmit,
+                expanded = { isSearchHistoryExpanded },
+                onToggleExpand = { isSearchHistoryExpanded = !isSearchHistoryExpanded },
+                onDelete = viewModel::onDeleteHistory,
+                onClear = viewModel::onClearHistory,
+                windowed = isWideWindow,
+            )
+            LaunchedEffect(Unit) {
+                resetCurrentListState()
+            }
+        }
+
         if (!isInputKeywordNotEmpty) { // History list: empty input keyword
-            Container(
-                modifier = Modifier.padding(contentPadding)
-            ) {
-                val history by viewModel.searchHistories.collectAsStateWithLifecycle()
-                SearchHistoryList(
-                    history = history,
-                    onHistoryClick = onKeywordSubmit,
-                    expanded = { isSearchHistoryExpanded },
-                    onToggleExpand = { isSearchHistoryExpanded = !isSearchHistoryExpanded },
-                    onDelete = viewModel::onDeleteHistory,
-                    onClear = viewModel::onClearHistory
-                )
-                LaunchedEffect(Unit) {
-                    resetCurrentListState()
+            if (isWideWindow) {
+                SearchWindow(adjustedPadding) { historyContent() }
+            } else {
+                Container(
+                    modifier = Modifier.padding(adjustedPadding)
+                ) {
+                    historyContent()
                 }
             }
         } else if (showSuggestion) { // Suggestion list: input keyword != submitted keyword
             uiState.suggestion?.let {
-                SearchSuggestionList(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = contentPadding,
-                    suggestion = it,
-                    onForumClick = { f ->
-                        keyboardController?.hide()
-                        focusManager.clearFocus(force = true)
-                        val transitionKey = f.id.toString() // use forum ID as transition animation key
-                        navigator.navigateDebounced(Destination.Forum(forumName = f.name, avatar = f.avatar, transitionKey))
-                    },
-                    onItemClick = onKeywordSubmit
-                )
+                val suggestionContent: @Composable () -> Unit = {
+                    SearchSuggestionList(
+                        modifier = if (isWideWindow) Modifier.fillMaxWidth() else Modifier.fillMaxSize(),
+                        contentPadding = if (isWideWindow) PaddingValues.Zero else adjustedPadding,
+                        suggestion = it,
+                        onForumClick = { f ->
+                            keyboardController?.hide()
+                            focusManager.clearFocus(force = true)
+                            val transitionKey = f.id.toString() // use forum ID as transition animation key
+                            navigator.navigateDebounced(Destination.Forum(forumName = f.name, avatar = f.avatar, transitionKey))
+                        },
+                        onItemClick = onKeywordSubmit,
+                        windowed = isWideWindow,
+                    )
+                }
+                if (isWideWindow) {
+                    SearchWindow(adjustedPadding) { suggestionContent() }
+                } else {
+                    suggestionContent()
+                }
             }
         } else if (isKeywordNotEmpty) { // Search result pager
             ProvideNavigator(navigator = navigator) {
                 HorizontalPager(
                     state = pagerState,
                     key = { pages[it].titleRes },
-                    modifier = Modifier.fillMaxSize().miuixLayerBackdrop(tabBackdrop),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .miuixLayerBackdrop(tabBackdrop),
                     flingBehavior = PagerDefaults.flingBehavior(pagerState, snapPositionalThreshold = 0.75f)
                 ) { i ->
-                    movablePageContents[i](contentPadding, uiState.submittedKeyword, uiState.sortType)
+                    movablePageContents[i](adjustedPadding, uiState.submittedKeyword, uiState.sortType)
                 }
             }
+        }
+    }
+}
+
+/**
+ * ITGSA 3.1.5 shallow window: below the search capsule on medium/expanded windows, history and
+ * suggestions sit in a centred card capped at 720.dp instead of stretching edge to edge.
+ */
+@Composable
+private fun SearchWindow(
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Surface(
+            modifier = modifier
+                .padding(top = 8.dp)
+                .fillMaxWidth(0.7f)
+                .widthIn(max = 720.dp)
+                .heightIn(max = 480.dp),
+            shape = SquircleShape(GlassDefaults.CornerRadius),
+            color = MiuixTheme.colorScheme.surfaceContainer,
+            contentColor = MiuixTheme.colorScheme.onSurfaceContainer,
+            shadowElevation = 2.dp,
+        ) {
+            content()
         }
     }
 }
@@ -333,9 +519,12 @@ private fun SearchSuggestionList(
     suggestion: SearchSuggestion,
     onForumClick: (SearchForum) -> Unit = {},
     onItemClick: (String) -> Unit = {},
+    windowed: Boolean = false,
 ) {
     LazyColumn(
-        modifier = modifier.padding(horizontal = 16.dp), // Align with search bar
+        // Inside the shallow window the list is already inset by the card, so the extra gutter
+        // goes away and the row icons line up with the capsule's leading icon.
+        modifier = modifier.padding(horizontal = if (windowed) 0.dp else 16.dp).overScrollVertical(),
         contentPadding = contentPadding
     ) {
         suggestion.forum?.let { forum ->
@@ -355,7 +544,7 @@ private fun SearchSuggestionList(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Search,
+                    imageVector = AppIcons.Search,
                     contentDescription = stringResource(id = R.string.desc_search_sug, it),
                     tint = MiuixTheme.colorScheme.onBackgroundVariant,
                 )
@@ -390,28 +579,31 @@ private fun SearchTabRow(
     sortTypes: Options<Int>,
     @SearchThreadSortType selectedSortType: Int,
     onSelectSortType: (Int) -> Unit,
-    backdrop: LayerBackdrop? = null,
+    backdrop: Backdrop? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
 
     Box(
-        // The gap goes on the strip rather than on `MiuixTabRow`: the sort button is aligned
-        // `CenterEnd` inside this Box, so insetting only the row would drop it out of line with the
-        // pills. Because the padding is inside the bar, the Scaffold's `contentPadding` grows with
-        // it and the results start exactly one gap below the pills.
+        // The gap goes on the strip rather than on the tab row: the sort button is aligned
+        // `CenterEnd` inside this Box, so insetting only the row would drop it out of line with
+        // the pills. Because the padding is inside the bar, the Scaffold's `contentPadding` grows
+        // with it and the results start exactly one gap below the pills.
+        // Horizontal padding insets the sort pill to the same trailing edge as the search
+        // capsule / the overlay's cancel button (both use GlassTopAppBarDefaults
+        // HorizontalPadding); symmetric, so the centred pill group stays centred.
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding)
             .padding(bottom = SearchTabRowBottomGap),
         contentAlignment = Alignment.Center,
     ) {
-        // HyperOS tab row: unselected pills are outlined by Miuix, the selected one is
-        // filled with the Miuix accent color.
-        // No weight()/fillMaxWidth() here: the row has to wrap its content for the Box to be able
-        // to centre it — a filled LazyRow lays its pills out from the leading edge.
-        MiuixTabRow(
-            tabs = pages.map { stringResource(it.titleRes) },
-            selectedTabIndex = pagerState.currentPage,
-            onTabSelected = { index ->
+        // 官方 miuix-glass GlassSegmentedTabRow（34dp，与动态页同款）；AGSL 不可用时
+        // 回退官方 miuix-ui TabRow 平面态
+        val searchTabs = pages.map { stringResource(it.titleRes) }
+        AppSegmentedTabRow(
+            tabs = searchTabs,
+            selectedIndex = pagerState.currentPage,
+            onSelect = { index ->
                 coroutineScope.launch {
                     if (abs(pagerState.currentPage - index) > 1) {
                         pagerState.scrollToPage(index)
@@ -445,12 +637,16 @@ fun SearchHistoryList(
     onToggleExpand: () -> Unit = {},
     onDelete: (String) -> Unit = {},
     onClear: () -> Unit = {},
+    windowed: Boolean = false,
 ) {
     val hasMore = history.size > 6
 
     Column(
         modifier = Modifier
-            .fillMaxHeight()
+            // A window shrinks to the history it holds; the old full-height column only made sense
+            // for the full-screen page.
+            .then(if (windowed) Modifier else Modifier.fillMaxHeight())
+            .overScrollVertical()
             .verticalScroll(rememberScrollState())
             .then(modifier)
     ) {
@@ -516,7 +712,7 @@ fun SearchHistoryList(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             ) {
                 Icon(
-                    imageVector = if (expanded()) MiuixIcons.ExpandLess else MiuixIcons.ExpandMore,
+                    imageVector = if (expanded()) AppIcons.ExpandLess else AppIcons.ExpandMore,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )

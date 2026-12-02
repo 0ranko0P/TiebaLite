@@ -8,6 +8,8 @@ sealed interface ThreadStoreUiEvent : UiEvent {
 
     object Loading : ThreadStoreUiEvent
 
+    object RefreshSuccess : ThreadStoreUiEvent
+
     sealed interface Add : ThreadStoreUiEvent {
 
         data class Success(val floor: Int) : Add
@@ -22,7 +24,9 @@ sealed interface ThreadStoreUiEvent : UiEvent {
         data class Failure(val message: String) : Delete
     }
 
-    fun toMessage(context: Context): String = when (this) {
+    fun toMessage(context: Context): String? = when (this) {
+        RefreshSuccess -> null
+
         is Add.Failure -> context.getString(R.string.message_update_collect_mark_failed, message)
 
         is Add.Success -> context.getString(R.string.message_add_favorite_success, floor)

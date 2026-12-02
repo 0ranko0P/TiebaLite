@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,23 +20,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.OndemandVideo
-import androidx.compose.material.icons.rounded.Photo
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.PhotoSizeSelectActual
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DividerDefaults
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Surface
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,9 +82,14 @@ import com.huanchengfly.tieba.post.arch.unsafeLazy
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.theme.ProvideContentColorTextStyle
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
+import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
+import com.huanchengfly.tieba.post.ui.common.localSharedBounds
 import com.huanchengfly.tieba.post.ui.common.theme.compose.block
 import com.huanchengfly.tieba.post.ui.common.theme.compose.clickableNoIndication
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onCase
+import com.huanchengfly.tieba.post.ui.common.threadExpansionSource
+import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onNotNull
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.isWindowWidthCompact
 import com.huanchengfly.tieba.post.ui.models.Author
@@ -113,7 +116,6 @@ import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlin.math.max
 import kotlin.math.min
 
 enum class FeedType {
@@ -165,10 +167,29 @@ fun Card(
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = DefaultCardPaddings,
 ) {
+    // Pointer feedback for mouse/trackpad and keyboard users: the card tints while hovered and
+    // brightens a little more while focused, so large-screen input never feels dead.
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val focused by interactionSource.collectIsFocusedAsState()
+    val highlightAlpha = when {
+        focused -> 0.08f
+        hovered -> 0.05f
+        else -> 0f
+    }
     Column(
         modifier = modifier
             .block {
-                onClick?.let { clickable(onClick = it) }
+                if (highlightAlpha > 0f) {
+                    background(MaterialTheme.colorScheme.onSurface.copy(alpha = highlightAlpha))
+                } else {
+                    this
+                }
+            }
+            .block {
+                onClick?.let {
+                    clickable(interactionSource = interactionSource, onClick = it)
+                }
             }
             .block {
                 if (action != null) padding(top = 16.dp) else padding(vertical = 16.dp)
@@ -202,7 +223,7 @@ fun MediaSizeBadge(
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Icon(
-            imageVector = Icons.Rounded.PhotoSizeSelectActual,
+            imageVector = AppIcons.ImageOutline,
             contentDescription = null,
             tint = contentColor,
             modifier = Modifier.size(12.dp)
@@ -224,7 +245,7 @@ fun buildThreadContent(
     if (showTitle) {
         withStyle(
             style = SpanStyle(
-                fontSize = 16.sp, // TypeScaleTokens.BodyLargeSize
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
         ) {
@@ -294,6 +315,7 @@ fun ForumInfoChip(
     modifier: Modifier = Modifier,
     forumName: String,
     avatarUrl: String? = null,
+    transitionKey: String? = null,
     onClick: () -> Unit
 ) {
     Row(
@@ -310,12 +332,20 @@ fun ForumInfoChip(
         avatarUrl?.let {
             Avatar(
                 data = avatarUrl,
-                modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .aspectRatio(1f)
+                    .onNotNull(transitionKey) { key ->
+                        localSharedBounds(ForumAvatarSharedBoundsKey(forumName, key))
+                    },
                 shape = SquircleShape(SquircleCornerRadius.ExtraSmall)
             )
         }
         Text(
             text = stringResource(id = R.string.title_forum_name, forumName),
+            modifier = Modifier.onNotNull(transitionKey) { key ->
+                localSharedBounds(ForumTitleSharedBoundsKey(forumName, key))
+            },
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             maxLines = 1,
             style = MaterialTheme.typography.bodySmall,
@@ -380,7 +410,7 @@ fun ThreadMedia(
                 MediaPlaceholder(
                     icon = {
                         Icon(
-                            imageVector = Icons.Rounded.OndemandVideo,
+                            imageVector = AppIcons.Video,
                             contentDescription = stringResource(id = R.string.desc_video)
                         )
                     },
@@ -393,7 +423,11 @@ fun ThreadMedia(
                 FeedVideoPreview(
                     modifier = Modifier
                         .fillMaxWidth(singleMediaFraction)
-                        .aspectRatio(ratio = max(videoInfo.item.aspectRatio(), 16f / 9))
+                        // 与内嵌预览和全屏播放器共用真实比例，避免竖屏视频在打开/返回时跳成黑边适配。
+                        .aspectRatio(
+                            ratio = videoInfo.item.aspectRatio()
+                                .takeIf { it.isFinite() && it > 0f } ?: 16f / 9f
+                        )
                         .squircleClip(SquircleCornerRadius.Small),
                     url = videoInfo.item.videoUrl,
                     thumbnailUrl = videoInfo.item.thumbnailUrl,
@@ -422,7 +456,7 @@ fun ThreadMedia(
                 MediaPlaceholder(
                     icon = {
                         Icon(
-                            imageVector = if (isSinglePhoto) Icons.Rounded.Photo else Icons.Rounded.PhotoLibrary,
+                            imageVector = if (isSinglePhoto) AppIcons.ImageOutline else AppIcons.Album,
                             contentDescription = stringResource(id = R.string.desc_image)
                         )
                     },
@@ -438,48 +472,50 @@ fun ThreadMedia(
             } else if (medias.first().isExpired) {
                 ErrorImage(tip = stringResource(R.string.desc_expired_image))
             } else {
-                val hasMoreMedia = medias.size > MAX_PHOTO_IN_ROW
                 val mediaWidthFraction = if (isSinglePhoto) singleMediaFraction else 1f
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(mediaWidthFraction)
-                        .aspectRatio(if (isSinglePhoto) 2f else 3f)
-                ) {
-                    Row(
+                val cell: @Composable (Int) -> Unit = { index ->
+                    Box(
                         modifier = Modifier
-                            .matchParentSize()
+                            .fillMaxSize()
                             .squircleClip(SquircleCornerRadius.Small),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        contentAlignment = Alignment.TopEnd
                     ) {
-                        for (index in 0 until min(medias.size, MAX_PHOTO_IN_ROW)) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .weight(1f),
-                                contentAlignment = Alignment.TopEnd
-                            ) {
-                                NetworkImage(
-                                    modifier = Modifier.matchParentSize(),
-                                    imageUrl = medias[index].getPicUrl(habitSettings.imageLoadType),
-                                    dimensions = IntSize(width = medias[index].width, height = medias[index].height),
-                                    photoViewDataProvider = {
-                                        getPhotoViewData(
-                                            medias = medias.toImmutableList(),
-                                            forumId = forumId,
-                                            forumName = forumName,
-                                            threadId = threadId,
-                                            index = index
-                                        )
-                                    },
+                        NetworkImage(
+                            modifier = Modifier.matchParentSize(),
+                            imageUrl = medias[index].getPicUrl(habitSettings.imageLoadType),
+                            dimensions = IntSize(width = medias[index].width, height = medias[index].height),
+                            photoViewDataProvider = {
+                                getPhotoViewData(
+                                    medias = medias.toImmutableList(),
+                                    forumId = forumId,
+                                    forumName = forumName,
+                                    threadId = threadId,
+                                    index = index
                                 )
-                                if (medias[index].isLongPic == 1) {
-                                    LongPicChip(modifier = Modifier.padding(6.dp))
-                                }
-                            }
+                            },
+                        )
+                        if (medias[index].isLongPic == 1) {
+                            LongPicChip(modifier = Modifier.padding(6.dp))
                         }
                     }
-                    if (hasMoreMedia) {
+                }
+
+                Box(modifier = Modifier.fillMaxWidth(mediaWidthFraction)) {
+                    if (isSinglePhoto) {
+                        // 单图保持原来的宽幅：整张图按 2:1 裁，圆角由格子自己裁
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(2f)
+                        ) {
+                            cell(0)
+                        }
+                    } else {
+                        // 多图与帖子正文共用同一套宫格：正方格子、每格各自 8dp 圆角，
+                        // 从列表点进详情时格子和圆角都不会变。
+                        MediaGrid(count = medias.size) { index -> cell(index) }
+                    }
+                    if (medias.size > MAX_PHOTO_IN_ROW) {
                         MediaSizeBadge(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
@@ -529,7 +565,14 @@ fun OriginThreadCard(
     // `insideMargin` defaults to 0dp on Miuix's `Card`, so the previous 16dp content inset is
     // passed explicitly to keep the rendered layout identical.
     MiuixCard(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .threadExpansionSource(
+                route = Destination.Thread(
+                    threadId = originThreadInfo.item.tid.toLong(),
+                    forumId = originThreadInfo.item.fid,
+                ),
+            ),
         cornerRadius = Sizes.CornerRadius,
         insideMargin = PaddingValues(16.dp),
         showIndication = onClick != null,
@@ -570,7 +613,7 @@ fun FeedCard(
         header = {
             SharedTransitionUserHeader(
                 user = thread.author,
-                extraKey = thread.id,
+                extraKey = thread.id.toString(),
                 desc = remember(thread.lastTimeMill) {
                     // A non-positive timestamp means the source never provided a usable time
                     // (e.g. an unparsable collection date). Rendering it would yield 1970-01-01,
@@ -589,6 +632,7 @@ fun FeedCard(
                     text = thread.content,
                     modifier = Modifier.fillMaxWidth(),
                     fontSize = 15.sp,
+                    fontWeight = FontWeight.Normal,
                     lineSpacing = 0.8.sp,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 5,
@@ -632,6 +676,7 @@ fun FeedCard(
                 ForumInfoChip(
                     forumName = forumName,
                     avatarUrl = forumAvatar,
+                    transitionKey = thread.id.toString(),
                     onClick = { onClickForum(thread) }
                 )
             }
@@ -651,8 +696,7 @@ fun FeedCard(
             )
         },
         onClick = { onClick(thread) },
-        modifier = modifier
-            .onCase(cardDivider) { cardBottomDivider(DividerDefaults.color) },
+        modifier = modifier.onCase(cardDivider) { cardBottomDivider(DividerDefaults.color) },
     )
 }
 
@@ -672,7 +716,7 @@ fun FeedVideoShutter(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.PictureInPictureAlt,
+                imageVector = AppIcons.SmallWindow,
                 contentDescription = stringResource(R.string.btn_picture_in_picture),
                 modifier = Modifier.size(Sizes.Large),
                 tint = Color.White

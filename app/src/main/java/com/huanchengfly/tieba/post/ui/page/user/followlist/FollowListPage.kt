@@ -1,10 +1,12 @@
 package com.huanchengfly.tieba.post.ui.page.user.followlist
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,20 +16,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.TipsAndUpdates
-import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemElevation
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Surface
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,12 +35,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
@@ -61,8 +55,13 @@ import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.user.followlist.FollowListViewModel.Companion.FollowListFilter
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassPopupBackdrop
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.FloatingTab
 import com.huanchengfly.tieba.post.ui.widgets.compose.FloatingTabRow
@@ -70,7 +69,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MoreMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
-import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedListItemColors
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -80,8 +80,6 @@ import kotlin.random.Random
 import androidx.compose.material3.TopAppBarDefaults
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixPinnedScrollBehavior
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
 
 private val FollowListFilter.contentDescription: Int
     get() = when (this) {
@@ -96,8 +94,8 @@ private const val HeaderContentType = ""
 @Composable
 fun FollowListPage(
     uid: Long = 0,
-    navigator: NavController,
-    viewModel: FollowListViewModel = hiltViewModel(),
+    navigator: AppNavigator,
+    viewModel: FollowListViewModel,
 ) {
     val showActions = (uid == 0L || uid == LocalAccount.current?.uid)
     val lazyListState = rememberLazyListState()
@@ -131,7 +129,7 @@ fun FollowListPage(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(text = stringResource(id = R.string.title_follow_list))
+                    MiuixText(text = stringResource(id = R.string.title_follow_list))
                 },
                 navigationIcon = { BackNavigationIcon(onBackPressed = navigator::navigateUp) },
                 actions = {
@@ -139,7 +137,7 @@ fun FollowListPage(
                         menuContent = {
                             TextIconMenuItem(
                                 text = stringResource(R.string.btn_refresh),
-                                icon = MiuixIcons.Refresh
+                                icon = AppIcons.Refresh
                             ) {
                                 lazyListState.requestScrollToItem(0)
                                 scrollBehavior.state.contentOffset = 0f
@@ -148,16 +146,13 @@ fun FollowListPage(
 
                             TextIconMenuItem(
                                 text = stringResource(R.string.btn_back_to_top),
-                                icon = Icons.Rounded.VerticalAlignTop,
+                                icon = AppIcons.PageUp,
                                 onClick = {
                                     lazyListState.requestScrollToItem(0)
                                     scrollBehavior.state.contentOffset = 0f
                                 }
                             )
                         },
-                        triggerShape = CircleShape,
-                        triggerIcon = Icons.Rounded.MoreVert,
-                        triggerContentDescription = stringResource(id = R.string.btn_more),
                         content = MoreMenuItem,
                     )
                 },
@@ -235,7 +230,7 @@ private fun FollowListFilter(
     }
     FloatingTabRow(
         modifier = modifier.padding(bottom = FloatingToolbarDefaults.ScreenOffset / 2),
-        color = MaterialTheme.colorScheme.surfaceBright,
+        color = MiuixTheme.colorScheme.surfaceContainerHigh,
     ) {
         filters.fastForEach { (it, icon) ->
             FloatingTab(
@@ -248,7 +243,7 @@ private fun FollowListFilter(
                         Icon(imageVector = icon, contentDescription = null)
                     }
                 },
-                content = { Text(text = stringResource(id = it.contentDescription)) }
+                content = { MiuixText(text = stringResource(id = it.contentDescription)) }
             )
         }
     }
@@ -268,15 +263,15 @@ internal fun FollowList(
     onClick: (FollowUser) -> Unit = {},
     onFollowActionClicked: ((FollowUser) -> Unit)? = null,
 ) {
-    val listItemColors = SegmentedListItemColors
-    val listItemElevation = ListItemElevation(Dp.Hairline, Dp.Hairline)
     val listItemContentPadding = PaddingValues(10.dp) // ListItem.InteractiveListStartPadding
 
     SwipeUpLazyLoadColumn(
         modifier = Modifier.fillMaxSize() then modifier,
         state = state,
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(1.5.dp),
+        // Miuix cards are separate surfaces: 12.dp of air between them, instead of the 1.5.dp
+        // hairline the Material segmented rows were packed with.
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         isLoading = isLoading(),
         onLazyLoad = onLazyLoad,
         bottomIndicator = {},
@@ -288,11 +283,11 @@ internal fun FollowList(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.TipsAndUpdates,
+                        imageVector = AppIcons.UsageHelp,
                         contentDescription = tipsText,
                         modifier = Modifier.size(22.dp),
                     )
-                    Text(
+                    MiuixText(
                         text = it,
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.bodySmall
@@ -309,7 +304,7 @@ internal fun FollowList(
                     .onNotNull(scrollBehavior?.state) { stickyHeaderBackground(it, colors, state) }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
-                Text(
+                MiuixText(
                     text = countText,
                     color = MaterialTheme.colorScheme.tertiary,
                     style = MaterialTheme.typography.labelLarge
@@ -317,41 +312,46 @@ internal fun FollowList(
             }
         }
 
-        itemsIndexed(items = data, key = { _, it -> it.uid }) { index, user ->
-            SegmentedListItem(
-                onClick = {
-                    onClick(user)
-                },
-                shapes = ListItemDefaults.segmentedShapes(index, count = data.size),
+        itemsIndexed(items = data, key = { _, it -> it.uid }) { _, user ->
+            // One Miuix card per user: `CardDefaults.CornerRadius` = 16.dp drawn with
+            // squircleSurface's continuous curvature, replacing the ~4.dp Material list arc.
+            Card(
                 modifier = Modifier.padding(horizontal = 16.dp),
-                leadingContent = {
-                    Avatar(data = user.avatar, size = Sizes.Small)
-                },
-                trailingContent = onFollowActionClicked?.let {
-                    { FollowListFollowButton(user, onClick = { onFollowActionClicked(user) }) }
-                },
-                verticalAlignment = Alignment.CenterVertically,
-                colors = listItemColors,
-                elevation = listItemElevation,
-                contentPadding = listItemContentPadding,
+                insideMargin = listItemContentPadding,
+                colors = CardDefaults.defaultColors(),
+                showIndication = true,
+                onClick = { onClick(user) },
             ) {
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = user.displayName,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 2,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    user.intro?.let {
-                        Text(
-                            text = it,
-                            maxLines = 1,
+                    Avatar(data = user.avatar, size = Sizes.Small)
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        MiuixText(
+                            text = user.displayName,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            style = MiuixTheme.textStyles.headline1,
                         )
+                        user.intro?.let {
+                            MiuixText(
+                                text = it,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+
+                    onFollowActionClicked?.let {
+                        FollowListFollowButton(user, onClick = { onFollowActionClicked(user) })
                     }
                 }
             }
@@ -370,15 +370,14 @@ internal fun FollowListFollowButton(
         modifier = modifier,
         enabled = user.concernType != ConcernType.UPDATING,
         colors = if (user.concernType <= ConcernType.NONE) {
-            ButtonDefaults.buttonColors()
+            ButtonDefaults.buttonColorsPrimary()
         } else {
-            ButtonDefaults.filledTonalButtonColors()
+            ButtonDefaults.buttonColors()
         },
-        elevation = null,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
     ) {
         if (user.concernType != ConcernType.UPDATING) {
-            Text(
+            MiuixText(
                 text = when (user.concernType) {
                     ConcernType.FANS,
                     ConcernType.NONE -> stringResource(id = R.string.button_follow)
@@ -405,20 +404,45 @@ private fun ConfirmUnfollowDialog(
         dialogState.show = user != null
     }
 
-    if (!dialogState.show || user == null) return
-    ConfirmDialog(
-        dialogState = dialogState,
-        onConfirm = {
-            onConfirm(user)
-        },
-        onDismiss = onDismiss,
-        title = {
-            Text(text = stringResource(R.string.button_unfollow))
-        },
-        content = {
-            Text(text = stringResource(R.string.title_dialog_unfollow_user, user.displayName))
+    // 官方 GlassDialog 需要常驻组合才能播退出动画，不能用 user/show 提前 return。
+    GlassDialog(
+        show = dialogState.show && user != null,
+        onDismissRequest = { dialogState.show = false },
+        onDismissFinished = onDismiss,
+        backdrop = LocalLiquidGlassPopupBackdrop.current,
+        title = stringResource(R.string.button_unfollow),
+        summary = user?.let { stringResource(R.string.title_dialog_unfollow_user, it.displayName) },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GlassDialogButton(
+                onClick = { dialogState.show = false },
+                modifier = Modifier.weight(1f),
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_cancel),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
+            GlassDialogButton(
+                onClick = {
+                    user?.let(onConfirm)
+                    dialogState.show = false
+                },
+                modifier = Modifier.weight(1f),
+                role = GlassDialogButtonRole.Primary,
+            ) {
+                MiuixText(
+                    text = stringResource(id = R.string.button_sure),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
         }
-    )
+    }
 }
 
 @Preview("FollowListPreview")

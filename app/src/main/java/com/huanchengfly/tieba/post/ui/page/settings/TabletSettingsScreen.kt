@@ -1,6 +1,11 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,45 +38,31 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavController
 import com.huanchengfly.tieba.post.LocalUISettings
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.plus
 import com.huanchengfly.tieba.post.repository.user.SettingsRepository
-import com.huanchengfly.tieba.post.ui.miuix.MiuixProgressiveBlurBar
 import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
-import com.huanchengfly.tieba.post.ui.page.main.MainDestinationOrder
-import com.huanchengfly.tieba.post.ui.page.main.MainPageViewModel
-import com.huanchengfly.tieba.post.ui.page.main.MiuixRailNavigationSuite
-import com.huanchengfly.tieba.post.ui.page.main.calculateMainNavigationSuiteType
-import com.huanchengfly.tieba.post.ui.page.main.titleRes
+import com.huanchengfly.tieba.post.ui.page.settings.dislikedforums.DislikedForumsPage
 import com.huanchengfly.tieba.post.ui.page.settings.blocklist.ForumBlockListPage
 import com.huanchengfly.tieba.post.ui.page.settings.blocklist.KeywordBlockListPage
 import com.huanchengfly.tieba.post.ui.page.settings.blocklist.UserBlockListPage
 import com.huanchengfly.tieba.post.ui.page.settings.theme.AppFontPage
-import com.huanchengfly.tieba.post.ui.widgets.compose.AccountNavIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGestureAwareInsets
 import com.huanchengfly.tieba.post.utils.LocalAccount
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Blocklist
-import top.yukonga.miuix.kmp.icon.extended.Contacts
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Lock
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.extended.Tasks
-import top.yukonga.miuix.kmp.icon.extended.Theme
-import top.yukonga.miuix.kmp.icon.extended.Tune
+
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 
 /**
  * 中间栏宽度占内容区宽度的比例。
@@ -93,7 +84,8 @@ private val TabletSettingsIconEndPadding = 8.dp
 private fun TabletSettingsDest.listHighlight(): TabletSettingsDest = when (this) {
     TabletSettingsDest.ForumBlockList,
     TabletSettingsDest.UserBlockList,
-    TabletSettingsDest.KeywordBlockList -> TabletSettingsDest.BlockSettings
+    TabletSettingsDest.KeywordBlockList,
+    TabletSettingsDest.DislikedForums -> TabletSettingsDest.BlockSettings
 
     TabletSettingsDest.AppFont -> TabletSettingsDest.UI
     TabletSettingsDest.StickyHeader -> TabletSettingsDest.Habit
@@ -109,15 +101,6 @@ private fun TabletSettingsDest.listHighlight(): TabletSettingsDest = when (this)
  * */
 object TabletSettingsNavState {
     var pendingMainTab by mutableStateOf(-1)
-}
-
-/** 从侧栏切到某个主 tab：先记下目标下标，再退回主页外壳（与参考实现的 pendingMainTab 同一套做法）。 */
-private fun switchToMainTab(navigator: NavController, destination: MainDestination) {
-    TabletSettingsNavState.pendingMainTab = MainDestinationOrder.indexOf(destination)
-    // 设置是从主页推进来的：直接回退；若没有可回退的（深链直达）就显式回主页。
-    if (!navigator.popBackStack()) {
-        navigator.navigate(Destination.Main)
-    }
 }
 
 /**
@@ -143,6 +126,8 @@ internal enum class TabletSettingsDest(
     @StringRes val groupRes: Int,
     @StringRes val titleRes: Int,
     val icon: ImageVector,
+    /** 入口图标的彩色底片（与手机设置首页同一套配色）。 */
+    val color: Color = SettingsIconColors.Blue,
     /**
      * 是否出现在中间栏的入口列表里。
      *
@@ -151,30 +136,31 @@ internal enum class TabletSettingsDest(
      * */
     val inList: Boolean = true,
 ) {
-    AccountManage(R.string.settings_group_tablet_account, R.string.title_account_manage, MiuixIcons.Contacts),
-    OKSign(R.string.settings_group_tablet_account, R.string.title_oksign, MiuixIcons.Tasks),
+    AccountManage(R.string.settings_group_tablet_account, R.string.title_account_manage, AppIcons.Contacts, SettingsIconColors.Blue),
+    OKSign(R.string.settings_group_tablet_account, R.string.title_oksign, AppIcons.Tasks, SettingsIconColors.Green),
 
-    BlockSettings(R.string.settings_group_tablet_content, R.string.title_block_settings, MiuixIcons.Blocklist),
+    BlockSettings(R.string.settings_group_tablet_content, R.string.title_block_settings, AppIcons.Blocklist, SettingsIconColors.Red),
 
-    UI(R.string.settings_group_tablet_appearance, R.string.title_settings_custom, MiuixIcons.Theme),
-    Habit(R.string.settings_group_tablet_appearance, R.string.title_settings_read_habit, MiuixIcons.Tune),
+    UI(R.string.settings_group_tablet_appearance, R.string.title_settings_custom, AppIcons.Theme, SettingsIconColors.Purple),
+    Habit(R.string.settings_group_tablet_appearance, R.string.title_settings_read_habit, AppIcons.Tune, SettingsIconColors.Yellow),
 
-    Privacy(R.string.settings_group_tablet_other, R.string.title_settings_privacy, MiuixIcons.Lock),
-    More(R.string.settings_group_tablet_other, R.string.title_settings_more, MiuixIcons.More),
-    About(R.string.settings_group_tablet_other, R.string.title_about, MiuixIcons.Info),
+    Privacy(R.string.settings_group_tablet_other, R.string.title_settings_privacy, AppIcons.Privacy, SettingsIconColors.Blue),
+    More(R.string.settings_group_tablet_other, R.string.title_settings_more, AppIcons.More, SettingsIconColors.Gray),
+    About(R.string.settings_group_tablet_other, R.string.title_about, AppIcons.Info, SettingsIconColors.Blue),
 
     // ── 二级入口：只作右栏目标，不出现在左栏 ──────────────────────────────────────────
-    WorkInfo(R.string.settings_group_tablet_account, R.string.title_settings_worker, MiuixIcons.Tasks, inList = false),
-    ForumBlockList(R.string.settings_group_tablet_content, R.string.settings_block_forum, MiuixIcons.Blocklist, inList = false),
-    UserBlockList(R.string.settings_group_tablet_content, R.string.settings_block_user, MiuixIcons.Blocklist, inList = false),
-    KeywordBlockList(R.string.settings_group_tablet_content, R.string.settings_block_keyword, MiuixIcons.Blocklist, inList = false),
-    AppFont(R.string.settings_group_tablet_appearance, R.string.title_custom_font_size, MiuixIcons.Theme, inList = false),
-    StickyHeader(R.string.settings_group_tablet_appearance, R.string.title_settings_sticky_header, MiuixIcons.Tune, inList = false),
+    WorkInfo(R.string.settings_group_tablet_account, R.string.title_settings_worker, AppIcons.Tasks, SettingsIconColors.Orange, inList = false),
+    ForumBlockList(R.string.settings_group_tablet_content, R.string.settings_block_forum, AppIcons.Blocklist, SettingsIconColors.Red, inList = false),
+    UserBlockList(R.string.settings_group_tablet_content, R.string.settings_block_user, AppIcons.Blocklist, SettingsIconColors.Red, inList = false),
+    KeywordBlockList(R.string.settings_group_tablet_content, R.string.settings_block_keyword, AppIcons.Blocklist, SettingsIconColors.Red, inList = false),
+    DislikedForums(R.string.settings_group_tablet_content, R.string.title_disliked_forums, AppIcons.Blocklist, SettingsIconColors.Red, inList = false),
+    AppFont(R.string.settings_group_tablet_appearance, R.string.title_custom_font_size, AppIcons.Theme, SettingsIconColors.Purple, inList = false),
+    StickyHeader(R.string.settings_group_tablet_appearance, R.string.title_settings_sticky_header, AppIcons.Tune, SettingsIconColors.Teal, inList = false),
 }
 
 @Composable
 fun TabletSettingsScreen(
-    navigator: NavController,
+    navigator: AppNavigator,
     settingsRepo: SettingsRepository,
 ) {
     // 选中项只改状态，不导航；旋转/重建后保留选中项。
@@ -187,39 +173,11 @@ fun TabletSettingsScreen(
         if (colors.surface.luminance() < 0.5f) Color.White.copy(alpha = 0.1f)
         else Color.Black.copy(alpha = 0.06f)
 
-    // 常驻导航栏里的主入口：与主页外壳同一套目的地与可用性规则。
-    val uiSettings = LocalUISettings.current
-    val loggedIn = LocalAccount.current != null
-    val railDestinations = remember(loggedIn, uiSettings.hideExplore) {
-        listOfNotNull(
-            MainDestination.Home,
-            MainDestination.Explore.takeUnless { uiSettings.hideExplore },
-            MainDestination.Notification.takeIf { loggedIn },
-            MainDestination.User,
-        )
-    }
-    // 侧栏用与主页（以及其他所有页面）**完全相同**的那个 rail：同一个组件、同一条 railExpanded 设置、
-    // 同一个头像头部、同样的角标。此前这里自己手搓了一个 NavigationRail，外观与行为都和别处不一致。
-    val mainViewModel: MainPageViewModel = hiltViewModel()
-    val messageCount by mainViewModel.messageCountFlow.collectAsStateWithLifecycle()
+    // 平板/横屏设置页只有左右两栏：左侧设置入口 + 右侧详情面板。
+    // 旧版跟随主页的 NavigationRail 已删除——主页的玻璃 Rail 只在主页外壳存在，
+    // 设置页内的返回（顶栏返回 / 系统返回）承担回到主页的职责。
 
-    Row(modifier = Modifier.fillMaxSize()) {
-        // ── 最左侧：常驻主导航栏（与主页同一个 MiuixRailNavigationSuite）──────────────────
-        MiuixRailNavigationSuite(
-            mainNavigationSuiteType = calculateMainNavigationSuiteType(),
-            destinations = railDestinations,
-            // 设置是从「我」进来的，所以侧栏里「我」保持选中。
-            isSelected = { it === MainDestination.User },
-            onSelect = { destination -> switchToMainTab(navigator, destination) },
-            onReSelect = { destination -> switchToMainTab(navigator, destination) },
-            messageCount = { messageCount },
-            primaryActionContent = {
-                AccountNavIcon(onLoginClicked = { navigator.navigate(Destination.Login) })
-            },
-            onExpandedChange = mainViewModel::setRailExpanded,
-        )
-
-        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val density = LocalDensity.current
             val leftWidth = maxWidth * TabletSettingsLeftWidthFraction
             val rightWidth = maxWidth - leftWidth
@@ -229,28 +187,24 @@ fun TabletSettingsScreen(
                 // 中间栏的顶栏与手机上设置首页同一套：滚动内容从顶栏下穿过时做**顶部渐变模糊**。
                 val paneScrollBehavior = MiuixScrollBehavior()
                 val paneBackdrop = rememberMiuixBarBackdrop()
-                val paneBarColor = if (paneBackdrop != null) Color.Transparent else colors.surface
+
                 MiuixScaffold(
                     modifier = Modifier.width(leftWidth).fillMaxHeight(),
                     contentWindowInsets = rememberGestureAwareInsets(),
                     topBar = {
-                        MiuixProgressiveBlurBar(
+                        // 标题栏只有标题：离开设置交给左侧导航栏或系统返回。
+                        SettingsTopBar(
+                            title = stringResource(R.string.title_settings),
                             backdrop = paneBackdrop,
                             scrollBehavior = paneScrollBehavior,
-                        ) {
-                            // 标题栏只有标题：离开设置交给左侧导航栏或系统返回。
-                            MiuixTopAppBar(
-                                title = stringResource(R.string.title_settings),
-                                color = paneBarColor,
-                                scrollBehavior = paneScrollBehavior,
-                            )
-                        }
+                        )
                     },
                 ) { contentPadding ->
                     LazyColumn(
                         state = leftListState,
                         modifier = Modifier
                             .fillMaxSize()
+                            .overScrollVertical(onOffsetChanged = { paneScrollBehavior.state.overscrollOffset = it })
                             .nestedScroll(paneScrollBehavior.nestedScrollConnection)
                             .miuixLayerBackdrop(paneBackdrop),
                         contentPadding = contentPadding + PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -265,10 +219,9 @@ fun TabletSettingsScreen(
                                             ArrowPreference(
                                                 title = stringResource(dest.titleRes),
                                                 startAction = {
-                                                    Icon(
-                                                        imageVector = dest.icon,
-                                                        contentDescription = null,
-                                                        tint = colors.onBackground,
+                                                    SettingsIconTile(
+                                                        icon = dest.icon,
+                                                        color = dest.color,
                                                         modifier = Modifier.padding(end = TabletSettingsIconEndPadding),
                                                     )
                                                 },
@@ -290,7 +243,14 @@ fun TabletSettingsScreen(
                 val onBack: () -> Unit = navigator::navigateUp
                 Column(modifier = Modifier.width(rightWidth).fillMaxHeight().background(colors.surface)) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        when (selected) {
+                        // Rows and pane headers coexist in this layout, so a shared element would
+                        // be ambiguous; cross-fading the pane keeps the switch continuous instead.
+                        AnimatedContent(
+                            targetState = selected,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "tablet-settings-pane",
+                        ) { pane ->
+                        when (pane) {
                             TabletSettingsDest.AccountManage -> AccountManagePage(
                                 myLittleTailSettings = settingsRepo.myLittleTail,
                                 navigator,
@@ -311,6 +271,11 @@ fun TabletSettingsScreen(
                                 onOpenForumBlockList = { selected = TabletSettingsDest.ForumBlockList },
                                 onOpenUserBlockList = { selected = TabletSettingsDest.UserBlockList },
                                 onOpenKeywordBlockList = { selected = TabletSettingsDest.KeywordBlockList },
+                                onOpenDislikedForums = { selected = TabletSettingsDest.DislikedForums },
+                            )
+
+                            TabletSettingsDest.DislikedForums -> DislikedForumsPage(
+                                onBack = onBack,
                             )
 
                             TabletSettingsDest.ForumBlockList -> ForumBlockListPage(
@@ -358,6 +323,7 @@ fun TabletSettingsScreen(
 
                             TabletSettingsDest.About -> AboutPage(onBack = onBack, paneMode = true)
                         }
+                        }
                     }
                 }
             }
@@ -371,6 +337,5 @@ fun TabletSettingsScreen(
                     .fillMaxHeight()
                     .background(dividerColor),
             )
-        }
     }
 }

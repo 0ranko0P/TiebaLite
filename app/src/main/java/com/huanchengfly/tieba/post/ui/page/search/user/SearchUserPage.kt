@@ -14,7 +14,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +34,6 @@ import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
 import com.huanchengfly.tieba.post.navigateDebounced
 import com.huanchengfly.tieba.post.ui.models.search.SearchUser
 import com.huanchengfly.tieba.post.ui.page.Destination.UserProfile
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
 import com.huanchengfly.tieba.post.ui.page.user.sharedUserAvatar
 import com.huanchengfly.tieba.post.ui.page.user.sharedUserNickname
 import com.huanchengfly.tieba.post.ui.page.user.sharedUsername
@@ -46,6 +45,8 @@ import com.huanchengfly.tieba.post.plus
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListItemCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 @Composable
 fun SearchUserPage(
@@ -79,7 +80,7 @@ fun SearchUserPage(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
         ) {
-            val navigator = LocalNavController.current
+            val navigator = currentAppNavigator
             val headerContentType = Integer.MAX_VALUE
 
             val onUserClickedListener: (SearchUser) -> Unit = { user ->
@@ -109,7 +110,15 @@ fun SearchUserPage(
                     }
 
                     item(key = exactMatchUser.id) {
-                        ListItemCard {
+                        ListItemCard(
+                            modifier = Modifier.navTransitionSource(
+                                route = exactMatchUser.run {
+                                    UserProfile(id, avatar, nickname, username, id.toString())
+                                },
+                                cornerRadius = Sizes.CornerRadius,
+                                sourceKey = "search-user-exact-${exactMatchUser.id}",
+                            )
+                        ) {
                             SearchUserItem(user = exactMatchUser, onClick = onUserClickedListener)
                         }
                     }
@@ -124,7 +133,13 @@ fun SearchUserPage(
                         )
                     }
                     items(fuzzyMatchUsers, key = { it.id }) {
-                        ListItemCard {
+                        ListItemCard(
+                            modifier = Modifier.navTransitionSource(
+                                route = it.run { UserProfile(id, avatar, nickname, username, id.toString()) },
+                                cornerRadius = Sizes.CornerRadius,
+                                sourceKey = "search-user-${it.id}",
+                            )
+                        ) {
                             SearchUserItem(user = it, onClick = onUserClickedListener)
                         }
                     }

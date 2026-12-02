@@ -32,8 +32,10 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.heightIn
@@ -43,18 +45,16 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -104,6 +104,7 @@ import androidx.compose.ui.util.fastSumBy
 import androidx.compose.ui.util.lerp
 import com.huanchengfly.tieba.post.theme.FloatProducer
 import com.huanchengfly.tieba.post.theme.ProvideContentColorTextStyle
+import com.huanchengfly.tieba.post.arch.isOverlapping
 import com.huanchengfly.tieba.post.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.theme.createTopAppBarColors
 import kotlin.math.max
@@ -111,6 +112,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import com.huanchengfly.tieba.post.ui.miuix.MiuixProgressiveBlurBar
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 
 // Miuix scroll behavior. The Material3 `TopAppBarScrollBehavior` used to drive the collapsing
 // bars below; it is replaced by Miuix's own `ScrollBehavior` so that the whole bar (height,
@@ -191,6 +193,11 @@ fun TopAppBar(
     scrollBehavior: MiuixScrollBehaviorState? = null,
     backdrop: LayerBackdrop? = null,
     blurBandHeight: Dp? = null,
+    barSurface: Boolean = false,
+    // 列表真实可回滚信号（canScrollBackward 一类）。程序化跳转（点评论直达回复、
+    // scrollToItem）不经过 nested scroll，contentOffset 停在 0 —— 只靠 offset ramp 时
+    // 渐进模糊带会消失；传进来后 band 取 ramp 与 mask 的较大值。
+    isContentScrolled: (() -> Boolean)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     // With a backdrop the bar itself goes transparent so the progressive blur behind it shows
@@ -202,20 +209,46 @@ fun TopAppBar(
     } else {
         colors
     }
-    MiuixProgressiveBlurBar(backdrop = backdrop, blurBandHeight = blurBandHeight) {
-        SingleRowTopAppBar(
-            modifier = modifier,
-            title = title,
-            titleTextStyle = MaterialTheme.typography.titleLarge,
-            content = content,
-            titleHorizontalAlignment = titleHorizontalAlignment,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            expandedHeight = TopAppBarDefaults.TopAppBarExpandedHeight,
-            windowInsets = TopAppBarDefaults.windowInsets,
-            colors = barColors,
-            scrollBehavior = scrollBehavior
-        )
+    // 钉住语义：单行栏不随滚动收起（heightOffsetLimit 钉 0），但 contentOffset 保持活跃——
+    // 渐进模糊带的 offset ramp 与玻璃胶囊的浮现信号都依赖它。
+    SideEffect {
+        scrollBehavior?.state?.let { state ->
+            if (state.heightOffsetLimit != 0f) state.heightOffsetLimit = 0f
+            if (state.heightOffset != 0f) state.heightOffset = 0f
+        }
+    }
+    CompositionLocalProvider(
+        LocalTopBarScrolled provides {
+            isContentScrolled?.invoke()
+                ?: (scrollBehavior != null &&
+                    (scrollBehavior.state.contentOffset < 0f || scrollBehavior.isOverlapping))
+        },
+    ) {
+        Box(modifier = modifier.fillMaxWidth()) {
+            // Miuix standard glass foundation; the page's single-row content is overlaid below.
+            GlassTopAppBar(
+                title = "",
+                isContentScrolled = isContentScrolled?.invoke()
+                    ?: (scrollBehavior != null && scrollBehavior.state.contentOffset < 0f),
+                expandable = false,
+                progressiveBlur = true,
+                backdrop = backdrop,
+                scrollBehavior = scrollBehavior,
+            )
+            SingleRowTopAppBar(
+                modifier = Modifier,
+                title = title,
+                titleTextStyle = MaterialTheme.typography.titleLarge,
+                content = content,
+                titleHorizontalAlignment = titleHorizontalAlignment,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                expandedHeight = MiuixTopBarRowHeight,
+                windowInsets = TopAppBarDefaults.windowInsets,
+                colors = barColors,
+                scrollBehavior = scrollBehavior
+            )
+        }
     }
 }
 
@@ -317,51 +350,97 @@ fun TopAppBarPaged(
         Color.Transparent
     }
 
-    MiuixProgressiveBlurBar(backdrop = backdrop) {
-        Column(
-            modifier =
-                modifier
-                    .background(color = barFill)
+    // The library's convenience overload defaults `isContentScrolled` to TRUE when no
+    // scrollBehavior is supplied, which pins the glass capsule on forever. Pages here track the
+    // scroll state themselves, so forward it explicitly; derivedStateOf keeps the bar from
+    // recomposing on every scrolled pixel.
+    val contentScrolled by remember { derivedStateOf { canScrollBackward() } }
+    CompositionLocalProvider(LocalTopBarScrolled provides { contentScrolled }) {
+        Box(modifier = modifier.fillMaxWidth()) {
+            // Miuix standard glass foundation: official progressive band, material and scroll
+            // behaviour. The page's custom title / tab row / buttons are overlaid below, so every
+            // caller of this wrapper gets the official glass rendering without owning a second
+            // layerBackdrop recording (the source of the rectangular shadow footprints).
+            GlassTopAppBar(
+                title = "",
+                isContentScrolled = contentScrolled,
+                expandable = false,
+                progressiveBlur = true,
+                backdrop = backdrop,
+                scrollBehavior = scrollBehavior,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(
+                        WindowInsets.statusBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    )
                     .semantics { isTraversalGroup = true }
                     .pointerInput(Unit) {},
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .windowInsetsPadding(
-                            WindowInsets.statusBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                        )
-                        .heightIn(min = MiuixTopBarRowHeight)
-                        .padding(horizontal = MiuixTopBarHorizontalPadding),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                navigationIcon()
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = when (titleHorizontalAlignment) {
-                        Alignment.CenterHorizontally -> Alignment.Center
-                        Alignment.End -> Alignment.CenterEnd
-                        else -> Alignment.CenterStart
-                    },
-                ) {
+                val centerTitle = titleHorizontalAlignment == Alignment.CenterHorizontally
+                val titleContent: @Composable () -> Unit = {
                     CompositionLocalProvider(
                         LocalContentColor provides top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurface,
+                        top.yukonga.miuix.kmp.theme.LocalContentColor provides top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurface,
                         LocalTextStyle provides MaterialTheme.typography.titleLarge,
                         content = title,
                     )
                 }
-                actions()
-            }
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = MiuixTopBarRowHeight)
+                            .padding(horizontal = MiuixTopBarHorizontalPadding),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        navigationIcon()
+                        if (centerTitle) {
+                            Spacer(Modifier.weight(1f))
+                        } else {
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = if (titleHorizontalAlignment == Alignment.End) {
+                                    Alignment.CenterEnd
+                                } else {
+                                    Alignment.CenterStart
+                                },
+                            ) {
+                                titleContent()
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = actions,
+                        )
+                    }
+                    if (centerTitle) {
+                        Box(
+                            modifier = Modifier.matchParentSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            titleContent()
+                        }
+                    }
+                }
 
-            if (content != null) {
-                content()
+                if (content != null) {
+                    content()
+                }
             }
         }
     }
 }
 
-internal val MiuixTopBarRowHeight = 64.dp
+// miuix 官方收起栏高（TopAppBarDefaults.CollapsedHeight = 52dp）：所有自绘顶栏
+// （单行栏 / 折叠栏收起条 / 模糊带高度）统一以此为准，替代早期误用的 M3 64dp。
+internal val MiuixTopBarRowHeight = 52.dp
+
+/** 顶栏内容是否已滚入栏下：玻璃图标按钮的胶囊浮现信号，由各顶栏 wrapper 提供。 */
+val LocalTopBarScrolled = staticCompositionLocalOf<() -> Boolean> { { false } }
 
 /**
  * Resting height of a [TopAppBarPaged]: the status bar inset plus the bar row, held at the tallest
@@ -391,7 +470,7 @@ fun staticTopBarHeight(): Dp {
         MiuixTopBarRowHeight
 }
 
-private val MiuixTopBarHorizontalPadding = 4.dp
+private val MiuixTopBarHorizontalPadding = 12.dp
 
 /**
  * A center aligned top app bar with non-collapsible [content].
@@ -426,6 +505,7 @@ fun CenterAlignedTopAppBar(
     scrollBehavior: MiuixScrollBehaviorState? = null,
     backdrop: LayerBackdrop? = null,
     blurBandHeight: Dp? = null,
+    isContentScrolled: (() -> Boolean)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) =
     TopAppBar(
@@ -439,6 +519,7 @@ fun CenterAlignedTopAppBar(
         scrollBehavior = scrollBehavior,
         backdrop = backdrop,
         blurBandHeight = blurBandHeight,
+        isContentScrolled = isContentScrolled,
     )
 
 
@@ -453,6 +534,7 @@ fun CenterAlignedTopAppBar(
     scrollBehavior: MiuixScrollBehaviorState? = null,
     backdrop: LayerBackdrop? = null,
     blurBandHeight: Dp? = null,
+    isContentScrolled: (() -> Boolean)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) =
     TopAppBar(
@@ -467,6 +549,7 @@ fun CenterAlignedTopAppBar(
         scrollBehavior = scrollBehavior,
         backdrop = backdrop,
         blurBandHeight = blurBandHeight,
+        isContentScrolled = isContentScrolled,
         content = content
     )
 
@@ -517,7 +600,8 @@ private fun SingleRowTopAppBar(
     val actionsRow =
         @Composable {
             Row(
-                horizontalArrangement = Arrangement.End,
+                // 玻璃胶囊 44dp 实心相邻会贴边：8dp 间距分开（官方底栏 ActionSpacing 同源思路）。
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
                 content = actions,
             )
@@ -548,15 +632,10 @@ private fun SingleRowTopAppBar(
                     .windowInsetsPadding(windowInsets)
                     // clip after padding so we don't show the title over the inset area
                     .clipToBounds()
-                    .heightIn(max = expandedHeight)
-                    // This row is the whole bar (it is not pinned above anything), so the offset may
-                    // run the full expanded height. Must stay a constant — see
-                    // `adjustHeightOffsetLimit` for why the measured height can't be used here.
-                    .adjustHeightOffsetLimit(
-                        scrollBehavior = scrollBehavior,
-                        expandedHeight = with(LocalDensity.current) { expandedHeight.toPx() },
-                    ),
-            scrolledOffset = { scrollBehavior?.state?.heightOffset ?: 0f },
+                    .heightIn(max = expandedHeight),
+            // 钉住栏的 offset 只驱动模糊，不参与布局。Miuix 上滑时先写 heightOffset，
+            // 外层 SideEffect 随后复位；布局若读取它，每帧会先缩短一帧再跳回。
+            scrolledOffset = { 0f },
             navigationIconContentColor = colors.navigationIconContentColor,
             titleContentColor = colors.titleContentColor,
             actionIconContentColor = colors.actionIconContentColor,
@@ -606,6 +685,7 @@ private fun SingleRowTopAppBar(
  *   expand. This value must be specified and finite, otherwise it will be ignored and replaced
  *   with [TopAppBarDefaults.LargeAppBarExpandedHeight].
  * @param avatarMax maximum size of [avatar] when top bar is fully expanded
+ * @param avatarMin size of [avatar] when top bar is fully collapsed; zero removes it completely
  * @param windowInsets a window insets that app bar will respect.
  * @param colors [TopAppBarColors] that will be used to resolve the colors used for this top app bar
  *   in different states. See [TopAppBarDefaults.topAppBarColors].
@@ -614,6 +694,7 @@ private fun SingleRowTopAppBar(
  *   work in conjunction with a scrolled content to change the top app bar appearance as the content
  *   scrolls. See [ScrollBehavior.nestedScrollConnection].
  * @param collapsibleExtraContent is [content] collapsible.
+ * @param scrollHeaderOut keep expanded avatar/title geometry and scroll it out like a list card.
  * @param content extra content to be displayed below the top app bar, mostly are [TabRow].
  * */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -628,13 +709,16 @@ fun CollapsingAvatarTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     expandedHeight: Dp = TopAppBarDefaults.LargeAppBarExpandedHeight,
     avatarMax: Dp = ExpandedAvatarSize,
+    avatarMin: Dp = CollapsedAvatarSize,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
     colors: TopAppBarColors = TiebaLiteTheme.topAppBarColors,
     scrollBehavior: MiuixScrollBehaviorState? = defaultMiuixScrollBehavior(),
     collapsibleExtraContent: Boolean = false,
+    scrollHeaderOut: Boolean = false,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val collapsedHeight = TopAppBarDefaults.TopAppBarExpandedHeight
+    // miuix 规范：折叠栏收起条 = CollapsedHeight（52dp），不再是 M3 的 64dp
+    val collapsedHeight = MiuixTopBarRowHeight
 
     require(expandedHeight.isSpecified && expandedHeight.isFinite) {
         "The expandedHeight is expected to be specified and finite"
@@ -666,7 +750,8 @@ fun CollapsingAvatarTopAppBar(
     val actionsRow =
         @Composable {
             Row(
-                horizontalArrangement = Arrangement.End,
+                // 玻璃胶囊 44dp 实心相邻会贴边：8dp 间距分开（官方底栏 ActionSpacing 同源思路）。
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
                 content = actions,
             )
@@ -710,6 +795,7 @@ fun CollapsingAvatarTopAppBar(
                     ),
             scrolledOffset = { scrollBehavior?.state?.heightOffset ?: 0f },
             collapseFraction = { scrollBehavior?.state?.collapsedFraction ?: 0f },
+            scrollHeaderOut = scrollHeaderOut,
             navigationIconContentColor = colors.navigationIconContentColor,
             titleContentColor = colors.titleContentColor,
             subtitleContentColor = colors.subtitleContentColor,
@@ -724,6 +810,7 @@ fun CollapsingAvatarTopAppBar(
             actions = actionsRow,
             extraContent = content.takeIf { collapsibleExtraContent },
             avatarMax = avatarMax,
+            avatarMin = avatarMin,
             height = expandedHeight,
         )
 
@@ -854,6 +941,7 @@ private fun TopAppBarLayout(
             Box(Modifier.layoutId("navigationIcon").padding(start = TopAppBarHorizontalPadding)) {
                 CompositionLocalProvider(
                     LocalContentColor provides navigationIconContentColor,
+                    top.yukonga.miuix.kmp.theme.LocalContentColor provides navigationIconContentColor,
                     content = navigationIcon,
                 )
             }
@@ -886,6 +974,7 @@ private fun TopAppBarLayout(
             Box(Modifier.layoutId("actionIcons").padding(end = TopAppBarHorizontalPadding)) {
                 CompositionLocalProvider(
                     LocalContentColor provides actionIconContentColor,
+                    top.yukonga.miuix.kmp.theme.LocalContentColor provides actionIconContentColor,
                     content = actions,
                 )
             }
@@ -1114,6 +1203,7 @@ private class TopAppBarMeasurePolicy(
  * @param actions actions [Composable]
  * @param extraContent extra content [Composable]
  * @param avatarMax maximum size of [avatar] when top bar is fully expanded
+ * @param avatarMin size of [avatar] when top bar is fully collapsed; zero removes it completely
  * @param height this app bar's requested height
  */
 @Composable
@@ -1121,6 +1211,7 @@ private fun CollapsingAvatarTopAppBarLayout(
     modifier: Modifier,
     scrolledOffset: FloatProducer,
     collapseFraction: FloatProducer,
+    scrollHeaderOut: Boolean,
     navigationIconContentColor: Color,
     titleContentColor: Color,
     subtitleContentColor: Color,
@@ -1135,6 +1226,7 @@ private fun CollapsingAvatarTopAppBarLayout(
     actions: @Composable () -> Unit,
     extraContent: (@Composable ColumnScope.() -> Unit)?,
     avatarMax: Dp,
+    avatarMin: Dp,
     height: Dp,
 ) {
     Layout(
@@ -1142,6 +1234,7 @@ private fun CollapsingAvatarTopAppBarLayout(
             Box(Modifier.layoutId("navigationIcon").padding(start = TopAppBarHorizontalPadding)) {
                 CompositionLocalProvider(
                     LocalContentColor provides navigationIconContentColor,
+                    top.yukonga.miuix.kmp.theme.LocalContentColor provides navigationIconContentColor,
                     content = navigationIcon,
                 )
             }
@@ -1155,6 +1248,7 @@ private fun CollapsingAvatarTopAppBarLayout(
             } else {
                 Alignment.TopStart
             }
+            val expandedTitleCollapseFraction: FloatProducer = { 0f }
             Box(
                 modifier = Modifier.layoutId("title").padding(horizontal = TopAppBarHorizontalPadding),
                 contentAlignment = titleContentAlignment,
@@ -1164,7 +1258,7 @@ private fun CollapsingAvatarTopAppBarLayout(
                     collapsedTextStyle = MaterialTheme.typography.titleLarge, // AppBarSmallTokens.TitleFont
                     expandedTextStyle = MaterialTheme.typography.headlineSmall
                         .copy(fontWeight = FontWeight.Medium), // AppBarMediumTokens.TitleFont + Medium Weight
-                    collapseFraction = collapseFraction,
+                    collapseFraction = if (scrollHeaderOut) expandedTitleCollapseFraction else collapseFraction,
                     content = title,
                 )
             }
@@ -1177,7 +1271,9 @@ private fun CollapsingAvatarTopAppBarLayout(
                             .padding(horizontal = TopAppBarHorizontalPadding)
                             .padding(top = TopAppBarHorizontalPadding)
                             .graphicsLayer {
-                                alpha = TopTitleAlphaEasing.transform(lerp(1f, 0f, collapseFraction()))
+                                alpha = if (scrollHeaderOut) 1f else {
+                                    TopTitleAlphaEasing.transform(lerp(1f, 0f, collapseFraction()))
+                                }
                             },
                     contentAlignment = titleContentAlignment,
                 ) {
@@ -1192,6 +1288,7 @@ private fun CollapsingAvatarTopAppBarLayout(
             Box(Modifier.layoutId("actionIcons").padding(end = TopAppBarHorizontalPadding)) {
                 CompositionLocalProvider(
                     LocalContentColor provides actionIconContentColor,
+                    top.yukonga.miuix.kmp.theme.LocalContentColor provides actionIconContentColor,
                     content = actions,
                 )
             }
@@ -1215,14 +1312,18 @@ private fun CollapsingAvatarTopAppBarLayout(
                 titleHorizontalAlignment,
                 titleBottomPadding,
                 height,
+                scrollHeaderOut,
+                avatarMin,
             ) {
                 CollapsingAvatarTopBarMeasurePolicy(
                     scrolledOffset,
                     collapseFraction,
+                    scrollHeaderOut,
                     titleVerticalArrangement,
                     titleHorizontalAlignment,
                     titleBottomPadding,
                     avatarMax,
+                    avatarMin,
                     height,
                 )
             },
@@ -1232,10 +1333,12 @@ private fun CollapsingAvatarTopAppBarLayout(
 private class CollapsingAvatarTopBarMeasurePolicy(
     val scrolledOffset: FloatProducer,
     val collapseFractionProducer: FloatProducer,
+    val scrollHeaderOut: Boolean,
     val titleVerticalArrangement: Arrangement.Vertical,
     val titleHorizontalAlignment: Alignment.Horizontal,
     val titleBottomPadding: Int,
     val avatarMax: Dp,
+    val avatarMin: Dp,
     val height: Dp,
 ) : MeasurePolicy {
 
@@ -1243,7 +1346,7 @@ private class CollapsingAvatarTopBarMeasurePolicy(
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult {
-        val collapsedFraction = collapseFractionProducer()
+        val collapsedFraction = if (scrollHeaderOut) 0f else collapseFractionProducer()
         val slowInCollapseFraction = FastOutSlowInEasing.transform(collapsedFraction)
 
         val navigationIconPlaceable =
@@ -1265,7 +1368,7 @@ private class CollapsingAvatarTopBarMeasurePolicy(
         }
 
         val avatarMaxSize = min(avatarMax.roundToPx(), constraints.maxWidth)
-        val avatarMinSize = max(CollapsedAvatarSize.roundToPx(), constraints.minWidth)
+        val avatarMinSize = max(avatarMin.roundToPx(), constraints.minWidth)
         val avatarWidth = lerp(avatarMaxSize, avatarMinSize, slowInCollapseFraction)
         val avatarPlaceable =
             measurables
@@ -1321,9 +1424,15 @@ private class CollapsingAvatarTopBarMeasurePolicy(
                 0
             }
 
-        val subtitleExpandingOffset = subtitlePlaceable?.run {
-            lerp(height, 0, LinearOutSlowInEasing.transform(collapsedFraction))
-        } ?: 0
+        val subtitleExpandingOffset = if (scrollHeaderOut) {
+            0
+        } else {
+            subtitlePlaceable?.run {
+                // Use the subtitle's measured height, not the bar's expanded height. The latter
+                // adds another whole header to the layout and leaves the compact bar too tall.
+                lerp(this.height, 0, LinearOutSlowInEasing.transform(collapsedFraction))
+            } ?: 0
+        }
 
         val extraContentHeight = extraContentPlaceable?.run {
             lerp(height, 0, (collapsedFraction * 1.5f).coerceAtMost(1f))
@@ -1407,13 +1516,21 @@ private class CollapsingAvatarTopBarMeasurePolicy(
         titleBaseline: Int,
     ): MeasureResult {
         return layout(constraints.maxWidth, layoutHeight) {
-            val collapsedFraction = collapseFractionProducer()
+            val collapsedFraction = if (scrollHeaderOut) 0f else collapseFractionProducer()
 
             // Pin Navigation icon and Action row
-            val collapsedHeight = TopAppBarDefaults.TopAppBarExpandedHeight.roundToPx()
+            val collapsedHeight = MiuixTopBarRowHeight.roundToPx()
 
             // Avatar, title, subtitle
-            val headerLayoutHeight = layoutHeight - topExpandingOffset - extraContentHeight
+            val headerLayoutHeight =
+                (if (scrollHeaderOut) maxLayoutHeight else layoutHeight) - topExpandingOffset - extraContentHeight
+            val headerScrollOffset = if (scrollHeaderOut) {
+                // The visible window shrinks by the expanded/collapsed height difference. Include
+                // the pinned strip height as well so the whole identity card exits without a tail.
+                scrolledOffset().roundToInt() - (collapsedHeight * collapseFractionProducer()).roundToInt()
+            } else {
+                0
+            }
 
             // Navigation icon
             navigationIconPlaceable.placeRelative(
@@ -1432,7 +1549,11 @@ private class CollapsingAvatarTopBarMeasurePolicy(
             // Avatar composable
             avatarPlaceable?.placeRelative(
                 x = start,
-                y = (headerLayoutHeight - avatarPlaceable.height) / 2 + topExpandingOffset
+                y = if (scrollHeaderOut) {
+                    topExpandingOffset + headerScrollOffset
+                } else {
+                    (headerLayoutHeight - avatarPlaceable.height) / 2 + topExpandingOffset
+                }
             )
 
             // Title and Subtitle composable
@@ -1461,9 +1582,11 @@ private class CollapsingAvatarTopBarMeasurePolicy(
                     titleX += ((constraints.maxWidth - end) - (titleX + titlePlaceable.width))
                 }
 
-                // The titleVerticalArrangement is always one of Center or Bottom.
+                // Card mode pins the expanded title to the avatar's top and translates both together.
                 val titleY =
-                    when (titleVerticalArrangement) {
+                    if (scrollHeaderOut) {
+                        topExpandingOffset
+                    } else when (titleVerticalArrangement) {
                         Arrangement.Center ->
                             (headerLayoutHeight - titlePlaceable.height - subtitleExpandingOffset) / 2 + topExpandingOffset
 
@@ -1495,13 +1618,13 @@ private class CollapsingAvatarTopBarMeasurePolicy(
                         else -> topExpandingOffset
                     }
 
-                it.placeRelative(titleX, titleY)
+                it.placeRelative(titleX, titleY + headerScrollOffset)
 
                 val subtitleX = avatarPadding.width + avatarMax.roundToPx() + titlePadding
                 // Subtitle composable
                 subtitlePlaceable?.placeRelative(
                     x = lerp(subtitleX, (subtitleX * 0.85f).fastRoundToInt(), collapsedFraction),
-                    y = titleY + titlePlaceable.height
+                    y = titleY + titlePlaceable.height + headerScrollOffset
                 )
             }
 
@@ -1612,7 +1735,7 @@ private val TopAppBarColorSpect: AnimationSpec<Color> = spring(stiffness = Sprin
 /*@VisibleForTesting*/
 internal val TopTitleAlphaEasing = CubicBezierEasing(.8f, 0f, .8f, .15f)
 
-internal val TopAppBarHorizontalPadding = 4.dp
+internal val TopAppBarHorizontalPadding = 12.dp
 
 // A title inset when the App-Bar is a Medium or Large one. Also used to size a spacer when the
 // navigation icon is missing.

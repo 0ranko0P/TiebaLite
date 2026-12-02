@@ -170,19 +170,44 @@ class PersonalizedViewModel @Inject constructor(
                     }
                 }
             }
-            if (updated) {
-                val newData = withContext(Dispatchers.Default) {
-                    currentState.data.fastMap { thread ->
-                        val forumName = thread.simpleForum.second
-                        val content = thread.content?.text.orEmpty()
-                        val blocked = blockRepo.isBlocked(forumName, uid = thread.author.id, content)
-                        if (blocked xor thread.blocked) thread.copy(blocked = blocked) else thread
-                    }
-                }
-                _uiState.update { it.copy(data = newData) }
-                sendUiEvent(PersonalizedUiEvent.BlockRuleUpdated)
+            if (updated) refreshBlockedState()
+        }
+    }
+
+    /** 从 feed 菜单直接写本地屏蔽规则（Oolong BlockShortcuts 的等价入口）。 */
+    fun onBlockUser(thread: ThreadItem): Unit = launchInVM {
+        blockRepo.upsertUser(
+            thread.author.run { BlockUser(uid = id, name, whitelisted = false) }
+        )
+        refreshBlockedState()
+    }
+
+    fun onBlockForum(thread: ThreadItem): Unit = launchInVM {
+        blockRepo.upsertForum(
+            BlockForum(name = thread.simpleForum.second.removeSuffix("吧"))
+        )
+        refreshBlockedState()
+    }
+
+    fun onBlockKeyword(keyword: String): Unit = launchInVM {
+        val text = keyword.trim()
+        if (text.isEmpty()) return@launchInVM
+        blockRepo.addKeyword(text, isRegex = false, whitelisted = false)
+        refreshBlockedState()
+    }
+
+    /** 规则变更后重算列表里每条帖子的 blocked 标记，与 onThreadDislike 的收尾一致。 */
+    private suspend fun refreshBlockedState() {
+        val newData = withContext(Dispatchers.Default) {
+            currentState.data.fastMap { thread ->
+                val forumName = thread.simpleForum.second
+                val content = thread.content?.text.orEmpty()
+                val blocked = blockRepo.isBlocked(forumName, uid = thread.author.id, content)
+                if (blocked xor thread.blocked) thread.copy(blocked = blocked) else thread
             }
         }
+        _uiState.update { it.copy(data = newData) }
+        sendUiEvent(PersonalizedUiEvent.BlockRuleUpdated)
     }
 
     /**

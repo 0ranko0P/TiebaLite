@@ -4,7 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -36,7 +36,6 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.clickableNoIndication
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.isWindowWidthCompact
 import com.huanchengfly.tieba.post.ui.miuix.SquircleCornerRadius
 import com.huanchengfly.tieba.post.ui.page.Destination
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
 import com.huanchengfly.tieba.post.ui.page.videoview.VideoViewer
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedVideoShutter
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
@@ -47,6 +46,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.singleMediaFraction
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.LocalVideoPreviewState
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import top.yukonga.miuix.kmp.squircle.squircleClip
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
 
 @Immutable
 interface PbContentRender {
@@ -160,7 +160,7 @@ value class TextContentRender(val value: AnnotatedString) : PbContentRender {
         picId: String = this.picId,
         photoViewData: PhotoViewData? = this.photoViewData,
     ): PicContentRender {
-        return PicContentRender(picUrl,  originUrl, originSize, dimensions, picId, photoViewData)
+        return PicContentRender(picUrl, originUrl, originSize, dimensions, picId, photoViewData)
     }
 
     override fun toString(): String = PbContentRender.MEDIA_PICTURE
@@ -236,7 +236,7 @@ class VideoContentRender(
                 isPipMode = previewState?.videoViewMediaId == mediaId && previewState.isInPipMode
             )
         } else {
-            val navigator = LocalNavController.current
+            val navigator = currentAppNavigator
             AsyncImage(
                 model  = picUrl,
                 contentDescription = stringResource(id = R.string.desc_video),

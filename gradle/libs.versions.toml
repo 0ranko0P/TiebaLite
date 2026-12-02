@@ -6,10 +6,12 @@ kotlin = "2.3.21"
 coroutines = "1.10.2"
 ksp = "2.3.10"
 wire = "6.0.0"
-miuix = "0.9.4"
+# 官方最新发布版 v0.9.5-rc03（compose-miuix-ui/miuix@9620ddba，Maven Central 可解析）。
+# 本地源码仓库 F:/DSH/miuix 已同步到 main@593e74a4，与 rc03 仅差一处 ktlint 构建配置。
+miuix = "0.9.5-rc03"
 
 #noinspection UnusedVersionCatalogEntry
-compileSdk = "37"
+compileSdk = "37" # minor level (37.2) is set via compileSdkMinor in app/build.gradle.kts
 targetSdk = "35"
 minSdk = "24"
 
@@ -124,11 +126,17 @@ lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "
 # Experimental upstream: bump only after reviewing the Miuix CHANGELOG against ui/miuix adapter layer
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference", version.ref = "miuix" }
-miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons", version.ref = "miuix" }
+# 0.9.5-rc03 起由内置可变符号图标库替换 miuix-icons / miuix-glass-icons（MiuixIcons.Symbol）
+miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol", version.ref = "miuix" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix" }
+# 0.9.5 新增：材质（GlassStyle/GlassMaterial/EdgeStroke/RuntimeShader 抽象）与 OS4 玻璃组件
+miuix-material = { module = "top.yukonga.miuix.kmp:miuix-material", version.ref = "miuix" }
+miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass", version.ref = "miuix" }
 # Continuous-corner (squircle) fills / clips / strokes. Also arrives transitively through
 # miuix-ui, but declared explicitly because the app calls its modifiers and path builders itself.
 miuix-squircle = { module = "top.yukonga.miuix.kmp:miuix-squircle", version.ref = "miuix" }
+# Navigation runtime: NavDisplay + NavTransitions.expansion() (component-as-page expansion).
+miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav", version.ref = "miuix" }
 
 # Kyant0 AndroidLiquidGlass backdrop (https://github.com/Kyant0/AndroidLiquidGlass) — powers the
 # liquid-glass bottom bar: drawBackdrop effects plus rememberCombinedBackdrop multi-layer capture

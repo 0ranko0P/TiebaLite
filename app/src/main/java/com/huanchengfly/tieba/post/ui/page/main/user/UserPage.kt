@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.main.user
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,12 +19,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,15 +40,21 @@ import com.huanchengfly.tieba.post.api.ClientVersion
 import com.huanchengfly.tieba.post.navigateDebounced
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onCase
 import com.huanchengfly.tieba.post.ui.common.theme.compose.onNotNull
+import com.huanchengfly.tieba.post.ui.miuix.GlassTopBarScrollIcon
+import com.huanchengfly.tieba.post.ui.miuix.LocalLiquidGlassBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.miuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.miuix.rememberMiuixBarBackdrop
 import com.huanchengfly.tieba.post.ui.page.Destination
-import com.huanchengfly.tieba.post.ui.page.LocalNavController
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconColors
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconTile
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsTileIcons
 import com.huanchengfly.tieba.post.ui.page.main.MainNavigationSuiteType.Companion.isFloatingNavigationBar
 import com.huanchengfly.tieba.post.ui.page.main.bottomNavigationPlaceholder
+import androidx.compose.ui.graphics.graphicsLayer
+import com.huanchengfly.tieba.post.ui.page.main.LocalMainTopBarTitleHidden
 import com.huanchengfly.tieba.post.ui.page.main.calculateMainNavigationSuiteType
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTopBarScrolled
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarPaged
@@ -56,21 +64,13 @@ import com.huanchengfly.tieba.post.utils.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 // Miuix Text defaults to the Miuix main style; aliased to coexist with the material3 Text
 // used inside the TopAppBarPaged title slot (which relies on the bar-provided title style).
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Contacts
-import top.yukonga.miuix.kmp.icon.extended.Favorites
-import top.yukonga.miuix.kmp.icon.extended.Help
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.extended.Recent
-import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.huanchengfly.tieba.post.ui.common.currentAppNavigator
 
 private val UserPageHorizontalPadding = 16.dp
 
@@ -247,7 +247,8 @@ private fun LoginTipCard(
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
         MenuRow(
-            icon = MiuixIcons.Contacts,
+            icon = SettingsTileIcons.Account,
+            iconColor = SettingsIconColors.Blue,
             text = stringResource(id = R.string.tip_login),
             onClick = onClick,
         )
@@ -257,6 +258,7 @@ private fun LoginTipCard(
 @Composable
 private fun MenuRow(
     icon: ImageVector,
+    iconColor: Color,
     text: String,
     enabled: Boolean = true,
     onClick: () -> Unit,
@@ -264,11 +266,11 @@ private fun MenuRow(
     ArrowPreference(
         title = text,
         startAction = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.onBackground,
+            SettingsIconTile(
+                icon = icon,
+                color = iconColor,
                 modifier = Modifier.padding(end = UserMenuIconEndPadding),
+                enabled = enabled,
             )
         },
         onClick = onClick,
@@ -278,7 +280,7 @@ private fun MenuRow(
 
 @Composable
 fun UserPage(viewModel: UserViewModel = viewModel()) {
-    val navigator = LocalNavController.current
+    val navigator = currentAppNavigator
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val windowSizeClass = LocalWindowAdaptiveInfo.current.windowSizeClass
     val isWindowHeightExpanded = windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_EXPANDED_LOWER_BOUND)
@@ -294,18 +296,30 @@ fun UserPage(viewModel: UserViewModel = viewModel()) {
         topBar = {
             TopAppBarPaged(
                 modifier = Modifier,
-                title = { Text(text = stringResource(R.string.my_page_title)) },
+                // 收起态的玻璃胶囊就是导航本体，居中标题会与它叠在一条线上，随胶囊展开淡出。
+                title = {
+                    val hideTitle = LocalMainTopBarTitleHidden.current
+                    MiuixText(
+                        text = stringResource(R.string.my_page_title),
+                        modifier = Modifier.graphicsLayer {
+                            alpha = if (hideTitle) 0f else 1f
+                        },
+                    )
+                },
                 titleHorizontalAlignment = Alignment.CenterHorizontally,
+                // 官方 isContentScrolled 语义：竖排滚动容器的偏移量作为 band 淡入信号
+                canScrollBackward = { scrollState.value > 0 },
                 // Counterweight matching the end action (40 dp button + 4 dp end padding) so the
                 // centered title stays on the true screen center like the reference design.
                 navigationIcon = { Spacer(modifier = Modifier.width(44.dp)) },
                 actions = {
-                    IconButton(
-                        onClick = { navigator.navigateDebounced(SettingsDestination.Settings) },
-                        modifier = Modifier.padding(end = 4.dp),
+                    GlassTopBarScrollIcon(
+                        onClick = { navigator.navigateDebounced(com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.Settings) },
+                        isContentScrolled = LocalTopBarScrolled.current,
+                        backdrop = LocalLiquidGlassBackdrop.current,
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Settings,
+                            imageVector = AppIcons.SettingsOutline,
                             contentDescription = stringResource(R.string.title_settings),
                             tint = MiuixTheme.colorScheme.onSurface,
                         )
@@ -336,7 +350,7 @@ fun UserPage(viewModel: UserViewModel = viewModel()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .onCase(!isWindowHeightExpanded) { verticalScroll(scrollState) }
+                        .onCase(!isWindowHeightExpanded) { Modifier.overScrollVertical().verticalScroll(scrollState) }
                         .padding(contentPaddings)
                         .padding(horizontal = UserPageHorizontalPadding)
                 ) {
@@ -382,18 +396,21 @@ fun UserPage(viewModel: UserViewModel = viewModel()) {
                     SmallTitle(text = stringResource(R.string.my_section_content))
                     Card(modifier = Modifier.fillMaxWidth()) {
                         MenuRow(
-                            icon = MiuixIcons.Favorites,
+                            icon = SettingsTileIcons.Favorite,
+                            iconColor = SettingsIconColors.Red,
                             text = stringResource(id = R.string.title_my_collect),
                             enabled = account != null,
                             onClick = { navigator.navigateDebounced(Destination.ThreadStore) },
                         )
                         MenuRow(
-                            icon = MiuixIcons.Recent,
+                            icon = SettingsTileIcons.History,
+                            iconColor = SettingsIconColors.Blue,
                             text = stringResource(id = R.string.title_history),
                             onClick = { navigator.navigateDebounced(Destination.History) },
                         )
                         MenuRow(
-                            icon = MiuixIcons.Help,
+                            icon = SettingsTileIcons.Service,
+                            iconColor = SettingsIconColors.Orange,
                             text = stringResource(id = R.string.my_info_service_center),
                             enabled = account != null,
                             onClick = {
@@ -405,30 +422,33 @@ fun UserPage(viewModel: UserViewModel = viewModel()) {
                             },
                         )
                         MenuRow(
-                            icon = MiuixIcons.Ok,
+                            icon = SettingsTileIcons.OkSign,
+                            iconColor = SettingsIconColors.Green,
                             text = stringResource(id = R.string.title_oksign),
                             enabled = account != null,
-                            onClick = { navigator.navigateDebounced(SettingsDestination.OKSign) },
+                            onClick = { navigator.navigateDebounced(com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.OKSign) },
                         )
                     }
 
                     SmallTitle(text = stringResource(R.string.my_section_other))
                     Card(modifier = Modifier.fillMaxWidth()) {
                         MenuRow(
-                            icon = MiuixIcons.Contacts,
+                            icon = SettingsTileIcons.Account,
+                            iconColor = SettingsIconColors.Blue,
                             text = stringResource(id = R.string.title_account_manage),
                             onClick = {
                                 if (account != null) {
-                                    navigator.navigateDebounced(SettingsDestination.AccountManage)
+                                    navigator.navigateDebounced(com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.AccountManage)
                                 } else {
                                     navigator.navigateDebounced(Destination.Login)
                                 }
                             },
                         )
                         MenuRow(
-                            icon = MiuixIcons.Info,
+                            icon = SettingsTileIcons.About,
+                            iconColor = SettingsIconColors.Blue,
                             text = stringResource(id = R.string.my_info_about),
-                            onClick = { navigator.navigateDebounced(SettingsDestination.About) },
+                            onClick = { navigator.navigateDebounced(com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.About) },
                         )
                     }
 

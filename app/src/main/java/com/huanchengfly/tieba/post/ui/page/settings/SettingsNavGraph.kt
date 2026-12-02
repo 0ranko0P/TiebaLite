@@ -1,143 +1,101 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import com.huanchengfly.tieba.post.navigateDebounced
 import com.huanchengfly.tieba.post.repository.user.SettingsRepository
+import com.huanchengfly.tieba.post.ui.common.AppNavigator
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.isWindowWidthCompact
 import com.huanchengfly.tieba.post.ui.page.settings.blocklist.ForumBlockListPage
 import com.huanchengfly.tieba.post.ui.page.settings.blocklist.KeywordBlockListPage
 import com.huanchengfly.tieba.post.ui.page.settings.blocklist.UserBlockListPage
+import com.huanchengfly.tieba.post.ui.page.settings.dislikedforums.DislikedForumsPage
 import com.huanchengfly.tieba.post.ui.page.settings.theme.AppFontPage
 import kotlinx.serialization.Serializable
+import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
+import com.huanchengfly.tieba.post.ui.page.Destination
 
-sealed interface SettingsDestination {
 
-    @Serializable
-    object Settings: SettingsDestination
-
-    @Serializable
-    object About: SettingsDestination
-
-    @Serializable
-    object AccountManage: SettingsDestination
-
-    @Serializable
-    object AppFont: SettingsDestination
-
-    @Serializable
-    object BlockSettings: SettingsDestination
-
-    @Serializable
-    object ForumBlockList: SettingsDestination
-
-    @Serializable
-    object KeywordBlockList: SettingsDestination
-
-    @Serializable
-    object UserBlockList: SettingsDestination
-
-    @Serializable
-    object UI: SettingsDestination
-
-    @Serializable
-    object Habit: SettingsDestination
-
-    @Serializable
-    object Privacy: SettingsDestination
-
-    @Serializable
-    object StickyHeader: SettingsDestination
-
-    @Serializable
-    object More: SettingsDestination
-
-    @Serializable
-    object OKSign: SettingsDestination
-
-    @Serializable
-    object WorkInfo: SettingsDestination
-
-    @Serializable
-    object LogViewer: SettingsDestination
-}
-
-fun NavGraphBuilder.settingsGraph(navController: NavController, settingsRepo: SettingsRepository) {
-    // 设置分区入口：宽屏（≥600.dp，横屏手机与平板）走两栏的 [TabletSettingsScreen]——左栏平铺入口、
-    // 右栏直接渲染内容，全程不做页面跳转；窄屏保持原来的列表逐页导航。
-    // 下面其它目的地仍然是窄屏路径的一部分，平板两栏页的右栏通过 `when (selected)` 直接渲染同样的页面。
-    composable<SettingsDestination.Settings> {
+/**
+ * Settings sub-graph as miuix-nav entries.
+ *
+ * Compact windows keep the list → page flow; wide windows render [TabletSettingsScreen], whose left
+ * column lists entries and whose right pane renders the same pages without navigating.
+ */
+fun NavEntryBuilder.settingsDestinations(appNavigator: AppNavigator, settingsRepo: SettingsRepository) {
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.Settings> {
         if (isWindowWidthCompact()) {
-            SettingsPage(navController)
+            SettingsPage(appNavigator)
         } else {
-            TabletSettingsScreen(navigator = navController, settingsRepo = settingsRepo)
+            TabletSettingsScreen(navigator = appNavigator, settingsRepo = settingsRepo)
         }
     }
 
-    composable<SettingsDestination.About> {
-        AboutPage(navController::navigateUp)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.About> {
+        AboutPage(onBack = { appNavigator.navigateUp() })
     }
 
-    composable<SettingsDestination.AccountManage> {
-        AccountManagePage(myLittleTailSettings = settingsRepo.myLittleTail, navController)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.AccountManage> {
+        AccountManagePage(myLittleTailSettings = settingsRepo.myLittleTail, appNavigator)
     }
 
-    composable<SettingsDestination.AppFont> {
-        AppFontPage(navController::navigateUp)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.AppFont> {
+        AppFontPage(onBack = { appNavigator.navigateUp() })
     }
 
-    composable<SettingsDestination.BlockSettings> {
-        BlockSettingsPage(settings = settingsRepo.blockSettings, navController)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.BlockSettings> {
+        BlockSettingsPage(settings = settingsRepo.blockSettings, appNavigator)
     }
 
-    composable<SettingsDestination.ForumBlockList> {
-        ForumBlockListPage(onBack = navController::navigateUp)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.DislikedForums> {
+        DislikedForumsPage(onBack = { appNavigator.navigateUp() })
     }
 
-    composable<SettingsDestination.KeywordBlockList> {
-        KeywordBlockListPage(onBack = navController::navigateUp)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.ForumBlockList> {
+        ForumBlockListPage(onBack = { appNavigator.navigateUp() })
     }
 
-    composable<SettingsDestination.UserBlockList> {
-        UserBlockListPage(onBack = navController::navigateUp)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.KeywordBlockList> {
+        KeywordBlockListPage(onBack = { appNavigator.navigateUp() })
     }
 
-    composable<SettingsDestination.UI> {
-        UISettingsPage(settings = settingsRepo.uiSettings, navController)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.UserBlockList> {
+        UserBlockListPage(onBack = { appNavigator.navigateUp() })
     }
 
-    composable<SettingsDestination.Habit> {
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.UI> {
+        UISettingsPage(settings = settingsRepo.uiSettings, appNavigator)
+    }
+
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.Habit> {
         HabitSettingsPage(
             habitSettings = settingsRepo.habitSettings,
             onStickyHeaderClicked = {
-                navController.navigateDebounced(SettingsDestination.StickyHeader)
+                appNavigator.navigateDebounced(com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.StickyHeader)
             },
-            onBack = navController::navigateUp
+            onBack = { appNavigator.navigateUp() },
         )
     }
 
-    composable<SettingsDestination.Privacy> {
-        PrivacySettingsPage(settingsRepo.privacySettings, onBack = navController::navigateUp)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.Privacy> {
+        PrivacySettingsPage(settingsRepo.privacySettings, onBack = { appNavigator.navigateUp() })
     }
 
-    composable<SettingsDestination.StickyHeader> {
-        StickyHeaderSettingsPage(settingsRepo.habitSettings, onBack = navController::navigateUp)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.StickyHeader> {
+        StickyHeaderSettingsPage(settingsRepo.habitSettings, onBack = { appNavigator.navigateUp() })
     }
 
-    composable<SettingsDestination.More> {
-        MoreSettingsPage(navController)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.More> {
+        MoreSettingsPage(appNavigator)
     }
 
-    composable<SettingsDestination.OKSign> {
-        OKSignSettingsPage(settings = settingsRepo.signConfig, onBack = navController::navigateUp)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.OKSign> {
+        OKSignSettingsPage(settings = settingsRepo.signConfig, onBack = { appNavigator.navigateUp() })
     }
 
-    composable<SettingsDestination.WorkInfo> {
-        WorkInfoPage(onBack = navController::navigateUp)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.WorkInfo> {
+        WorkInfoPage(onBack = { appNavigator.navigateUp() })
     }
 
-    composable<SettingsDestination.LogViewer> {
-        LogViewerPage(onBack = navController::navigateUp)
+    entry<com.huanchengfly.tieba.post.ui.page.Destination.SettingsPage.LogViewer> {
+        LogViewerPage(onBack = { appNavigator.navigateUp() })
     }
 }

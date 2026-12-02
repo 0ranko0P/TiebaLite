@@ -33,6 +33,9 @@ room {
 
 android {
     compileSdk = libs.versions.compileSdk.get().toInt()
+    // Miuix 0.9.5 artifacts are built against API 37.2 (AGP minor SDK level); the 37.2
+    // platform is required or :check*AarMetadata rejects the AARs.
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.Jeaceny.tieba.post"
@@ -105,8 +108,10 @@ android {
     }
 
     compileOptions {
-        targetCompatibility = JavaVersion.VERSION_17
-        sourceCompatibility = JavaVersion.VERSION_17
+        // miuix-nav ships JVM 21 bytecode and its entry<T>() DSL is inline, so the app must
+        // compile to the same target to inline it (see docs/miuix-nav-migration.md §5.10).
+        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_21
     }
 
     packaging {
@@ -216,9 +221,18 @@ tasks.matching { it.name == "packageRelease" }.configureEach {
     }
 }
 
+// Toolchain so the JVM 21 target resolves on any build JDK (Gradle provisions/finds a 21 JDK);
+// without it the daemon JDK must already be 21.
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    }
+}
+
 kotlin {
+    jvmToolchain(21)
     compilerOptions {
-        jvmTarget = JvmTarget.JVM_17
+        jvmTarget = JvmTarget.JVM_21
         freeCompilerArgs.addAll(
             "-Xcontext-parameters",
             "-opt-in=kotlin.RequiresOptIn",
@@ -249,6 +263,10 @@ dependencies {
     //Local Files
 //    implementation fileTree(include: ["*.jar"], dir: "libs")
 
+    // ITGSA SharedView Kit（一镜到底）：实现由 ROM 侧提供，仅能力机型激活；
+    // 其余设备由调用处按 isViewAnimationSupported() 回退到 Compose 共享元素路径。
+    implementation(files("libs/sharedview-kit-1.0.0.5.aar"))
+
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
     androidTestImplementation(composeBom)
@@ -273,7 +291,6 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
     ksp(libs.androidx.hilt.compiler)
-    implementation(libs.androidx.navigation.compose)
 
     // Compose Accompanist
     implementation(libs.accompanist.drawablepainter)
@@ -297,12 +314,18 @@ dependencies {
     // Miuix (HyperOS design language); calls are funneled through ui/miuix adapter layer
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)
-    implementation(libs.miuix.icons)
+    // 内置可变符号图标库（MiuixIcons.Symbol）；调用统一经 ui/miuix/AppIcons 适配层
+    implementation(libs.miuix.icons.symbol)
     // Progressive blur top bars; library minSdk is 33, usage is gated by
     // isRuntimeShaderSupported() so API 24-32 devices fall back to an opaque bar
     implementation(libs.miuix.blur)
+    // 0.9.5 新增材质模块：RuntimeShader 抽象/EdgeStroke/GlassMaterial 从 blur 拆出到这里
+    implementation(libs.miuix.material)
+    // OS4 玻璃组件（minSdk 33，manifest override + 调用处 API 门控，低版本走自研兜底）
+    implementation(libs.miuix.glass)
     // Continuous corners for every rounded surface in the app (cards, chips, thumbs, bars).
     implementation(libs.miuix.squircle)
+    implementation(libs.miuix.nav)
     // Kyant0 AndroidLiquidGlass backdrop: liquid-glass bottom bar with rememberCombinedBackdrop
     // multi-layer capture (page + accent icon copy). AGSL-based; gated by
     // isRuntimeShaderSupported() so API 24-32 devices fall back to the flat bar.

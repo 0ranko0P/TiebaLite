@@ -106,6 +106,10 @@ class NewMessageWorker @AssistedInject constructor(
                 val title = context.getString(R.string.tips_message_reply, newMsgCount)
                 updateNotification(title, id = ID_REPLY, CHANNEL_REPLY, intent)
             }
+
+            // 赞与私信不通过该 Worker 发送系统通知。
+            NotificationsType.AgreeMe,
+            NotificationsType.Chat -> Unit
         }
     }
 

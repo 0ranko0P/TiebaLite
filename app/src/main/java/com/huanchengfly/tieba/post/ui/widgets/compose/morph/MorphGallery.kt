@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.morph
 
+import com.huanchengfly.tieba.post.ui.miuix.AppIcons
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -32,12 +33,13 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -75,6 +77,8 @@ import coil3.memory.MemoryCache
 import com.huanchengfly.tieba.post.ui.page.photoview.ImageSizeProbe
 import com.huanchengfly.tieba.post.ui.page.photoview.MaxAutoDownloadBytes
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewItem
+import com.huanchengfly.tieba.post.ui.page.photoview.window.FullColorWindow
+import com.huanchengfly.tieba.post.ui.page.photoview.window.showsHdr
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.TiebaLog
 import kotlin.math.max
@@ -82,9 +86,6 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Share
 
 /**
  * 大图 morph 形变浮层（整段移植自 Matter 的 ImageMorphOverlay）：
@@ -106,6 +107,7 @@ fun MorphGallery(
     onPageShown: (Int) -> Unit = {},
     onShare: (PhotoViewItem) -> Unit = {},
     onSave: (url: String) -> Unit = {},
+    onEdit: (PhotoViewItem) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -529,7 +531,7 @@ fun MorphGallery(
                         .background(Color.Black.copy(alpha = 0.5f))
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Back,
+                        imageVector = AppIcons.Back,
                         contentDescription = null,
                         tint = Color.White
                     )
@@ -557,8 +559,45 @@ fun MorphGallery(
                         .background(Color.Black.copy(alpha = 0.5f))
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Share,
+                        imageVector = AppIcons.Share,
                         contentDescription = null,
+                        tint = Color.White
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                IconButton(
+                    onClick = { onSave(currentTargetUrl) },
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.5f))
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Save,
+                        contentDescription = "保存图片",
+                        tint = Color.White
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                IconButton(
+                    onClick = {
+                        val item = currentItem ?: PhotoViewItem(
+                            picId = currentOriginalUrl,
+                            originUrl = currentTargetUrl,
+                            overallIndex = pagerState.currentPage + 1,
+                        )
+                        onEdit(item)
+                    },
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.5f))
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Edit,
+                        contentDescription = "编辑图片",
                         tint = Color.White
                     )
                 }
@@ -572,7 +611,7 @@ fun MorphGallery(
                         Text(
                             text = "${pagerState.currentPage + 1} / ${urls.size}",
                             color = Color.White,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MiuixTheme.textStyles.body2,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                         )
                     }
@@ -580,7 +619,7 @@ fun MorphGallery(
             }
         }
 
-        // 底部操作栏：查看原图 / 保存
+        // 底部操作栏：只保留查看原图；保存与编辑在顶部右侧。
         if (showUi) {
             Column(
                 modifier = Modifier
@@ -606,11 +645,6 @@ fun MorphGallery(
                         onClick = { forceOriginalUrls = forceOriginalUrls + currentOriginalUrl }
                     )
                 }
-                MorphActionButton(
-                    text = "保存",
-                    filled = false,
-                    onClick = { onSave(currentTargetUrl) }
-                )
             }
         }
     }
@@ -642,6 +676,10 @@ private fun MorphZoomablePage(
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     var imageRatio by remember(url) { mutableFloatStateOf(ImageRatioCache.get(url) ?: 0f) }
     var isLoading by remember { mutableStateOf(true) }
+
+    // 正在显示的这一张带不带 HDR 增益图：带就把窗口切进 HDR 模式，换页或收起时自动退回
+    var showingHdr by remember(url) { mutableStateOf(false) }
+    FullColorWindow(hdr = showingHdr)
 
     LaunchedEffect(scaleAnim.value, offsetXAnim.value, offsetYAnim.value, isCurrentPage) {
         if (isCurrentPage) {
@@ -940,6 +978,7 @@ private fun MorphZoomablePage(
                     if (state is AsyncImagePainter.State.Success) {
                         val w = state.result.image.width
                         val h = state.result.image.height
+                        showingHdr = (state.result.image as? coil3.BitmapImage)?.bitmap?.showsHdr() == true
                         if (w > 0 && h > 0) {
                             val ratio = w.toFloat() / h.toFloat()
                             imageRatio = ratio
@@ -964,8 +1003,11 @@ private fun MorphZoomablePage(
 
         if (isLoading) {
             CircularProgressIndicator(
-                color = Color.White.copy(alpha = 0.8f),
-                modifier = Modifier.size(36.dp)
+                colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                    foregroundColor = Color.White.copy(alpha = 0.8f),
+                    backgroundColor = Color.Transparent,
+                ),
+                modifier = Modifier.size(36.dp),
             )
         }
     }
@@ -988,7 +1030,7 @@ private fun MorphActionButton(
         Text(
             text = text,
             color = if (filled) Color.Black else Color.White,
-            style = MaterialTheme.typography.bodyMedium
+            style = MiuixTheme.textStyles.body2
         )
     }
 }
