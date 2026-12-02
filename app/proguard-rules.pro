@@ -80,10 +80,6 @@
 
 -keepclassmembers class com.huanchengfly.tieba.post.core.network.model.** { *; }
 
--keep class * implements com.google.gson.JsonDeserializer {
-    *;
-}
-
 # uCrop
 -dontwarn com.yalantis.ucrop**
 -keep class com.yalantis.ucrop** { *; }
@@ -125,14 +121,3 @@
 
 # @Serializable and @Polymorphic are used at runtime for polymorphic serialization.
 -keepattributes RuntimeVisibleAnnotations,AnnotationDefault
-
--keep,allowobfuscation,allowshrinking class com.huanchengfly.tieba.post.core.network.retrofit.ApiResult
--keep,allowobfuscation,allowshrinking class * extends com.huanchengfly.tieba.post.core.network.retrofit.ApiResult
-
-# Retain generic signatures of TypeToken and its subclasses with R8 version 3.0 and higher.
--keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
--keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
-
--keepclassmembers,allowobfuscation class * {
- @com.google.gson.annotations.SerializedName <fields>;
-}

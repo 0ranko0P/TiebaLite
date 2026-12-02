@@ -11,7 +11,6 @@ import coil3.imageLoader
 import coil3.network.HttpException
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
-import com.google.gson.annotations.SerializedName
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.arch.ControlledRunner
 import com.huanchengfly.tieba.post.core.common.ktx.deleteQuietly
@@ -27,6 +26,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.Collections
@@ -37,10 +38,11 @@ data class Emoticon(
     val name: String
 )
 
+@Serializable
 private data class EmoticonCache(
-    @SerializedName("ids")
+    @SerialName("ids")
     val ids: Set<String> = emptySet(),
-    @SerializedName("mapping")
+    @SerialName("mapping")
     val mapping: Map<String, String> = emptyMap()
 )
 

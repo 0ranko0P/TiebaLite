@@ -27,7 +27,6 @@ android {
 dependencies {
     api(project(":core:common"))
     api(libs.wire.runtime)
-    api(libs.google.gson)
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.squareup.okhttp3)

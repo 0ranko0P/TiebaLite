@@ -1,10 +1,10 @@
 package com.huanchengfly.tieba.post.repository.source
 
+import com.huanchengfly.tieba.post.core.common.ktx.fromJson
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.database.TbLiteDatabase
 import com.huanchengfly.tieba.post.core.database.model.Account
 import com.huanchengfly.tieba.post.core.network.model.GetForumListBean
-import com.huanchengfly.tieba.post.utils.GsonUtil
 import kotlinx.coroutines.runBlocking
 
 object TestData {
@@ -27,7 +27,7 @@ object TestData {
 
     // 黑莓吧, 蓝莓吧, 蔓越莓吧, 草莓吧, 树莓吧
     val DummyGetForumListBean: GetForumListBean by lazy {
-        GsonUtil.getGson().fromJson(GET_FORUM_LIST_BEAN_JSON, GetForumListBean::class.java)
+        GET_FORUM_LIST_BEAN_JSON.fromJson()
     }
 
     private const val GET_FORUM_LIST_BEAN_JSON: String = """
