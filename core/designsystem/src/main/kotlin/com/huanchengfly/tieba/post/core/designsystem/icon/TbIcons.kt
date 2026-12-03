@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.core.designsystem.icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.Search
 
 object TbIcons {
     val Autoplay = Icons.Rounded.Autoplay
@@ -18,4 +19,5 @@ object TbIcons {
     val PartnerHeart = Icons.Rounded.PartnerHeart
     val PersonHeart = Icons.Rounded.PersonHeart
     val RegularExpression = Icons.Rounded.RegularExpression
+    val Search = Icons.Rounded.Search
 }

@@ -1,10 +1,7 @@
 package com.huanchengfly.tieba.post.core.database
 
-import android.content.Context
 import androidx.room.AutoMigration
 import androidx.room.Database
-import androidx.room.ExperimentalRoomApi
-import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.huanchengfly.tieba.post.core.database.dao.AccountDao
 import com.huanchengfly.tieba.post.core.database.dao.BlockDao
@@ -30,7 +27,6 @@ import com.huanchengfly.tieba.post.core.database.model.ThreadHistory
 import com.huanchengfly.tieba.post.core.database.model.Timestamp
 import com.huanchengfly.tieba.post.core.database.model.TopForum
 import com.huanchengfly.tieba.post.core.database.model.UserProfile
-import java.util.concurrent.TimeUnit
 
 @Database(
     entities = [

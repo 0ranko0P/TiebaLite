@@ -20,16 +20,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
-    @ApplicationContext val context: Context,
-    @Dispatcher(Default) val dispatcher: CoroutineDispatcher,
+    @param:ApplicationContext val context: Context,
+    @param:Dispatcher(Default) val dispatcher: CoroutineDispatcher,
     private val historyRepo: HistoryRepository
 ) : ViewModel() {
 
@@ -48,6 +53,19 @@ class HistoryViewModel @Inject constructor(
         .flowOn(dispatcher)
         .cachedIn(viewModelScope)
 
+    private val _queryString: MutableStateFlow<String> = MutableStateFlow("")
+    val queryString: StateFlow<String> = _queryString.asStateFlow()
+
+    private val queryFlow: Flow<String> = _queryString
+        .debounce(300.milliseconds)
+        .distinctUntilChanged()
+
+    val queryForum: Flow<PagingData<HistoryUiModel>> = buildQueryFlow(historyRepo::searchForum)
+
+    val queryThread: Flow<PagingData<HistoryUiModel>> = buildQueryFlow(historyRepo::searchThread)
+
+    val queryUser: Flow<PagingData<HistoryUiModel>> = buildQueryFlow(historyRepo::searchUser)
+
     private val _updating: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val updating: StateFlow<Boolean> = _updating.asStateFlow()
 
@@ -61,12 +79,12 @@ class HistoryViewModel @Inject constructor(
         }
     }
 
-    fun onDelete(history: History) = update {
-        historyRepo.deleteHistory(history)
-    }
-
     fun onDelete(historyList: List<History>) = update {
-        historyRepo.deleteHistory(historyList)
+        if (historyList.size > 1) {
+            historyRepo.deleteHistory(historyList)
+        } else {
+            historyRepo.deleteHistory(historyList.first())
+        }
     }
 
     /**
@@ -75,6 +93,24 @@ class HistoryViewModel @Inject constructor(
     fun onDeleteAll() = update {
         historyRepo.deleteAll()
     }
+
+    fun onQueryChange(query: String) {
+        _queryString.value = query
+    }
+
+    private fun <T: History> buildQueryFlow(
+        transform: (value: String) -> Flow<PagingData<T>>
+    ): Flow<PagingData<HistoryUiModel>> = queryFlow
+        .flatMapLatest {
+            if (it.isNotEmpty() && it.isNotBlank()) {
+                transform(it)
+            } else {
+                flowOf(PagingData.empty())
+            }
+        }
+        .mapUiModel()
+        .flowOn(dispatcher)
+        .cachedIn(viewModelScope)
 
     /**
      * Map history entity to UI Model with formatted time separators.

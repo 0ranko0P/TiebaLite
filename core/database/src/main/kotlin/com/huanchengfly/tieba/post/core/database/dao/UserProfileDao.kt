@@ -54,6 +54,14 @@ interface UserProfileDao {
     @Query("SELECT * FROM user ORDER BY last_visit DESC")
     fun pagingSourceSorted(): PagingSource<Int, UserProfile>
 
+    @Query("""
+        SELECT * FROM user
+        WHERE name  LIKE '%' || :keyword || '%' ESCAPE '\'
+           OR nickname LIKE '%' || :keyword || '%' ESCAPE '\'
+        ORDER BY last_visit DESC
+    """)
+    fun pagingSourceSearch(keyword: String): PagingSource<Int, UserProfile>
+
     /**
      * Select all user profile from the user table.
      */

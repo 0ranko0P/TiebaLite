@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
@@ -25,20 +26,29 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.sharp.Close
+import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemElevation
 import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarState
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -47,7 +57,6 @@ import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateSet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,26 +68,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEachIndexed
+import androidx.compose.ui.util.fastForEach
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import androidx.paging.PagingData
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.isScrolling
 import com.huanchengfly.tieba.post.core.database.model.ForumHistory
 import com.huanchengfly.tieba.post.core.database.model.History
 import com.huanchengfly.tieba.post.core.database.model.ThreadHistory
+import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.ui.ProvideContentColorTextStyle
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.core.ui.animation.animateEnterExit
 import com.huanchengfly.tieba.post.core.ui.animation.localSharedBounds
+import com.huanchengfly.tieba.post.core.ui.component.ActionItem
 import com.huanchengfly.tieba.post.core.ui.component.DeleteIconButton
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
@@ -94,6 +109,7 @@ import com.huanchengfly.tieba.post.ui.page.user.sharedUsername
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultBackToTopFAB
 import com.huanchengfly.tieba.post.ui.widgets.compose.ExtendedFabHeight
 import com.huanchengfly.tieba.post.ui.widgets.compose.FancyAnimatedIndicatorWithModifier
@@ -106,6 +122,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedListIt
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberPagerListStates
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /**
@@ -114,6 +131,13 @@ import kotlinx.coroutines.launch
  * else -> [androidx.paging.compose.PagingPlaceholderContentType]
  * */
 private const val HistoryItemContentType = "history"
+
+private val SearchBarState.isSearching
+    get() = this.targetValue == SearchBarValue.Expanded
+
+private enum class HistoryType {
+    THREAD, FORUM, USER;
+}
 
 @Composable
 fun HistoryPage(
@@ -126,14 +150,6 @@ fun HistoryPage(
     val snackbarHostState = rememberSnackbarHostState()
     val sharedTransitionScope = LocalSharedTransitionScope.current
     val scaffoldContentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp + ExtendedFabHeight)
-
-    val tabs = remember {
-        listOf(
-            R.string.title_history_thread,
-            R.string.title_history_forum,
-            R.string.title_history_user,
-        )
-    }
 
     val onHistoryClicked: (History) -> Unit = {
         val navKey = when(it) {
@@ -161,6 +177,7 @@ fun HistoryPage(
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val isUpdating by viewModel.updating.collectAsStateWithLifecycle()
+    val searchBarState = rememberContainedSearchBarState()
 
     val selectedItems = remember { mutableStateSetOf<History>() }
     var selectMode by remember { mutableStateOf(false) }
@@ -169,8 +186,8 @@ fun HistoryPage(
         selectedItems.clear()
     }
 
-    val listStates = rememberPagerListStates(tabs.size)
-    val pagerState = rememberPagerState { tabs.size }
+    val listStates = rememberPagerListStates(HistoryType.entries.size)
+    val pagerState = rememberPagerState { listStates.size }
 
     MyScaffold(
         topBar = {
@@ -178,7 +195,31 @@ fun HistoryPage(
                 modifier = Modifier.withNonNull(sharedTransitionScope) {
                     Modifier.animateEnterExit(LocalNavAnimatedContentScope.current)
                 },
-                title = { Text(text = stringResource(R.string.title_history)) },
+                title = {
+                    Text(text = stringResource(R.string.title_history))
+                    val queryString by viewModel.queryString.collectAsStateWithLifecycle()
+                    if (searchBarState.isSearching) {
+                        CompositionLocalProvider(
+                            LocalSharedTransitionScope provides null,
+                            LocalTextStyle provides MaterialTheme.typography.titleMedium,
+                        ) {
+                            SearchDialog(
+                                state = searchBarState,
+                                currentPage = pagerState.currentPage,
+                                query = { queryString },
+                                onQueryChange = viewModel::onQueryChange,
+                                onHistoryClicked = onHistoryClicked,
+                                pagingDataProvider = {
+                                    when (it) {
+                                        HistoryType.THREAD -> viewModel.queryThread
+                                        HistoryType.FORUM -> viewModel.queryForum
+                                        HistoryType.USER -> viewModel.queryUser
+                                    }
+                                }
+                            )
+                        }
+                    }
+                },
                 navigationIcon = {
                     if (LocalBackButtonState.current && sharedTransitionScope?.isTransitionActive != true) {
                         BackNavigationIcon(onBackPressed = onBack)
@@ -188,6 +229,16 @@ fun HistoryPage(
                 },
                 actions = {
                     val deleteVisible by remember { derivedStateOf { isUpdating || selectMode } }
+                    if (!deleteVisible) {
+                        ActionItem(
+                            icon = TbIcons.Search,
+                            contentDescription = R.string.title_search,
+                        ) {
+                            coroutineScope.launch {
+                                searchBarState.animateToExpanded()
+                            }
+                        }
+                    }
                     FadedVisibility(visible = deleteVisible) {
                         DeleteIconButton(deleting = isUpdating, enabled = selectedItems.isNotEmpty()) {
                             selectMode = false
@@ -218,26 +269,12 @@ fun HistoryPage(
                 },
                 content = {
                     AnimatedVisibility(visible = !selectMode) {
-                        PrimaryTabRow(
-                            selectedTabIndex = pagerState.currentPage,
-                            indicator = {
-                                FancyAnimatedIndicatorWithModifier(pagerState.currentPage)
-                            },
-                            containerColor = Color.Transparent,
-                        ) {
-                            tabs.fastForEachIndexed { i, title ->
-                                Tab(
-                                    text = {
-                                        Text(text = stringResource(id = title), letterSpacing = 0.75.sp)
-                                    },
-                                    selected = pagerState.currentPage == i,
-                                    onClick = {
-                                        coroutineScope.launch { pagerState.animateScrollToPage(i) }
-                                    },
-                                    unselectedContentColor = MaterialTheme.colorScheme.onSurface
-                                )
+                        HistoryTabRow(
+                            selected = HistoryType.entries[pagerState.currentPage],
+                            onTabChanged = {
+                                coroutineScope.launch { pagerState.animateScrollToPage(it.ordinal) }
                             }
-                        }
+                        )
                     }
                 },
             )
@@ -265,14 +302,12 @@ fun HistoryPage(
             key = { it },
             userScrollEnabled = !selectMode
         ) { index ->
-            val pagingData = when (tabs[index]) {
-                R.string.title_history_thread -> viewModel.threadHistory
+            val pagingData = when (HistoryType.entries[index]) {
+                HistoryType.THREAD -> viewModel.threadHistory
 
-                R.string.title_history_forum -> viewModel.forumHistory
+                HistoryType.FORUM -> viewModel.forumHistory
 
-                R.string.title_history_user -> viewModel.userHistory
-
-                else -> throw RuntimeException()
+                HistoryType.USER -> viewModel.userHistory
             }
 
             HistoryColumn(
@@ -296,6 +331,128 @@ fun HistoryPage(
             )
         }
     }
+}
+
+@Composable
+private fun HistoryTabRow(
+    modifier: Modifier = Modifier,
+    selected: HistoryType,
+    onTabChanged: (HistoryType) -> Unit
+) {
+    PrimaryTabRow(
+        modifier = modifier,
+        selectedTabIndex = selected.ordinal,
+        indicator = {
+            FancyAnimatedIndicatorWithModifier(selected.ordinal)
+        },
+        containerColor = Color.Transparent,
+    ) {
+        HistoryType.entries.fastForEach { type ->
+            Tab(
+                text = {
+                    Text(
+                        text = stringResource(when (type) {
+                            HistoryType.THREAD -> R.string.title_history_thread
+
+                            HistoryType.FORUM -> R.string.title_history_forum
+
+                            HistoryType.USER -> R.string.title_history_user
+                        }),
+                        letterSpacing = 0.75.sp
+                    )
+                },
+                selected = selected == type,
+                onClick = {
+                    onTabChanged(type)
+                },
+                unselectedContentColor = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchDialog(
+    modifier: Modifier = Modifier,
+    state: SearchBarState,
+    currentPage: Int,
+    query: () -> String,
+    onQueryChange: (String) -> Unit,
+    onHistoryClicked: (History) -> Unit,
+    pagingDataProvider: (HistoryType) -> Flow<PagingData<HistoryUiModel>>,
+) {
+    val pagerState = rememberPagerState(initialPage = currentPage) { HistoryType.entries.size }
+    val coroutineScope = rememberCoroutineScope()
+    val closeSearch: () -> Unit = {
+        onQueryChange("")
+        coroutineScope.launch {
+            state.snapTo(0f)
+        }
+    }
+    ExpandedFullScreenContainedSearchBar(
+        state = state,
+        modifier = modifier,
+        inputField = {
+            SearchBarDefaults.InputField(
+                query = query(),
+                onQueryChange = onQueryChange,
+                onSearch = {},
+                expanded = false,
+                onExpandedChange = {  },
+                placeholder = { Text(stringResource(R.string.title_search)) },
+                leadingIcon = {
+                    BackNavigationIcon(onBackPressed = closeSearch)
+                },
+                trailingIcon = {
+                    if (query().isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(
+                                imageVector = Icons.Sharp.Close,
+                                contentDescription = stringResource(R.string.button_clear)
+                            )
+                        }
+                    }
+                }
+            )
+        },
+    ) {
+        HistoryTabRow(
+            selected = HistoryType.entries[pagerState.currentPage],
+            onTabChanged = {
+                coroutineScope.launch { pagerState.animateScrollToPage(it.ordinal) }
+            }
+        )
+
+        Container(fluid = LocalBackButtonState.current) {
+            HorizontalPager(state = pagerState, key = { it }) { index ->
+                val currentType = HistoryType.entries[index]
+                val pagedItems = pagingDataProvider(currentType).collectAsLazyPagingItems()
+                if (pagedItems.itemCount == 0) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (query().isEmpty()) return@Box
+                        val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_empty_box))
+                        LottieAnimation(
+                            composition = composition,
+                            modifier = Modifier
+                                .width(280.dp)
+                                .aspectRatio(2f)
+                        )
+                    }
+                    return@HorizontalPager
+                }
+
+                HistoryColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    pagedItems = pagedItems,
+                    selectedItems = emptySet(),
+                    onClick = onHistoryClicked,
+                    onLongClick = {}
+                )
+            }
+        }
+    }
+
+    BackHandler(enabled = state.isSearching, onBack = closeSearch)
 }
 
 @Composable
@@ -470,7 +627,7 @@ private fun <T : HistoryUiModel> HistoryColumn(
     state: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues,
     pagedItems: LazyPagingItems<T>,
-    selectedItems: SnapshotStateSet<History>,
+    selectedItems: Set<History>,
     onClick: (History) -> Unit,
     onLongClick: (History) -> Unit,
 ) {

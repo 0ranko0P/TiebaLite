@@ -38,4 +38,11 @@ interface ForumHistoryDao {
      * */
     @Query("SELECT * FROM forum_history ORDER BY timestamp DESC")
     fun pagingSource(): PagingSource<Int, ForumHistory>
+
+    @Query("""
+        SELECT * FROM forum_history
+        WHERE name LIKE '%' || :forum || '%'
+        ORDER BY timestamp DESC
+    """)
+    fun pagingSourceSearch(forum: String): PagingSource<Int, ForumHistory>
 }

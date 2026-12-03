@@ -65,6 +65,30 @@ class HistoryRepository @Inject constructor(
         .flowOn(Dispatchers.Default)
     }
 
+    fun searchForum(query: String): Flow<PagingData<ForumHistory>> {
+        return Pager(
+            config = defaultConfig,
+            pagingSourceFactory = { forumHistoryDao.pagingSourceSearch(query) }
+        ).flow
+    }
+
+    fun searchThread(query: String): Flow<PagingData<ThreadHistory>> {
+        return Pager(
+            config = defaultConfig,
+            pagingSourceFactory = { threadHistoryDao.pagingSourceSearch(query) }
+        ).flow
+    }
+
+    fun searchUser(query: String): Flow<PagingData<UserHistory>> {
+        return Pager(
+            config = defaultConfig,
+            pagingSourceFactory = { userProfileDao.pagingSourceSearch(query) }
+        )
+        .flow
+        .map { it.map(transform = ::mapUiModel) }
+        .flowOn(Dispatchers.Default)
+    }
+
     suspend fun saveHistory(history: History) {
         withContext(NonCancellable) {
             when (history) {
