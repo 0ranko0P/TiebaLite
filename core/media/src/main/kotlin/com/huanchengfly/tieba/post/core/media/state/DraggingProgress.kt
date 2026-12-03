@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.core.media.state
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.util.packFloats
 import androidx.compose.ui.util.unpackFloat1
 import androidx.compose.ui.util.unpackFloat2
@@ -7,6 +8,7 @@ import java.util.Formatter
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
+@Immutable
 @JvmInline
 internal value class DraggingProgress(val value: Long) {
 

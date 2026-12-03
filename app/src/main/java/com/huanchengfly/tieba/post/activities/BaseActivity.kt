@@ -8,7 +8,6 @@ import androidx.appcompat.app.AppCompatActivity
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.App.Companion.INSTANCE
 import com.huanchengfly.tieba.post.core.data.di.settingRepository
-import com.huanchengfly.tieba.post.ui.widgets.VoicePlayerView
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 
@@ -19,11 +18,6 @@ abstract class BaseActivity : AppCompatActivity() {
         if (newBase != null) {
             overrideFontScaleOneShot(newBase)
         }
-    }
-
-    override fun onStop() {
-        super.onStop()
-        VoicePlayerView.Manager.release()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

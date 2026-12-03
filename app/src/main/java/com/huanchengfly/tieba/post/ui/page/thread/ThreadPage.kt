@@ -109,6 +109,7 @@ import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.designsystem.layout.NoWindowInsets
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
+import com.huanchengfly.tieba.post.core.media.state.LocalVoicePlaybackStateState
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.navigation.popUpNavigate
@@ -230,6 +231,7 @@ fun ThreadPage(
     val postId: Long = navKey.postId
     val extra: ThreadFrom? = navKey.from
     val animatedContentScope = LocalNavAnimatedContentScope.current
+    val voicePlaybackStateState = LocalVoicePlaybackStateState.current
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val snackbarHostState = rememberSnackbarHostState()
@@ -389,6 +391,7 @@ fun ThreadPage(
         onDispose {
             val lastVisiblePost = lazyListState.middleVisiblePost(state)
             viewModel.onSaveHistory(lastVisiblePost)
+            voicePlaybackStateState.stop()
         }
     }
 

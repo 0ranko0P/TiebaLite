@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.collection.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ fun rememberVideoPreviewState(playerPool: ExoPlayerPool): VideoPreviewState {
     return state
 }
 
+@Stable
 class VideoPreviewState(
     private val playerPool: ExoPlayerPool,
     private val coroutineScope: CoroutineScope,

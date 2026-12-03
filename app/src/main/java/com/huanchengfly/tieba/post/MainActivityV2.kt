@@ -53,6 +53,7 @@ import com.huanchengfly.tieba.post.core.designsystem.layout.LocalWindowAdaptiveI
 import com.huanchengfly.tieba.post.core.designsystem.theme.ExtendedColorScheme
 import com.huanchengfly.tieba.post.core.designsystem.theme.LocalExtendedColorScheme
 import com.huanchengfly.tieba.post.core.media.state.LocalVideoPreviewState
+import com.huanchengfly.tieba.post.core.media.state.LocalVoicePlaybackStateState
 import com.huanchengfly.tieba.post.core.media.state.rememberVideoPreviewState
 import com.huanchengfly.tieba.post.core.navigation.LocalNavigator
 import com.huanchengfly.tieba.post.core.navigation.Navigator
@@ -170,6 +171,7 @@ class MainActivityV2 : BaseComposeActivity() {
             LocalUISettings provides uiSettings,
             LocalPbInlineContentCache provides rememberPbInlineContentCache(),
             LocalVideoPreviewState provides videoPreviewState,
+            LocalVoicePlaybackStateState provides viewModel.voicePlaybackState,
         ) {
             MaterialExpressiveTheme(
                 colorScheme = uiState.themeColor.colorScheme,

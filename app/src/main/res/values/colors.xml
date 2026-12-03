@@ -17,7 +17,5 @@
     <color name="default_color_text_on_primary">#FFFFFFFF</color>
     <color name="default_color_text_secondary">#FF545967</color>
 
-    <color name="theme_color_card_light">#FFFFFFFF</color>
-
     <color name="colorSplashBg">#ffffff</color>
 </resources>

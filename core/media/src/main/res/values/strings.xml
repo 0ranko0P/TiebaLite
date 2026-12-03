@@ -22,6 +22,7 @@
     <string name="tip_permission_storage_save_pic">用于保存图片</string>
     <string name="tip_permission_storage_download">用于下载文件</string>
     <string name="title_content_scale">缩放</string>
+    <string name="title_save_audio">保存语音</string>
     <string name="toast_enable_pip_from_settings">已停用画中画。在设置中启用它可使用此功能</string>
     <string name="toast_no_permission_storage">未授予「存储空间」权限，无法保存下载内容</string>
     <string name="toast_photo_saved">图片保存在 %1$s</string>

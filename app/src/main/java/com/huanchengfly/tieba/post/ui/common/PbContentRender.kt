@@ -22,6 +22,7 @@ import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import com.huanchengfly.tieba.post.activities.VideoViewActivity
 import com.huanchengfly.tieba.post.core.data.model.PhotoViewData
+import com.huanchengfly.tieba.post.core.media.VoicePlayer
 import com.huanchengfly.tieba.post.core.media.state.LocalVideoPreviewState
 import com.huanchengfly.tieba.post.core.media.util.MediaCache.getBdMediaId
 import com.huanchengfly.tieba.post.core.navigation.LocalNavigator
@@ -33,7 +34,6 @@ import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedVideoShutter
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
 import com.huanchengfly.tieba.post.ui.widgets.compose.PbContentText
-import com.huanchengfly.tieba.post.ui.widgets.compose.VoicePlayer
 import com.huanchengfly.tieba.post.core.media.R as MediaUiR
 
 @Immutable
@@ -171,7 +171,7 @@ class VoiceContentRender(
         val voiceUrl = remember {
             "https://tiebac.baidu.com/c/p/voice?voice_md5=$voiceMd5&play_from=pb_voice_play"
         }
-        VoicePlayer(url = voiceUrl, duration = duration)
+        VoicePlayer(url = voiceUrl, duration = duration.toLong())
     }
 
     override fun toString(): String = PbContentRender.MEDIA_VOICE

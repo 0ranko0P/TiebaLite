@@ -175,7 +175,6 @@
     <string name="title_color_picker_primary">选择主题色</string>
     <string name="title_dialog_unfollow_forum">确定要取消关注%s吧吗？</string>
     <string name="title_dialog_unfollow_user">确定要取消关注%s吗？</string>
-    <string name="menu_save_audio">保存语音</string>
     <string name="title_hot_message_list">话题榜</string>
     <string name="title_settings_default_sort_type">吧默认排序方式</string>
     <string name="toast_load_failed">加载失败</string>

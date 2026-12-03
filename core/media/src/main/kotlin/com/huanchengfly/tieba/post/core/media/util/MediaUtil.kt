@@ -31,6 +31,14 @@ object MediaUtil {
         }
     }
 
+    fun getDurationMs(player: Player): Long {
+        return if (player.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)) {
+            player.duration
+        } else {
+            C.TIME_UNSET
+        }
+    }
+
     fun ExoPlayer.initialize(context: Context, mediaItem: MediaItem) {
         val factory = ProgressiveMediaSource.Factory(MediaCache.Factory(context))
         setMediaSource(factory.createMediaSource(mediaItem))

@@ -12,6 +12,7 @@ import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,7 +90,7 @@ internal fun PlayPauseButton(
  * compositions, produce and remember a new value.
  */
 @Composable
-private fun rememberPlayPauseButtonState(player: Player?): PlayPauseButtonState {
+internal fun rememberPlayPauseButtonState(player: Player?): PlayPauseButtonState {
     val playPauseButtonState = remember(player) { PlayPauseButtonState(player) }
     LaunchedEffect(player) { playPauseButtonState.observe() }
     return playPauseButtonState
@@ -105,7 +106,8 @@ private fun rememberPlayPauseButtonState(player: Player?): PlayPauseButtonState 
  * @property[playbackState] the current playback [State][Player.State] of the player.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
-private class PlayPauseButtonState(private val player: Player?) {
+@Stable
+internal class PlayPauseButtonState(private val player: Player?) {
     var isEnabled by mutableStateOf(false)
         private set
 

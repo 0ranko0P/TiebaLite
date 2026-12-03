@@ -18,6 +18,7 @@ import com.huanchengfly.tieba.post.core.data.model.settings.UISettings
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.database.model.Account
 import com.huanchengfly.tieba.post.core.designsystem.theme.ExtendedColorScheme
+import com.huanchengfly.tieba.post.core.media.state.VoicePlaybackState
 import com.huanchengfly.tieba.post.core.media.util.ExoPlayerPool
 import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
 import com.huanchengfly.tieba.post.repository.ForumRepository
@@ -91,8 +92,11 @@ class MainViewModel @Inject constructor(
     private val privacySettings: Settings<PrivacySettings> = settingsRepository.privacySettings
 
     private val _playerPool: Lazy<ExoPlayerPool> = lazy { ExoPlayerPool.defaultExoPlayerPool(context) }
-    val playerPool: ExoPlayerPool
-        get() = _playerPool.value
+    val playerPool: ExoPlayerPool by _playerPool
+
+    val voicePlaybackState: VoicePlaybackState by lazy {
+        VoicePlaybackState(context, viewModelScope)
+    }
 
     fun onCheckClipBoard() {
         viewModelScope.launch(dispatcher) {
