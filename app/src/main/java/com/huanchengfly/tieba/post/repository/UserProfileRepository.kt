@@ -192,8 +192,9 @@ class UserProfileRepository @Inject constructor(
         return networkDataSource.uploadPortrait(file)
     }
 
-    suspend fun getUserBlackInfo(uid: Long): PermissionList {
-        credentialProvider.requireTbs()
+    suspend fun getUserBlackInfo(uid: Long): PermissionList? {
+        if (uid == credentialProvider.requireUid()) return null
+
         val bean = networkDataSource.getUserBlackInfo(uid)
         return PermissionList(
             follow = bean.follow == 1,
