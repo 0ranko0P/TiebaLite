@@ -167,6 +167,7 @@ class ExploreRepository @Inject constructor(
         scope.launch {
             localDataSource.dislikePersonalized(threadId = thread.id)
         }
+        if (!credentialProvider.isLoggedIn()) return // 游客模式跳过提交
 
         val clickTimeMill = System.currentTimeMillis()
         val (forumId, _, _) = thread.simpleForum
