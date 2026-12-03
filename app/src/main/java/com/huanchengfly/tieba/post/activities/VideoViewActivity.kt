@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post.activities
 
-import android.Manifest
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -9,7 +8,6 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import androidx.activity.SystemBarStyle
@@ -43,6 +41,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.material3.text.rememberDefaultErrorMessageProvider
@@ -59,25 +58,27 @@ import com.huanchengfly.tieba.post.core.media.VideoPlayer
 import com.huanchengfly.tieba.post.core.media.retainVideoPlayer
 import com.huanchengfly.tieba.post.core.media.state.VideoPreviewState
 import com.huanchengfly.tieba.post.core.media.state.rememberPlayerGestureState
+import com.huanchengfly.tieba.post.core.media.util.DownloadUtil
+import com.huanchengfly.tieba.post.core.media.util.DownloadUtil.downloadManager
+import com.huanchengfly.tieba.post.core.media.util.DownloadUtil.queryDownloadUri
+import com.huanchengfly.tieba.post.core.media.util.DownloadUtil.queryStatus
 import com.huanchengfly.tieba.post.core.media.util.MediaCache.BD_VIDEO_HOST
 import com.huanchengfly.tieba.post.core.media.util.MediaCache.getBdMediaId
 import com.huanchengfly.tieba.post.core.media.util.MediaUtil
 import com.huanchengfly.tieba.post.core.media.util.MediaUtil.initialize
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.network.model.protos.VideoInfo
-import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils.askPermission
-import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils.onDenied
-import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils.onGranted
 import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
 import com.huanchengfly.tieba.post.core.ui.util.goToActivityDebounced
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
-import com.huanchengfly.tieba.post.utils.DownloadUtil
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
@@ -93,9 +94,10 @@ class VideoViewActivity: AppCompatActivity() {
                 intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) == downloadId
             ) {
                 lifecycleScope.launch {
-                    if (DownloadUtil.queryById(downloadId) == DownloadManager.STATUS_SUCCESSFUL) {
-                        val dest = DownloadUtil.DEFAULT_DOWNLOAD_DIR.toString()
-                        context.toastShort(R.string.toast_video_downloaded, dest)
+                    withContext(Dispatchers.IO) { downloadManager.queryDownloadUri(downloadId) }?.let {
+                        val outFile = File(it)
+                        val name = outFile.parentFile?.name + File.separator + outFile.name
+                        context.toastShort(R.string.toast_video_downloaded, name)
                     }
                 }
             }
@@ -212,9 +214,10 @@ class VideoViewActivity: AppCompatActivity() {
         VideoPreviewState.onPictureInPictureModeChanged(isInPictureInPictureMode)
     }
 
-    private fun enqueueDownload(videoUri: Uri) {
+    private fun onDownloadClicked() {
+        val videoUri = intent.data!!
         if (downloadId > 0) {
-            DownloadUtil.downloadManager.remove(downloadId)
+            downloadManager.remove(downloadId)
         }
         if (downloadBroadcastReceiver == null) {
             downloadBroadcastReceiver = DownloadBroadcastReceiver().also {
@@ -222,27 +225,18 @@ class VideoViewActivity: AppCompatActivity() {
                 ContextCompat.registerReceiver(this, it, filter, ContextCompat.RECEIVER_EXPORTED)
             }
         }
-        runCatching {
-            val destination = File(DownloadUtil.DEFAULT_DOWNLOAD_DIR, videoUri.bdFileName)
-            downloadId = DownloadUtil.downloadVideo(videoUri, destination)
-        }
-        .onFailure { e ->
-            toastShort(R.string.toast_exception, e.getErrorMessage())
-        }
-        .onSuccess { toastShort(R.string.toast_download_manager_enqueued) }
-    }
-
-    private fun onDownloadClicked() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            enqueueDownload(videoUri = intent.data!!)
-        } else {
-            val permission = arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            lifecycleScope.launch {
-                askPermission(R.string.tip_permission_storage_download, *permission)
-                    .onDenied {
-                        toastShort(R.string.toast_no_permission_download_video)
-                    }
-                    .onGranted { enqueueDownload(videoUri = intent.data!!) }
+        lifecycleScope.launch {
+            downloadId = try {
+                DownloadUtil.downloadBySystem(
+                    context = this@VideoViewActivity,
+                    fileType = DownloadUtil.FILE_TYPE_VIDEO,
+                    url = videoUri.toString(),
+                    fileName = videoUri.bdFileName,
+                    mimeType = MimeTypes.VIDEO_MP4
+                )
+            } catch (e: Throwable) {
+                toastShort(R.string.toast_exception, e.getErrorMessage())
+                -1
             }
         }
     }
@@ -332,25 +326,29 @@ class VideoViewActivity: AppCompatActivity() {
         private fun collectDownloadableStatusAsState(
             downloadId: Long,
             lifecycleOwner: LifecycleOwner = LocalLifecycleOwner.current
-        ): State<Boolean> = produceState(initialValue = false, downloadId, lifecycleOwner) {
-            if (downloadId < 0) {
-                value = true
-            } else {
-                val query = DownloadManager.Query().setFilterById(downloadId)
-                lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    while (true) {
-                        when(DownloadUtil.queryStatus(query)) {
-                            null,
-                            DownloadManager.STATUS_FAILED -> value = true
+        ): State<Boolean> {
+            val downloadManager = LocalContext.current.downloadManager
+            return produceState(initialValue = false, downloadId, lifecycleOwner) {
+                if (downloadId < 0) {
+                    value = true
+                } else {
+                    lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        withContext(Dispatchers.IO) {
+                            while (true) {
+                                when(downloadManager.queryStatus(downloadId)) {
+                                    null,
+                                    DownloadManager.STATUS_FAILED -> value = true
 
-                            DownloadManager.STATUS_SUCCESSFUL -> {
-                                value = false
-                                break
+                                    DownloadManager.STATUS_SUCCESSFUL -> {
+                                        value = false
+                                        break
+                                    }
+
+                                    else -> value = false
+                                }
+                                delay(duration = 2.seconds)
                             }
-
-                            else -> value = false
                         }
-                        delay(duration = 2.seconds)
                     }
                 }
             }

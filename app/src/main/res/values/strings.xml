@@ -111,7 +111,6 @@
     <string name="toast_no_permission_insert_photo">未授予「存储空间」权限，无法插入图片</string>
     <string name="tip_no_permission">权限未授予，部分功能可能无法使用</string>
     <string name="toast_no_permission_notification">未授予通知权限</string>
-    <string name="toast_no_permission_download_video">未授予「存储空间」权限，无法下载视频</string>
     <string name="text_ip_location">来自%s</string>
     <string name="tip_post_floor">第 %d 楼</string>
     <string name="my_info_service_center">服务中心</string>
@@ -193,8 +192,6 @@
     <string name="title_signing_progress">%1$s正在签到中 (%2$d/%3$d)</string>
     <string name="text_oksign_done">共签到 %1$d 个吧</string>
     <string name="summary_copy_bduss">请勿泄露，否则可能会导致您的账号被盗用</string>
-
-    <string name="tip_permission_storage_download">用于下载文件</string>
     <string name="tip_permission_phone">获取您的 IMEI 以用于请求百度 API</string>
     <string name="title_show_both_username_and_nickname">同时显示用户名和昵称</string>
     <string name="title_dialog_clip_board_tieba_url">是否要打开剪贴板中的链接</string>
@@ -539,7 +536,6 @@
     <string name="theme_tab_featured">精选</string>
     <string name="theme_tab_custom">定制</string>
     <string name="toast_connecting">连接中请稍候..</string>
-    <string name="toast_download_manager_enqueued">任务已提交至系统下载器, 请查看通知</string>
     <string name="toast_exception">出错了 %1$s</string>
     <string name="toast_bad_backup_rule">无效备份规则</string>
     <string name="toast_backup_done">备份完成</string>
@@ -547,7 +543,7 @@
     <string name="toast_block_rule_updated">本地屏蔽规则已更新</string>
     <string name="toast_preparing_share_pic">下载图片中…</string>
     <string name="toast_preview_image_too_large">无法预览超大图</string>
-    <string name="toast_video_downloaded">视频保存在 %1$s</string>
+    <string name="toast_video_downloaded">视频保存至 %1$s</string>
     <string name="toast_video_link_expired">视频链接已过期</string>
     <string name="welcome_intro">欢迎使用贴吧 Lite</string>
     <string name="welcome_intro_subtitle">极简的贴吧第三方客户端</string>
