@@ -16,32 +16,28 @@ data class TopicDetailBean(
 data class TopicDetailDataBean(
     @SerialName("topic_info")
     val topicInfo: TopicInfoBean,
-    val user: UserBean,
-    val tbs: String,
     @SerialName("relate_forum")
-    val relateForum: List<RelateForumBean>,
-//    @SerialName("special_topic")
-//    val specialTopic: List<SpecialTopicBean>,
+    val relateForum: List<RelateForumBean> = emptyList(),
     @SerialName("relate_thread")
     val relateThread: RelateThreadBean,
     @SerialName("has_more")
-    val hasMore: Boolean,
+    val hasMore: Boolean = false,
     @SerialName("wreq")
-    val wreq: Wreq,
+    val wreq: Wreq = Wreq(),
 )
 
 @Serializable
 data class RelateThreadBean(
     @SerialName("thread_list")
-    val threadList: List<ThreadBean>,
+    val threadList: List<ThreadBean> = emptyList(),
 )
 
 @Serializable
 data class Wreq(
     @SerialName("pn")
-    val page: Int,
+    val page: Int = 1,
     @SerialName("rn")
-    val pageSize: Int,
+    val pageSize: Int = 10,
 )
 
 @Serializable
@@ -61,7 +57,6 @@ data class TopicInfoBean(
     val topicId: String,
     @SerialName("topic_name")
     val topicName: String,
-    val candle: String? = null,
     @SerialName("topic_desc")
     val topicDesc: String,
     @SerialName("discuss_num")
@@ -79,19 +74,6 @@ data class TopicInfoBean(
 )
 
 @Serializable
-data class UserBean(
-    @SerialName("is_login")
-    val isLogin: Boolean,
-    val id: Long,
-    val uid: Long,
-    val name: String,
-    @SerialName("name_show")
-    val nameShow: String,
-    @SerialName("portrait")
-    val portraitUrl: String,
-)
-
-@Serializable
 data class RelateForumBean(
     @SerialName("forum_id")
     val forumId: Long,
@@ -105,13 +87,6 @@ data class RelateForumBean(
     val threadNum: Long,
     @SerialName("post_num")
     val postNum: Long,
-)
-
-@Serializable
-data class SpecialTopicBean(
-    val title: String,
-    @SerialName("thread_list")
-    val threadList: List<ThreadInfoBean>,
 )
 
 @Serializable
@@ -134,9 +109,7 @@ data class ThreadInfoBean(
     val lastTimeInt: Long,
     @SerialName("abstract")
     val abstractText: String,
-    val media: List<MediaBean>,
-    @SerialName("media_num")
-    val mediaNum: MediaNumBean,
+    val media: List<MediaBean> = emptyList(),
     @SerialName("agree_num")
     val agreeNum: Int,
     @SerialName("reply_num")
@@ -153,8 +126,6 @@ data class ThreadInfoBean(
     val author: Author,
     val agree: Agree,
 )
-
-
 
 @Serializable
 data class Agree(
@@ -177,11 +148,6 @@ data class Author(
     @SerialName("name_show")
     val nameShow: String,
     val portrait: String,
-)
-
-@Serializable
-data class MediaNumBean(
-    val pic: Int,
 )
 
 @Serializable

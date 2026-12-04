@@ -11,7 +11,7 @@ data class GetForumListBean(
     @SerialName("msign_step_num")
     val msignStepNum: String,
     @SerialName("forum_info")
-    val forumInfo: List<ForumInfo>,
+    val forumInfo: List<ForumInfo> = emptyList(),
 ) {
     @Serializable
     data class ForumInfo(
