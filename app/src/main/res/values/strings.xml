@@ -484,6 +484,7 @@
     <string name="dialog_restore_select_rules">选择要恢复的规则</string>
     <string name="dialog_content_wait">请坐和放宽</string>
     <string name="dialog_content_rule_restore_to">恢复至 %s 的状态</string>
+    <string name="history_read_up_to_floor">%1$s • 读到 %2$d 楼</string>
     <string name="settings_home_page_show_history_forum">显示最近逛的吧</string>
     <string name="settings_group_account_edit">账号修改</string>
     <string name="settings_group_account_expire">登录状态失效</string>

@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.util.fastFilter
+import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.viewModelScope
 import com.huanchengfly.tieba.post.R
@@ -30,6 +31,8 @@ import com.huanchengfly.tieba.post.repository.PageData
 import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.repository.PbPageUiResponse
 import com.huanchengfly.tieba.post.repository.ThreadStoreRepository
+import com.huanchengfly.tieba.post.ui.common.PicContentRender
+import com.huanchengfly.tieba.post.ui.common.VideoContentRender
 import com.huanchengfly.tieba.post.ui.models.PostData
 import com.huanchengfly.tieba.post.ui.models.SubPostItemData
 import com.huanchengfly.tieba.post.ui.page.Destination
@@ -567,15 +570,18 @@ class ThreadViewModel @AssistedInject constructor(
         val state = currentState
         val author = state.lz ?: return@launchInVM
         val title = state.thread?.title ?: return@launchInVM
+        val post = lastVisiblePost?.takeIf { it.id > 0 && it.floor > 5 } // 大于 5 楼
 
         val history = ThreadHistory(
             id = threadId,
             avatar = author.avatarUrl,
             name = author.nameShow,
             forum = forumName,
+            floor = post?.floor ?: 0,
+            thumbnail = state.firstPost?.let { thumbnail(it) },
             title = title,
             isSeeLz = state.seeLz,
-            pid = lastVisiblePost?.takeIf { it.id > 0 && it.floor > 5 }?.id ?: 0, // 大于 5 楼
+            pid = post?.id ?: 0,
             timestamp = historyTimeStamp,
         )
         historyRepo.saveHistory(history)
@@ -732,6 +738,18 @@ class ThreadViewModel @AssistedInject constructor(
             new.filterNot { postIds.contains(it.id) } // filter out old post
                 .let { new ->
                     if (asc) old + new else new + old
+                }
+        }
+
+        private fun thumbnail(firstPost: PostData): String? {
+            return firstPost.contentRenders
+                .fastFirstOrNull { it is PicContentRender || it is VideoContentRender }
+                .let {
+                    when (it) {
+                        is PicContentRender -> it.picUrl
+                        is VideoContentRender -> it.picUrl
+                        else -> null
+                    }
                 }
         }
     }

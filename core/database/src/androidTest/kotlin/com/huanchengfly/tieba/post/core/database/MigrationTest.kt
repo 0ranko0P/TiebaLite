@@ -171,6 +171,35 @@ class MigrationTest {
 
     @Test
     @Throws(IOException::class)
+    fun migrate4To5_addFloorThumbnailColumn() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            execSQL(SchemaV1CreateThread)
+            // Insert a history record row using v1 columns
+            execSQL("""
+                INSERT INTO `thread_history` (id, avatar, name, title, is_see_lz, pid, timestamp)
+                VALUES (1, 'avatarUrl', 'Author#0817', 'Test thread #1', 0, 2001, 1769000000000)
+            """.trimIndent())
+            close()
+        }
+
+        // Re-open the database with version 5 and provide
+        val db = helper.runMigrationsAndValidate(TEST_DB, version = 5, validateDroppedTables = true)
+
+        // Verify data exists in the new schema
+        val cursor = db.query("SELECT * FROM thread_history WHERE id = 1")
+        assertTrue("Expected a row for id=1 after migration", cursor.moveToFirst())
+
+        val floorIndex = cursor.getColumnIndex("floor")
+        assertTrue("Expected floor column to be Non Null", !cursor.isNull(floorIndex))
+        assertEquals(0, cursor.getInt(floorIndex))
+
+        val thumbnailIndex = cursor.getColumnIndex("thumbnail")
+        assertTrue("Expected thumbnail column to be NULL for pre-existing rows", cursor.isNull(thumbnailIndex))
+        cursor.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
     fun migrateAll() {
         // Create the earliest version of the database.
         helper.createDatabase(TEST_DB, 1).apply {

@@ -92,4 +92,4 @@ import com.huanchengfly.tieba.post.utils.DateTimeUtils.getRelativeTimeString
     )
 }
 
-private const val DESC_SEPARATOR = " · "
+const val DESC_SEPARATOR = " • "

@@ -39,4 +39,13 @@ internal object DatabaseMigrations {
         override fun onPostMigrate(connection: SQLiteConnection) {
         }
     }
+    /**
+     * [ThreadHistory] add floor, thumbnail columns
+     *
+     * @since 4.0.0-beta.7
+     */
+    class Migration_4_5 : AutoMigrationSpec {
+        override fun onPostMigrate(connection: SQLiteConnection) {
+        }
+    }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
@@ -59,12 +60,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -499,7 +505,7 @@ private fun HistoryBaseItem(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            ProvideTextStyle(MaterialTheme.typography.labelLarge, content = name)
+            ProvideTextStyle(MaterialTheme.typography.titleSmallEmphasized, content = name)
 
             if (etc != null) {
                 ProvideContentColorTextStyle(
@@ -540,41 +546,81 @@ private fun ForumItem(modifier: Modifier = Modifier, item: ForumHistory, selecte
     )
 }
 
-@NonRestartableComposable
 @Composable
 private fun ThreadItem(modifier: Modifier = Modifier, item: ThreadHistory, selected: Boolean) {
-    HistoryBaseItem(
+    val context = LocalContext.current
+    Row(
         modifier = modifier,
-        selected = selected,
-        avatar = {
-            Avatar(modifier = Modifier.matchParentSize(), data = item.avatar)
-        },
-        name = { Text(text = item.name, maxLines = 1) },
-        etc = {
-            Text(text = item.title, overflow = TextOverflow.Ellipsis, maxLines = 1)
-        },
-        time = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                horizontalAlignment = Alignment.End,
-            ) {
-                TimeText(time = item.timestamp)
-
-                if (item.forum != null) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondary,
-                        shape = MaterialTheme.shapes.extraSmall
-                    ) {
-                        Text(
-                            text = stringResource(R.string.title_forum, item.forum!!),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                }
-            }
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AnimatedVisibility(selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .size(Sizes.Tiny)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+                tint = MaterialTheme.colorScheme.onPrimary
+            )
         }
-    )
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(text = item.title, overflow = TextOverflow.Ellipsis, maxLines = 2)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Avatar(modifier = Modifier.size(20.dp), data = item.avatar)
+                Text(
+                    text = remember(item) {
+                        buildAnnotatedString {
+                            append(item.name)
+                            if (!item.forum.isNullOrEmpty()) {
+                                append(" • ")
+                                withStyle(SpanStyle(fontWeight = FontWeight.Medium)) {
+                                    append(context.getString(R.string.title_forum, item.forum))
+                                }
+                            }
+                        }
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Text(
+                text = remember(item.timestamp) {
+                    val timeText = DateTimeUtils.getRelativeTimeString(context, item.timestamp)
+                    if (item.floor > 0) {
+                        context.getString(R.string.history_read_up_to_floor, timeText, item.floor)
+                    } else {
+                        timeText
+                    }
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodySmallEmphasized,
+            )
+        }
+
+        if (!item.thumbnail.isNullOrEmpty()) {
+            Spacer(modifier = Modifier.size(8.dp))
+            Avatar(
+                modifier = Modifier
+                    .align(Alignment.Top)
+                    .size(Sizes.Large),
+                data = item.thumbnail,
+                shape = MaterialTheme.shapes.medium,
+            )
+        }
+    }
 }
 
 @NonRestartableComposable

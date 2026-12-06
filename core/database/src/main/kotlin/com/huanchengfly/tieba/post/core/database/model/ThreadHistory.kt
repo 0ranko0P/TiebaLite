@@ -28,14 +28,15 @@ data class ThreadHistory(
     override val id: Long,
     override val avatar: String,
     override val name: String,
-    /**
-     * @since 4.0.0-beta.4
-     */
     @ColumnInfo(defaultValue = "NULL")
     val forum: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val floor: Int = 0,
+    @ColumnInfo(defaultValue = "NULL")
+    val thumbnail: String? = null,
     val title: String,
     @ColumnInfo(name = "is_see_lz")
     val isSeeLz: Boolean,
     val pid: Long,
-    override val timestamp: Long
+    override val timestamp: Long,
 ): History()
