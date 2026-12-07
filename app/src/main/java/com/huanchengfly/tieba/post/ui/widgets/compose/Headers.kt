@@ -195,16 +195,16 @@ fun SharedTransitionUserName(
     extraKey: Any? = null,
 ) {
     val sharedTransition = LocalSharedTransitionScope.current != null && !LocalHabitSettings.current.showBothName
-    FlowRow(
-        modifier = modifier,
+    Row(
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = name,
-            modifier = Modifier.onCase(sharedTransition) {
-                sharedUserNickname(nickname = name, extraKey = extraKey)
-            },
+            modifier = Modifier
+                .weight(1.0f, fill = false)
+                .onCase(sharedTransition) { sharedUserNickname(name, extraKey) },
             overflow = TextOverflow.Ellipsis,
             maxLines = 1,
         )
