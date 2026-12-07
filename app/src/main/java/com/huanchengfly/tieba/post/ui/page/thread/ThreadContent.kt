@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -24,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AlignVerticalTop
 import androidx.compose.material.icons.rounded.Poll
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.sharp.AccessTime
 import androidx.compose.material.icons.sharp.Check
 import androidx.compose.material3.ButtonDefaults
@@ -39,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -51,11 +52,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,32 +62,21 @@ import com.huanchengfly.tieba.post.MacrobenchmarkConstant.testColumn
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.navigation.LocalNavigator
+import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.network.model.protos.PollOption
-import com.huanchengfly.tieba.post.core.ui.component.Chip
+import com.huanchengfly.tieba.post.core.ui.ProvideContentColor
+import com.huanchengfly.tieba.post.core.ui.component.OutlinedIconTextButton
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.ui.models.PostData
-import com.huanchengfly.tieba.post.ui.models.SubPostItemData
 import com.huanchengfly.tieba.post.ui.models.ThreadPollInfo
-import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.Destination.CopyText
 import com.huanchengfly.tieba.post.ui.page.Destination.Thread
 import com.huanchengfly.tieba.post.ui.page.Destination.UserProfile
-import com.huanchengfly.tieba.post.ui.page.subposts.PostLikeButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
-import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
-import com.huanchengfly.tieba.post.ui.widgets.compose.Card
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
-import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.OriginThreadCard
-import com.huanchengfly.tieba.post.core.ui.component.OutlinedIconTextButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.PbContentText
-import com.huanchengfly.tieba.post.core.ui.ProvideContentColor
-import com.huanchengfly.tieba.post.ui.widgets.compose.SharedTransitionUserHeader
-import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.DefaultEmptyScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreenScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.stickyHeaderBackground
@@ -282,10 +270,11 @@ private fun ThreadPoll(modifier: Modifier = Modifier, info: ThreadPollInfo, onPu
 }
 
 @Composable
-fun StateScreenScope.ThreadContent(
+internal fun StateScreenScope.ThreadContent(
     modifier: Modifier = Modifier,
     viewModel: ThreadViewModel,
     lazyListState: LazyListState,
+    threadStickyAvatarState: ThreadStickyAvatarState,
     contentPadding: PaddingValues = PaddingValues.Zero,
     topAppBarScrollBehavior: TopAppBarScrollBehavior,
     useStickyHeader: Boolean // Bug: StickyHeader doesn't respect content padding
@@ -297,12 +286,18 @@ fun StateScreenScope.ThreadContent(
     val isLoadingMore = state.isLoadingMore
     val hasMore = state.pageData.hasMore
     val localUid = state.user?.id
+    val immersiveMode = viewModel.isImmersiveMode
+    val clickListeners = remember(viewModel, navigator, localUid, collectPid) {
+        createPostClickListeners(viewModel, navigator, localUid, collectPid)
+    }
 
     val onSwipeUpRefresh: (() -> Unit)? = viewModel::requestLoadLatestPosts.takeIf {
         state.data.isNotEmpty() && state.sortType == ThreadSortType.BY_ASC
     }
 
-    // Container {
+    CompositionLocalProvider(
+        LocalThreadStickyAvatarState provides threadStickyAvatarState,
+    ) {
         SwipeUpLazyLoadColumn(
             modifier = modifier
                 .fillMaxSize()
@@ -320,10 +315,15 @@ fun StateScreenScope.ThreadContent(
                 }
             }
         ) {
+            val postItemContent: @Composable LazyItemScope.(item: PostData) -> Unit = { post ->
+                PostCard(post, immersiveMode, isCollected = post.id == collectPid, clickListeners)
+            }
+
             item(key = Type.FirstPost.key, contentType = Type.FirstPost) {
                 val firstPost = state.firstPost ?: return@item
+                val isCollected = firstPost.id == collectPid
                 Column {
-                    PostCardItem(viewModel, firstPost, localUid, collectPid)
+                    PostCard(firstPost, immersiveMode, isCollected, clickListeners)
 
                     state.thread?.originThreadInfo?.let { info ->
                         OriginThreadCard(
@@ -369,9 +369,7 @@ fun StateScreenScope.ThreadContent(
             }
 
             if (state.sortType == ThreadSortType.BY_DESC && !latestPosts.isNullOrEmpty()) {
-                items(items = latestPosts, key = { post -> "LatestPost_${post.id}" }) { post ->
-                    PostCardItem(viewModel, post, localUid, collectPid)
-                }
+                items(latestPosts, key = { post -> "LatestPost_${post.id}" }, itemContent = postItemContent)
                 postTipItem(isDesc = true)    // DESC tip on bottom
             }
 
@@ -392,19 +390,15 @@ fun StateScreenScope.ThreadContent(
                     )
                 }
             } else {
-                items(items = state.data, key = { it.id }, contentType = { Type.Post }) { item ->
-                    PostCardItem(viewModel, item, localUid, collectPid)
-                }
+                items(items = state.data, key = { it.id }, contentType = { Type.Post }, postItemContent)
             }
 
             if (state.sortType != ThreadSortType.BY_DESC && !latestPosts.isNullOrEmpty()) {
                 postTipItem(isDesc = false)  // ASC Tip on top
-                items(items = latestPosts, key = { post -> "LatestPost_${post.id}" }) { post ->
-                    PostCardItem(viewModel, post, localUid, collectPid)
-                }
+                items(items = latestPosts, key = { post -> "LatestPost_${post.id}" }, itemContent = postItemContent)
             }
         }
-    // }
+    }
 }
 
 @Composable
@@ -456,30 +450,28 @@ private fun LazyListScope.postTipItem(isDesc: Boolean) = this.item("LatestPostsT
     }
 }
 
-@Composable
-private fun PostCardItem(viewModel: ThreadViewModel, post: PostData, localUid: Long?, collectPid: Long) {
-    val navigator = LocalNavigator.current
+private fun createPostClickListeners(
+    viewModel: ThreadViewModel,
+    navigator: Navigator,
+    localUid: Long?,
+    collectPid: Long,
+): PostClickListeners {
     val loggedIn = localUid != null
-    val onUserClickedListener: () -> Unit = {
-        navigator.navigate(UserProfile(user = post.author, transitionKey = post.id.toString()))
+    val onUserClickedListener: (PostData) -> Unit = {
+        navigator.navigate(UserProfile(user = it.author, transitionKey = it.id.toString()))
     }
 
-    if (loggedIn) {
-        PostCard(
-            post = post,
-            immersiveMode = viewModel.isImmersiveMode,
-            isCollected = post.id == collectPid,
+    return if (loggedIn) {
+        PostClickListeners(
             onUserClick = onUserClickedListener,
             onLikeClick = viewModel::onPostLikeClicked,
             onReplyClick = viewModel::onReplyClicked.takeUnless { viewModel.hideReply },
             onSubPostReplyClick = viewModel::onReplySubPost.takeUnless { viewModel.hideReply },
-            onOpenSubPosts = { subPostId ->
-                viewModel.onOpenSubPost(post, subPostId)
-            },
+            onOpenSubPosts = viewModel::onOpenSubPost,
             onMenuCopyClick = {
                 navigator.navigate(CopyText(it))
             },
-            onMenuFavoriteClick = {
+            onMenuFavoriteClick = { post ->
                 val isPostCollected = post.id == collectPid
                 if (isPostCollected) {
                     viewModel.removeFromCollections()
@@ -487,15 +479,13 @@ private fun PostCardItem(viewModel: ThreadViewModel, post: PostData, localUid: L
                     viewModel.updateCollections(markedPost = post)
                 }
             },
-            onMenuDeleteClick = { viewModel.onDeletePost(post) }.takeIf { post.author.id == localUid }
+            onMenuDeleteClick = viewModel::onDeletePost
         )
     } else {
-        PostCard(
-            post = post,
-            immersiveMode = viewModel.isImmersiveMode,
+        PostClickListeners(
             onUserClick = onUserClickedListener,
             onLikeClick = viewModel::onPostLikeClicked,
-            onOpenSubPosts = { subPostId -> viewModel.onOpenSubPost(post, subPostId) },
+            onOpenSubPosts = viewModel::onOpenSubPost,
             onMenuCopyClick = {
                 navigator.navigate(CopyText(it))
             }
@@ -581,206 +571,6 @@ fun ThreadHeader(
         isSeeLz = uiState.seeLz,
         onSeeLzChanged = viewModel::onSeeLzChanged
     )
-}
-
-@NonRestartableComposable
-@Composable
-private fun SubPostBlockedTip(modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(id = R.string.tip_blocked_sub_post),
-        modifier = modifier.fillMaxWidth(),
-        style = MaterialTheme.typography.labelLarge,
-    )
-}
-
-@Composable
-fun PostCard(
-    post: PostData,
-    immersiveMode: Boolean = false,
-    isCollected: Boolean = false,
-    onUserClick: () -> Unit = {},
-    onLikeClick: ((PostData) -> Unit)? = null,
-    onReplyClick: ((PostData) -> Unit)? = null,
-    onSubPostReplyClick: ((PostData, SubPostItemData) -> Unit)? = null,
-    onOpenSubPosts: (subPostId: Long) -> Unit = {},
-    onMenuCopyClick: (String) -> Unit,
-    onMenuFavoriteClick: (() -> Unit)? = null,
-    onMenuDeleteClick: (() -> Unit)? = null
-) {
-    val context = LocalContext.current
-    val navigator = LocalNavigator.current
-
-    val hasPadding = post.floor > 1 && !immersiveMode
-    val paddingModifier = if (hasPadding) Modifier.padding(start = Sizes.Small + 8.dp) else Modifier
-    val author = post.author
-    val showTitle = post.title != null && post.floor <= 1
-
-    BlockableContent(
-        blocked = post.blocked,
-        modifier = Modifier.fillMaxWidth(),
-        blockedTip = {
-            BlockTip {
-                Text(stringResource(id = R.string.tip_blocked_post, post.floor))
-            }
-        },
-        hideBlockedContent = immersiveMode,
-    ) {
-        LongClickMenu(
-            shape = MaterialTheme.shapes.medium,
-            menuContent = {
-                if (onReplyClick != null) {
-                    TextMenuItem(text = R.string.btn_reply) {
-                        onReplyClick(post)
-                    }
-                }
-                TextMenuItem(text = R.string.menu_copy) {
-                    onMenuCopyClick(if (post.floor == 1) post.title + "\n" + post.plainText else post.plainText)
-                }
-                TextMenuItem(text = R.string.title_report) {
-                    navigator.navigate(Destination.Report(postId = post.id))
-                }
-                if (onMenuFavoriteClick != null) {
-                    TextMenuItem(
-                        text = if (isCollected) R.string.title_collect_on else R.string.title_collect_floor,
-                        onClick = onMenuFavoriteClick
-                    )
-                }
-                if (onMenuDeleteClick != null) {
-                    TextMenuItem(text = R.string.title_delete, onClick = onMenuDeleteClick)
-                }
-            }
-        ) {
-            Card(
-                header = {
-                    if (immersiveMode) return@Card
-                    SharedTransitionUserHeader(
-                        author = author,
-                        desc = remember { post.getDescText(context) },
-                        extraKey = post.id,
-                        onClick = onUserClick
-                    ) {
-                        if (post.floor > 1 && onLikeClick != null) {
-                            PostLikeButton(like = post.like, onClick = { onLikeClick(post) })
-                        }
-                    }
-                },
-                content = {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = paddingModifier.fillMaxWidth()
-                    ) {
-                        if (showTitle) {
-                            Text(
-                                text = post.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontSize = 15.sp
-                            )
-                        }
-
-                        if (isCollected) {
-                            Chip(
-                                text = stringResource(id = R.string.title_collected_floor),
-                                invertColor = true,
-                                prefixIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Star,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            )
-                        }
-
-                        post.contentRenders.fastForEach { it.Render() }
-                    }
-
-                    if (post.subPosts == null || post.subPostNumber <= 0 || immersiveMode) return@Card
-
-                    Surface(
-                        modifier = paddingModifier,
-                        shape = MaterialTheme.shapes.small,
-                        tonalElevation = 4.dp
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            post.subPosts.fastForEach { item ->
-                                BlockableContent(
-                                    blocked = item.blocked,
-                                    blockedTip = {
-                                        SubPostBlockedTip(modifier = Modifier.padding(horizontal = 12.dp))
-                                    },
-                                    hideBlockedContent = false // filtered in repository
-                                ) {
-                                    SubPostItem(
-                                        subPost = item,
-                                        modifier = Modifier
-                                            .padding(horizontal = 12.dp)
-                                            .fillMaxWidth(),
-                                        onReplyClick = onSubPostReplyClick?.let {
-                                            { onSubPostReplyClick(post, item) }
-                                        },
-                                        onOpenSubPosts = onOpenSubPosts,
-                                        onMenuCopyClick = onMenuCopyClick
-                                    )
-                                }
-                            }
-
-                            if (post.subPostNumber <= post.subPosts.size) return@Column
-                            Text(
-                                text = stringResource(R.string.open_all_sub_posts, post.subPostNumber),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onOpenSubPosts(0) }
-                                    .padding(vertical = 2.dp, horizontal = 12.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
-                    }
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun SubPostItem(
-    subPost: SubPostItemData,
-    modifier: Modifier = Modifier,
-    onReplyClick: (() -> Unit)?,
-    onOpenSubPosts: (Long) -> Unit,
-    onMenuCopyClick: (String) -> Unit,
-) {
-    val navigator = LocalNavigator.current
-    val menuState = rememberMenuState()
-
-    LongClickMenu(
-        menuState = menuState,
-        menuContent = {
-            if (onReplyClick != null) {
-                TextMenuItem(text = R.string.title_reply, onClick = onReplyClick)
-            }
-            TextMenuItem(text = R.string.menu_copy) {
-                onMenuCopyClick(subPost.plainText)
-            }
-            TextMenuItem(text = R.string.title_report) {
-                navigator.navigate(Destination.Report(postId = subPost.id))
-            }
-        },
-        indication = null,
-        onClick = { onOpenSubPosts(subPost.id) }
-    ) {
-        PbContentText(
-            text = subPost.abstractContent!!,
-            modifier = modifier,
-            overflow = TextOverflow.Ellipsis,
-            maxLines = 4,
-            lineSpacing = 0.4.sp,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
 }
 
 @Preview("LoadPreviousButton")

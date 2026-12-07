@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -67,6 +69,8 @@ import com.huanchengfly.tieba.post.core.ui.component.FavoriteButton
 import com.huanchengfly.tieba.post.core.ui.component.PlainTooltipBox
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.core.ui.layout.AdaptiveThreadContainer
+import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
+import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
 import com.huanchengfly.tieba.post.core.ui.util.isPostExitAniRunning
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.models.Like
@@ -78,8 +82,14 @@ import com.huanchengfly.tieba.post.ui.page.Destination.CopyText
 import com.huanchengfly.tieba.post.ui.page.Destination.Reply
 import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsViewModel.Companion.SubPostsVmFactory
 import com.huanchengfly.tieba.post.ui.page.thread.PostCard
+import com.huanchengfly.tieba.post.ui.page.thread.PostClickListeners
+import com.huanchengfly.tieba.post.ui.page.thread.PostContainerPadding
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadAvatarSize
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadLikeUiEvent
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadStickyAvatarState
+import com.huanchengfly.tieba.post.ui.page.user.sharedUserAvatar
 import com.huanchengfly.tieba.post.ui.utils.rememberScrollOrientationConnection
+import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlurScaffold
@@ -88,18 +98,15 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.SharedTransitionUserHeader
-import com.huanchengfly.tieba.post.ui.widgets.compose.StickyHeaderOverlay
+import com.huanchengfly.tieba.post.ui.widgets.compose.SharedTransitionUserName
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
+import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
 import com.huanchengfly.tieba.post.ui.widgets.compose.fixedTopBarPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
-import com.huanchengfly.tieba.post.ui.widgets.compose.scrollToItemWithHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.stickyHeaderBackground
-import com.huanchengfly.tieba.post.ui.widgets.compose.useStickyHeaderWorkaround
 import com.huanchengfly.tieba.post.utils.DateTimeUtils.getRelativeTimeString
 import com.huanchengfly.tieba.post.utils.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
@@ -107,7 +114,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private const val PostContentType = 0
-private val HeaderContentType = Unit
 // SubpostContentType use Null by default
 
 @Composable
@@ -123,7 +129,6 @@ fun SubPostsPage(
     val animatedContentScope = LocalNavAnimatedContentScope.current
     val context = LocalContext.current
     val useStickyHeader = LocalHabitSettings.current.stickyHeader
-    val useStickyHeaderWorkaround = useStickyHeaderWorkaround()
     val account = LocalAccount.current
     val myUid = account?.uid
     val canReply = account != null && !LocalHabitSettings.current.hideReply
@@ -136,6 +141,9 @@ fun SubPostsPage(
     val postId = uiState.post?.id ?: navKey.postId
 
     val lazyListState = rememberLazyListState()
+    val threadStickyAvatarState = remember(lazyListState) {
+        ThreadStickyAvatarState(lazyListState)
+    }
 
     viewModel.uiEvent.collectUiEventWithLifecycle {
         when (it) {
@@ -144,14 +152,7 @@ fun SubPostsPage(
             is CommonUiEvent.Toast -> toastShort(text = it.message)
 
             is SubPostsUiEvent.ScrollToSubPosts -> {
-                val index = 2 + it.index // Post + Sticky Header + Subpost index
-                if (useStickyHeaderWorkaround) {
-                    lazyListState.scrollToItemWithHeader(index) { item ->
-                        item.contentType == HeaderContentType
-                    }
-                } else {
-                    lazyListState.animateScrollToItem(index)
-                }
+                lazyListState.animateScrollToItem(it.index)
             }
 
             is SubPostsUiEvent.DeletePostFailed -> toastShort(R.string.toast_delete_failure, it.message)
@@ -246,18 +247,12 @@ fun SubPostsPage(
             topBar = {
                 TitleBar(
                     post = uiState.post,
+                    postNum = uiState.page.postCount,
                     onBack = navigator::navigateUp,
                     onOpenThread = onOpenThreadClickedListener.takeIf { !isSheet },
                     onScrollToTop = onScrollToTopClicked.takeIf { lazyListState.canScrollBackward && canReply },
                     scrollBehavior = topAppBarScrollBehavior
-                ) {
-                    if (!useStickyHeaderWorkaround) return@TitleBar
-                    AdaptiveThreadContainer {
-                        StickyHeaderOverlay(lazyListState) {
-                            SubPostsHeader(postNum = uiState.page.postCount)
-                        }
-                    }
-                }
+                )
             },
             bottomBar = {
                 Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -306,36 +301,26 @@ fun SubPostsPage(
                         Column {
                             PostCard(
                                 post = postItem,
-                                onUserClick = {
-                                    navigator.navigate(Destination.UserProfile(postItem.author))
-                                },
-                                onReplyClick = onReplyPostClickedListener,
-                                onMenuCopyClick = onCopyClickedListener,
-                                onMenuDeleteClick = viewModel::onDeletePost.takeIf { postItem.author.id == myUid } // Check is my Post
+                                clickListeners = PostClickListeners(
+                                    onUserClick = {
+                                        navigator.navigate(Destination.UserProfile(postItem.author))
+                                    },
+                                    onReplyClick = onReplyPostClickedListener,
+                                    onMenuCopyClick = onCopyClickedListener,
+                                    onMenuDeleteClick = { _: PostData ->
+                                        viewModel.onDeletePost()
+                                    }.takeIf { postItem.author.id == myUid } // Check is my Post
+                                ),
                             )
                             HorizontalDivider(thickness = 2.dp)
                         }
                     }
                 }
 
-                if (!useStickyHeader || useStickyHeaderWorkaround) {
-                    item(contentType = HeaderContentType) {
-                        SubPostsHeader(postNum = uiState.page.postCount)
-                    }
-                } else {
-                    stickyHeader(contentType = HeaderContentType) {
-                        val appbarState = topAppBarScrollBehavior.state
-                        val colors = TiebaLiteTheme.topAppBarColors
-                        SubPostsHeader(
-                            modifier = Modifier.stickyHeaderBackground(appbarState, colors, lazyListState),
-                            postNum = uiState.page.postCount
-                        )
-                    }
-                }
-
                 items(items = uiState.subPosts, key = { subPost -> subPost.id }) { item ->
                     SubPostItem(
                         item = item,
+                        threadStickyAvatarState = threadStickyAvatarState,
                         onUserClick = { user ->
                             val transitionKey = item.id.toString()
                             navigator.navigate(key = Destination.UserProfile(user, transitionKey))
@@ -357,22 +342,30 @@ fun SubPostsPage(
 @Composable
 private fun TitleBar(
     post: PostData?,
+    postNum: Int,
     onBack: () -> Unit,
     onOpenThread: (() -> Unit)? = null,
     onScrollToTop: (() -> Unit)? = null,
     isSheet: Boolean = onOpenThread != null,
     scrollBehavior: TopAppBarScrollBehavior?,
-    content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     CenterAlignedTopAppBar(
         title = {
-            Text(
-                text = if (post != null) {
-                    stringResource(id = R.string.title_sub_posts, post.floor)
-                } else {
-                    stringResource(id = R.string.title_sub_posts_default)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = if (post != null) {
+                        stringResource(id = R.string.title_sub_posts, post.floor)
+                    } else {
+                        stringResource(id = R.string.title_sub_posts_default)
+                    }
+                )
+                if (postNum > 0) {
+                    Text(
+                        text = stringResource(R.string.title_sub_posts_header, postNum),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
-            )
+            }
         },
         navigationIcon = {
             if (!isSheet && !LocalBackButtonState.current) return@CenterAlignedTopAppBar
@@ -400,7 +393,6 @@ private fun TitleBar(
             }
         },
         scrollBehavior = scrollBehavior,
-        content = content
     )
 }
 
@@ -431,6 +423,7 @@ private fun SubpostsFAB(
 @Composable
 private fun SubPostItem(
     item: SubPostItemData,
+    threadStickyAvatarState: ThreadStickyAvatarState? = null,
     onUserClick: (UserData) -> Unit = {},
     onAgree: (SubPostItemData) -> Unit = {},
     onMenuReplyClick: ((SubPostItemData) -> Unit)?,
@@ -474,14 +467,41 @@ private fun SubPostItem(
             }
         }
     ) {
+        var floorHeight by remember { mutableIntStateOf(0) }
+
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier
+                .padding(PostContainerPadding)
+                .onSizeChanged { floorHeight = it.height },
         ) {
-            SharedTransitionUserHeader(
-                author = item.author,
-                desc = remember { getRelativeTimeString(context, item.time) },
-                extraKey = item.id,
-                onClick = { onUserClick(item.author) }
+            val author = item.author
+            UserHeader(
+                modifier = Modifier.fillMaxWidth(),
+                avatar = {
+                    Avatar(
+                        data = author.avatarUrl,
+                        size = ThreadAvatarSize,
+                        modifier = Modifier
+                            .size(ThreadAvatarSize)
+                            .withNonNull(threadStickyAvatarState) {
+                                Modifier.offsetSubPostAvatar(key = item.id, floorHeight)
+                            }
+                            .sharedUserAvatar(uid = author.id, extraKey = item.id)
+                            .clickableNoIndication(onClick = { onUserClick(author) })
+                    )
+                },
+                name = {
+                    SharedTransitionUserName(
+                        name = item.author.userShowBothName ?: item.author.nameShow,
+                        userLevel = author.levelId,
+                        isLz = author.isLz,
+                        bawuType = author.bawuType,
+                        extraKey = item.id
+                    )
+                },
+                desc = {
+                    Text(text = remember { getRelativeTimeString(context, item.time) })
+                },
             ) {
                 PostLikeButton(like = item.like, onClick = { onAgree(item) })
             }
@@ -554,18 +574,6 @@ private fun DeletePostSubPostDialog(
             Text(text = stringResource(R.string.message_confirm_delete, type))
         }
     }
-}
-
-@NonRestartableComposable
-@Composable
-private fun SubPostsHeader(modifier: Modifier = Modifier, postNum: Int) {
-    Text(
-        text = stringResource(R.string.title_sub_posts_header, postNum),
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        style = MaterialTheme.typography.titleMedium
-    )
 }
 
 @NonRestartableComposable

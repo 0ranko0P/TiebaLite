@@ -235,8 +235,6 @@ fun ThreadPage(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val snackbarHostState = rememberSnackbarHostState()
-    val useStickyHeader = LocalHabitSettings.current.stickyHeader
-    val useStickyHeaderWorkaround = useStickyHeaderWorkaround()
     val hazeState = if (isHazeBlurEnabled()) rememberTbHazeState() else null
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -245,6 +243,9 @@ fun ThreadPage(
     }
 
     val lazyListState = rememberLazyListState()
+    val useStickyHeader = LocalHabitSettings.current.stickyHeader
+    val useStickyHeaderWorkaround = useStickyHeaderWorkaround()
+    val threadStickyAvatarState = remember(lazyListState) { ThreadStickyAvatarState(lazyListState) }
     val topAppBarScrollBehavior = if (useStickyHeader) {
         TopAppBarDefaults.pinnedScrollBehavior()
     } else {
@@ -461,7 +462,13 @@ fun ThreadPage(
                     if (useStickyHeaderWorkaround && state.thread?.replyNum != null) {
                         AdaptiveThreadContainer {
                             StickyHeaderOverlay(state = lazyListState) {
-                                ThreadHeader(uiState = state, viewModel = viewModel)
+                                ThreadHeader(
+                                    modifier = with(threadStickyAvatarState) {
+                                        Modifier.measureStickyHeader()
+                                    },
+                                    uiState = state,
+                                    viewModel = viewModel,
+                                )
                             }
                         }
                     }
@@ -507,6 +514,7 @@ fun ThreadPage(
                         .nestedScroll(toolbarScrollBehavior),
                     viewModel = viewModel,
                     lazyListState = lazyListState,
+                    threadStickyAvatarState = threadStickyAvatarState,
                     contentPadding = contentPadding,
                     topAppBarScrollBehavior = topAppBarScrollBehavior,
                     useStickyHeader = useStickyHeader && !useStickyHeaderWorkaround

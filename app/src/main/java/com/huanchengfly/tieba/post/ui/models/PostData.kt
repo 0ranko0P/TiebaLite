@@ -60,8 +60,6 @@ import com.huanchengfly.tieba.post.utils.DateTimeUtils.getRelativeTimeString
         val texts = listOfNotNull(
             if (time != 0L) getRelativeTimeString(context, time) else null,
 
-            if (floor > 1) context.getString(R.string.tip_post_floor, floor) else null,
-
             if (author.ip.isNotEmpty()) context.getString(R.string.text_ip_location, author.ip) else null
         )
         return if (texts.isEmpty()) "" else texts.joinToString(DESC_SEPARATOR)

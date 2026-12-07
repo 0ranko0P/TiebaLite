@@ -42,7 +42,6 @@ import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.ui.models.Author
-import com.huanchengfly.tieba.post.ui.models.UserData
 import com.huanchengfly.tieba.post.ui.page.user.sharedUserAvatar
 import com.huanchengfly.tieba.post.ui.page.user.sharedUserNickname
 import com.huanchengfly.tieba.post.utils.ColorUtils.getIconColorByLevel
@@ -97,7 +96,7 @@ fun UserHeader(
             if (desc != null) {
                 ProvideContentColorTextStyle(
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                    textStyle = MaterialTheme.typography.bodySmall,
                     content = desc
                 )
             }
@@ -165,33 +164,6 @@ fun SharedTransitionUserHeader(
     )
 }
 
-@Composable
-fun SharedTransitionUserHeader(
-    modifier: Modifier = Modifier,
-    author: UserData,
-    desc: String,
-    extraKey: Any? = null,
-    onClick: (() -> Unit)? = null,
-    content: @Composable (RowScope.() -> Unit)? = null,
-) = UserHeader(
-    modifier = modifier,
-    avatar = {
-        SharedTransitionUserAvatar(uid = author.id, avatar = author.avatarUrl, extraKey = extraKey, onClick = onClick)
-    },
-    name = {
-        SharedTransitionUserName(
-            modifier = Modifier.fillMaxWidth(),
-            name = author.userShowBothName ?: author.nameShow,
-            userLevel = author.levelId,
-            isLz = author.isLz,
-            bawuType = author.bawuType,
-            extraKey = extraKey
-        )
-    },
-    desc = { Text(text = desc) },
-    content = content
-)
-
 @NonRestartableComposable
 @Composable
 private fun SharedTransitionUserAvatar(
@@ -214,7 +186,7 @@ private fun SharedTransitionUserAvatar(
 }
 
 @Composable
-private fun SharedTransitionUserName(
+fun SharedTransitionUserName(
     modifier: Modifier = Modifier,
     name: String,
     userLevel: Int,

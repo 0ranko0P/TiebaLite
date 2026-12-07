@@ -47,7 +47,6 @@ data class SubPostsUiState(
     val error: Throwable? = null,
     val post: PostData? = null,
     val subPosts: List<SubPostItemData> = emptyList(),
-    val totalSubPosts: Int = 0,
     val page: PageData = PageData(),
     val tbs: String? = null,
     val thread: ThreadInfoData? = null,
@@ -105,7 +104,7 @@ class SubPostsViewModel @AssistedInject constructor(
             0 // Scroll to top
         } else {
             withContext(Dispatchers.Default) {
-                subposts.indexOfFirst { it.id == scrollToSubpostId }.coerceIn(0, subposts.lastIndex)
+                subposts.indexOfFirst { it.id == scrollToSubpostId }.coerceIn(0, subposts.lastIndex) + 1
             }
         }
         return index
