@@ -10,6 +10,7 @@ import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.database.dao.AccountDao
 import com.huanchengfly.tieba.post.core.database.dao.TimestampDao
 import com.huanchengfly.tieba.post.core.database.model.Account
+import com.huanchengfly.tieba.post.core.network.exception.LoginExpiredException
 import com.huanchengfly.tieba.post.core.network.exception.TiebaNotLoggedInException
 import com.huanchengfly.tieba.post.core.network.session.CredentialProvider
 import com.huanchengfly.tieba.post.core.network.source.AuthNetworkDataSource
@@ -133,7 +134,12 @@ internal class SessionManagerImpl @Inject constructor(
         if (duration > 0) {
             Log.i(TAG, "onUpdateSigningAccount: Expired for ${duration / 1000}s")
             val zid = account.zid!! // SofireUtils.fetchZid().firstOrThrow()
-            return fetchAccount(account.bduss, account.sToken, account.cookie, zid)
+            return try {
+                fetchAccount(account.bduss, account.sToken, account.cookie, zid)
+            } catch (e: LoginExpiredException) {
+                switchAccount(-1)
+                throw e
+            }
         } else {
             return account
         }

@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.core.network.source
 
+import com.huanchengfly.tieba.post.core.network.exception.LoginExpiredException
 import com.huanchengfly.tieba.post.core.network.exception.NoConnectivityException
 import com.huanchengfly.tieba.post.core.network.exception.TiebaException
 import com.huanchengfly.tieba.post.core.network.model.ForumGuideBean.LikeForum
@@ -26,24 +27,24 @@ internal class HomeNetworkDataSourceImpl @Inject constructor(
 
     @Throws(NoConnectivityException::class, TiebaException::class)
     override suspend fun getLikedForums(): List<LikeForum> {
-        return try {
-            var currentPage = 1
-            var hasMore: Boolean
-            val allLikeForums = mutableListOf<LikeForum>()
-            do {
-                val response = tiebaApi.forumGuide(
-                    pageNo = currentPage,
-                    resNum = 50,
-                    topForumNum = 0
-                )
-                allLikeForums.addAll(response.likeForum)
-                hasMore = response.likeForumHasMore
-                currentPage++
-            } while (hasMore)
-            allLikeForums
-        } catch (e: Throwable) {
-            throw ConnectivityInterceptor.wrapException(networkMonitor, e)
-        }
+        var currentPage = 1
+        var hasMore: Boolean
+        val allLikeForums = mutableListOf<LikeForum>()
+        do {
+            val response = tiebaApi.forumGuide(
+                pageNo = currentPage,
+                resNum = 50,
+                topForumNum = 0
+            )
+            if (response.isLogin != 1) {
+                throw LoginExpiredException()
+            }
+            allLikeForums.addAll(response.likeForum)
+            hasMore = response.likeForumHasMore
+            currentPage++
+        } while (hasMore)
+
+        return allLikeForums
     }
 
     @Throws(NoConnectivityException::class, TiebaException::class)

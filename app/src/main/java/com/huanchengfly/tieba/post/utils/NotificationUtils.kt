@@ -11,6 +11,10 @@ import com.huanchengfly.tieba.post.App
 
 object NotificationUtils {
 
+    const val ID_LOGIN_EXPIRE: Int = 19
+
+    const val CHANNEL_ID_ACCOUNT = "5"
+
     val notificationManager: NotificationManagerCompat by lazy {
         NotificationManagerCompat.from(App.INSTANCE)
     }

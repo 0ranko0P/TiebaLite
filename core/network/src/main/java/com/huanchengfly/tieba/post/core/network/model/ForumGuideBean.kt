@@ -8,6 +8,7 @@ data class ForumGuideBean(
     @SerialName("like_forum_has_more") val likeForumHasMore: Boolean = false,
     @SerialName("error_code") val errorCode: Int = 0,
     @SerialName("error_msg") val errorMsg: String = "",
+    @SerialName("is_login") val isLogin: Int = 1,
     @SerialName("like_forum") val likeForum: List<LikeForum> = emptyList(),
     @SerialName("like_priv_sets") val likePrivSets: Int = 0
 ) {

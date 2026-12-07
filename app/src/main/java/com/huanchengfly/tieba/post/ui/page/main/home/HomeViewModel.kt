@@ -1,24 +1,37 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
 
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import androidx.annotation.RequiresPermission
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.BaseStateViewModel
 import com.huanchengfly.tieba.post.arch.TbLiteExceptionHandler
 import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.stateInViewModel
+import com.huanchengfly.tieba.post.components.SessionManager
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
 import com.huanchengfly.tieba.post.core.data.model.settings.UISettings
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
+import com.huanchengfly.tieba.post.core.database.model.Account
 import com.huanchengfly.tieba.post.core.database.model.ForumHistory
+import com.huanchengfly.tieba.post.core.network.exception.LoginExpiredException
 import com.huanchengfly.tieba.post.core.network.exception.TiebaNotLoggedInException
 import com.huanchengfly.tieba.post.repository.HistoryRepository
 import com.huanchengfly.tieba.post.repository.HomeRepository
 import com.huanchengfly.tieba.post.repository.user.OKSignRepository
 import com.huanchengfly.tieba.post.ui.models.LikedForum
+import com.huanchengfly.tieba.post.utils.NotificationUtils
+import com.huanchengfly.tieba.post.utils.StringUtil
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -28,6 +41,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -51,10 +65,12 @@ data class HomeUiState(
 @HiltViewModel
 @Stable
 class HomeViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val homeRepo: HomeRepository,
     private val okSignRepo: OKSignRepository,
     historyRepo: HistoryRepository,
-    settingsRepo: SettingsRepository
+    settingsRepo: SettingsRepository,
+    private val sessionManager: SessionManager,
 ) : BaseStateViewModel<HomeUiState>() {
 
     private val uiSettings: Settings<UISettings> = settingsRepo.uiSettings
@@ -106,6 +122,14 @@ class HomeViewModel @Inject constructor(
         _uiState.update { HomeUiState(isLoading = true) }
         try {
             homeRepo.refresh(cached)
+        } catch (e: LoginExpiredException) {
+            val account = sessionManager.currentAccount.firstOrNull()
+            sessionManager.switchAccount(uid = -1)
+            if (NotificationUtils.checkPermission((context))) {
+                notifyLoginExpire(msg = e.message, account)
+            } else {
+                throw e
+            }
         } catch (_: TiebaNotLoggedInException) {
             // Ignore
         }
@@ -130,4 +154,26 @@ class HomeViewModel @Inject constructor(
     }
 
     fun onListModeChanged() = uiSettings.save { it.copy(homeForumList = !it.homeForumList) }
+
+    @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
+    private fun notifyLoginExpire(msg: String, account: Account?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationUtils.createChannel(
+                channelId = NotificationUtils.CHANNEL_ID_ACCOUNT,
+                name = context.getString(R.string.title_account_manage),
+                importance = NotificationManagerCompat.IMPORTANCE_HIGH
+            )
+        }
+
+        NotificationUtils.notificationManager.notify(
+            NotificationUtils.ID_LOGIN_EXPIRE,
+            NotificationCompat.Builder(context, NotificationUtils.CHANNEL_ID_ACCOUNT)
+                .setContentTitle(msg)
+                .setTicker(msg)
+                .setContentText(StringUtil.getUserNameString(false, account?.name ?: "", account?.nickname))
+                .setSmallIcon(R.drawable.ic_launcher_new_monochrome)
+                .setOnlyAlertOnce(true)
+                .build()
+        )
+    }
 }

@@ -69,6 +69,8 @@ internal fun writeResponseError(
     code in SECURITY_CODES ->
         VerificationRequiredException(code, message, VerificationChallenge.Security(code))
 
+    code == 1 && message.contains("登录失败") -> LoginExpiredException(code, message)
+
     code != 0 -> TiebaServerException(code, message, response)
     else -> null
 }
