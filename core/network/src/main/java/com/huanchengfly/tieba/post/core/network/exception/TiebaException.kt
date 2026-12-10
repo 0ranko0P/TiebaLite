@@ -10,7 +10,7 @@ open class TiebaException(message: String?) : IOException(message ?: "未知错�
     }
 }
 
-object TiebaUnknownException : TiebaException("未知错误") {
+class TiebaUnknownException(message: String? = null) : TiebaException(message ?: "未知错误") {
     override val code: Int
         get() = -1
 }

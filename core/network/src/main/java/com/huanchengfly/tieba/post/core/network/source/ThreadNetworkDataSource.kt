@@ -168,7 +168,7 @@ internal class RetrofitThreadNetworkDataSource @Inject constructor(
         if (data.post_list.isEmpty()) {
             throw TiebaServerException(ERROR_POST_NOMORE, "")
         }
-        if (data.page == null || data.forum == null || data.anti == null) throw TiebaUnknownException
+        if (data.page == null || data.forum == null || data.anti == null) throw TiebaUnknownException()
 
         val lz = data.thread?.author ?: throw TiebaException("Null Lz data")
         val userMap = data.user_list.associateBy { it.id }

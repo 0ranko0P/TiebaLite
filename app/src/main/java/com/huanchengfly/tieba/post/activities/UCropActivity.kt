@@ -54,7 +54,7 @@ class UCropActivity: com.yalantis.ucrop.UCropActivity() {
                     RESULT_CANCELED -> null
 
                     else -> {
-                        val e = intent?.let { UCrop.getError(it) } ?: TiebaUnknownException
+                        val e = intent?.let { UCrop.getError(it) } ?: TiebaUnknownException()
                         Result.failure(e)
                     }
                 }
