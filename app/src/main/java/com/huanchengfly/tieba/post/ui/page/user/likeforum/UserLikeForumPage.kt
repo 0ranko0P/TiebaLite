@@ -14,27 +14,24 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
-import com.huanchengfly.tieba.post.arch.getOrNull
-import com.huanchengfly.tieba.post.arch.pageViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.huanchengfly.tieba.post.arch.LoadStatus
 import com.huanchengfly.tieba.post.core.network.exception.TiebaNotLoggedInException
 import com.huanchengfly.tieba.post.ui.models.user.UserLikeForum
 import com.huanchengfly.tieba.post.ui.page.Destination
+import com.huanchengfly.tieba.post.ui.page.user.likeforum.UserLikeForumViewModel.Companion.UserLikeForumVmFactory
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.defaultBottomIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
-import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 fun UserLikeForumPage(
@@ -42,52 +39,22 @@ fun UserLikeForumPage(
     fluid: Boolean = false,
     lazyListState: LazyListState = rememberLazyListState(),
     onNavigate: (navKey: Destination) -> Unit = {},
-    viewModel: UserLikeForumViewModel = pageViewModel(),
+    viewModel: UserLikeForumViewModel = hiltViewModel<UserLikeForumViewModel, UserLikeForumVmFactory>(
+        key = uid.toString(),
+        creationCallback = { it.create(uid) }
+    ),
 ) {
-    LazyLoad(loaded = viewModel.initialized) {
-        viewModel.send(UserLikeForumUiIntent.Refresh(uid))
-        viewModel.initialized = true
-    }
-
-    val isRefreshing by viewModel.uiState.collectPartialAsState(
-        prop1 = UserLikeForumUiState::isRefreshing,
-        initial = true
-    )
-    val isLoadingMore by viewModel.uiState.collectPartialAsState(
-        prop1 = UserLikeForumUiState::isLoadingMore,
-        initial = false
-    )
-    val error by viewModel.uiState.collectPartialAsState(
-        prop1 = UserLikeForumUiState::error,
-        initial = null
-    )
-    val currentPage by viewModel.uiState.collectPartialAsState(
-        prop1 = UserLikeForumUiState::currentPage,
-        initial = 1
-    )
-    val hasMore by viewModel.uiState.collectPartialAsState(
-        prop1 = UserLikeForumUiState::hasMore,
-        initial = false
-    )
-    val forums by viewModel.uiState.collectPartialAsState(
-        prop1 = UserLikeForumUiState::forums,
-        initial = persistentListOf()
-    )
-
-    val isEmpty by remember {
-        derivedStateOf { forums.isEmpty() }
-    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val isRefreshing = state.refresh == LoadStatus.Loading
+    val error = (state.refresh as? LoadStatus.Error)?.error
 
     StateScreen(
-        isEmpty = isEmpty,
+        isEmpty = state.items.isEmpty(),
         isLoading = isRefreshing,
-        error = error.getOrNull(),
-        onReload = {
-            viewModel.send(UserLikeForumUiIntent.Refresh(uid))
-        },
+        isError = error != null,
+        onReload = viewModel::refresh,
         errorScreen = {
-            val throwable = error.getOrNull()
-            ErrorScreen(error = throwable, showReload = throwable !is TiebaNotLoggedInException)
+            error?.let { ErrorScreen(it, showReload = it !is TiebaNotLoggedInException) }
         },
         screenPadding = PaddingValues.Zero,
     ) {
@@ -95,13 +62,11 @@ fun UserLikeForumPage(
             SwipeUpLazyLoadColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
-                isLoading = isLoadingMore,
-                onLazyLoad = {
-                    viewModel.send(UserLikeForumUiIntent.LoadMore(uid, currentPage))
-                }.takeIf { hasMore },
+                isLoading = isRefreshing,
+                onLazyLoad = viewModel::loadMore.takeIf { state.hasMore },
                 bottomIndicator = defaultBottomIndicator,
             ) {
-                items(items = forums, key = { it.id }) { forum ->
+                items(items = state.items, key = { it.id }) { forum ->
                     UserLikeForumItem(Modifier.fillMaxWidth(), item = forum) {
                         onNavigate(Destination.Forum(forumName = forum.name))
                     }
