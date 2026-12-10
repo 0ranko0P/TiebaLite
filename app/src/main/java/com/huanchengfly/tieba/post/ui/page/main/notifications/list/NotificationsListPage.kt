@@ -27,14 +27,17 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.arch.LoadStatus
+import com.huanchengfly.tieba.post.arch.PagerState
+import com.huanchengfly.tieba.post.core.data.model.NotificationsType
 import com.huanchengfly.tieba.post.core.network.Error
 import com.huanchengfly.tieba.post.core.network.exception.getErrorCode
+import com.huanchengfly.tieba.post.ui.models.message.MessageItemData
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsListViewModel.Companion.NotificationsListVmFactory
 import com.huanchengfly.tieba.post.ui.widgets.compose.BasicPbContentText
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
-import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
@@ -56,23 +59,15 @@ fun NotificationsListPage(
         creationCallback = { factory -> factory.create(type) }
     ),
 ) {
-    LazyLoad(loaded = viewModel.initialized) {
-        viewModel.send(NotificationsListUiIntent.Refresh)
-        viewModel.initialized = true
-    }
-
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val error = uiState.error
-
-    val onRefresh: () -> Unit = {
-        viewModel.send(NotificationsListUiIntent.Refresh)
-    }
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val isRefreshing = uiState.refresh == LoadStatus.Loading
+    val error = (uiState.refresh as? LoadStatus.Error)?.error
 
     StateScreen(
-        isLoading = uiState.isRefreshing,
-        isEmpty = uiState.data.isEmpty(),
+        isLoading = isRefreshing,
+        isEmpty = uiState.items.isEmpty(),
         error = error,
-        onReload = onRefresh.takeIf { error?.getErrorCode() != Error.ERROR_NOT_LOGGED_IN },
+        onReload = viewModel::refresh.takeIf { error?.getErrorCode() != Error.ERROR_NOT_LOGGED_IN },
         screenPadding = contentPadding,
     ) {
         val hideBlocked by viewModel.hideBlocked.collectAsStateWithLifecycle()
@@ -85,12 +80,8 @@ fun NotificationsListPage(
             hideBlocked = hideBlocked,
             contentPadding = contentPadding,
             uiState = uiState,
-            onRefresh = onRefresh,
-            onLoadMore = {
-                if (uiState.hasMore && uiState.data.isNotEmpty()) {
-                    viewModel.send(NotificationsListUiIntent.LoadMore(uiState.currentPage + 1))
-                }
-            }
+            onRefresh = viewModel::refresh,
+            onLoadMore = viewModel::loadMore
         )
     }
 }
@@ -103,15 +94,15 @@ private fun NotificationsListContent(
     listState: LazyListState = rememberLazyListState(),
     hideBlocked: Boolean = false,
     contentPadding: PaddingValues = PaddingValues.Zero,
-    uiState: NotificationsListUiState,
+    uiState: PagerState<MessageItemData>,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
 ) {
     val context = LocalContext.current
-    val isLoadingMore = uiState.isLoadingMore
+    val isLoadingMore = uiState.refresh == LoadStatus.Loading
 
     PullToRefreshBox(
-        isRefreshing = uiState.isRefreshing,
+        isRefreshing = isLoadingMore,
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -128,7 +119,7 @@ private fun NotificationsListContent(
             onLazyLoad = onLoadMore.takeIf { uiState.hasMore },
             bottomIndicator = defaultBottomIndicator,
         ) {
-            items(items = uiState.data, key = { it.lazyListItemKey }) { info ->
+            items(items = uiState.items, key = { it.lazyListItemKey }) { info ->
                 BlockableContent(
                     blocked = info.isBlocked,
                     blockedTip = blockedTip,

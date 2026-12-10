@@ -329,11 +329,11 @@ internal class MixedTiebaApiImpl(
         retrofitTiebaApi.NEW_TIEBA_API.atMe(page)
 
     override suspend fun agreeMe(after: Long): AgreeMeResponse =
-        retrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.agreeMe(
+        retrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API.agreeMe(
             buildProtobufRequestBody(
                 AgreeMeRequest(
                     AgreeMeRequestData(
-                        common = buildCommonRequest(),
+                        common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V22),
                         id = after,
                         rn = 20,
                         scr_w = deviceInfoProvider.screenWidth,
@@ -341,7 +341,7 @@ internal class MixedTiebaApiImpl(
                         scr_dip = deviceInfoProvider.density.toInt(),
                     )
                 ),
-                clientVersion = ClientVersion.TIEBA_V12,
+                clientVersion = ClientVersion.TIEBA_V22,
                 needSToken = true
             )
         )

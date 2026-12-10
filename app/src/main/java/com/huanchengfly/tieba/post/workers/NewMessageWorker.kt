@@ -27,10 +27,10 @@ import androidx.work.workDataOf
 import com.huanchengfly.tieba.post.MainActivityV2
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.components.TbDeepLinkMatcher.URL_NOTIFICATION_BASE
+import com.huanchengfly.tieba.post.core.data.model.NotificationsType
 import com.huanchengfly.tieba.post.core.network.exception.getErrorCode
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.repository.HomeRepository
-import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
 import com.huanchengfly.tieba.post.utils.NotificationUtils
 import com.huanchengfly.tieba.post.utils.NotificationUtils.notificationManager
 import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
