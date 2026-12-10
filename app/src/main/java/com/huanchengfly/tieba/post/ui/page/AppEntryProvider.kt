@@ -22,6 +22,7 @@ import com.huanchengfly.tieba.post.core.navigation.popUpNavigate
 import com.huanchengfly.tieba.post.core.ui.layout.AdaptiveThreadContainer
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.scenes.DetailPaneBackHandlerSceneDecoratorStrategy
+import com.huanchengfly.tieba.post.ui.models.user.EditProfile
 import com.huanchengfly.tieba.post.ui.page.dialogs.CopyTextDialogPage
 import com.huanchengfly.tieba.post.ui.page.forum.ForumPage
 import com.huanchengfly.tieba.post.ui.page.forum.detail.ForumDetailPage
@@ -42,6 +43,7 @@ import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsPage
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPage
 import com.huanchengfly.tieba.post.ui.page.threadstore.ThreadStorePage
 import com.huanchengfly.tieba.post.ui.page.user.UserProfilePage
+import com.huanchengfly.tieba.post.ui.page.user.edit.EditProfilePage
 import com.huanchengfly.tieba.post.ui.page.user.fans.UserFansPage
 import com.huanchengfly.tieba.post.ui.page.user.followlist.FollowListPage
 import com.huanchengfly.tieba.post.ui.page.user.post.UserPostPage
@@ -205,6 +207,10 @@ fun EntryProviderScope<NavKey>.appEntry(
 
     entry<Destination.ThreadStore> {
         ThreadStorePage(navigator)
+    }
+
+    entry<Destination.EditProfile> {
+        EditProfilePage(onBackPressed = onBack)
     }
 
     entry<Destination.UserFans> { navKey ->

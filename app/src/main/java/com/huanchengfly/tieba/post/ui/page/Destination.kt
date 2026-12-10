@@ -93,6 +93,9 @@ sealed interface Destination: NavKey {
     data object ThreadStore: Destination
 
     @Serializable
+    data object EditProfile: Destination
+
+    @Serializable
     data class UserFans(val uid: Long): Destination
 
     @Serializable

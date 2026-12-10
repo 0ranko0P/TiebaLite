@@ -344,12 +344,6 @@
             android:exported="false"
             android:theme="@style/Theme.Transparent" />
 
-        <activity
-            android:name=".ui.page.user.edit.EditProfileActivity"
-            android:configChanges="screenSize|screenLayout|orientation|smallestScreenSize|keyboardHidden"
-            android:label="@string/title_activity_edit_profile"
-            android:windowSoftInputMode="adjustResize" />
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.share.FileProvider"

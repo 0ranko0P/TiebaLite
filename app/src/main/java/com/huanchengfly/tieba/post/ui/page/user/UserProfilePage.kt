@@ -127,12 +127,10 @@ import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
-import com.huanchengfly.tieba.post.core.ui.util.goToActivity
 import com.huanchengfly.tieba.post.ui.models.user.PermissionList
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.page.user.UserProfileViewModel.Companion.UserProfileVmFactory
-import com.huanchengfly.tieba.post.ui.page.user.edit.EditProfileActivity
 import com.huanchengfly.tieba.post.ui.page.user.likeforum.UserLikeForumPage
 import com.huanchengfly.tieba.post.ui.page.user.post.UserPostList
 import com.huanchengfly.tieba.post.ui.page.user.thread.UserThreadPage
@@ -408,7 +406,7 @@ fun UserProfilePage(
                     isRequestingFollow = uiState.isRequestingFollow,
                     onActionClicked = {
                         when {
-                            isSelf -> context.goToActivity<EditProfileActivity>()
+                            isSelf -> navigator.navigate(Destination.EditProfile)
 
                             userProfile.following -> viewModel.onUnFollowClicked()
 

@@ -17,6 +17,8 @@ object Error {
     const val ERROR_LOGGED_IN_EXPIRED = 12
     const val ERROR_UPDATE_NOT_ENABLE = 100
     const val ERROR_ACCOUNT_BLOCKED = 220012
+    /** The upload of a portrait that waits for review, which the server sends as an error. */
+    const val ERROR_PORTRAIT_IN_REVIEW = 300003
     const val ERROR_POST_NOMORE = 350006
 }
 

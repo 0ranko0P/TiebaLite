@@ -1,11 +1,12 @@
 package com.huanchengfly.tieba.post.ui.page.user.edit
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Bundle
+import androidx.activity.compose.ManagedActivityResultLauncher
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
-import androidx.activity.viewModels
 import androidx.annotation.ColorInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,10 +39,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,13 +53,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.activities.TranslucentThemeActivity.Companion.currentThemeNoTrans
 import com.huanchengfly.tieba.post.activities.UCropActivity
-import com.huanchengfly.tieba.post.activities.UCropActivity.Companion.registerUCropResult
-import com.huanchengfly.tieba.post.arch.BaseComposeActivity
-import com.huanchengfly.tieba.post.arch.collectIn
+import com.huanchengfly.tieba.post.activities.UCropActivity.Companion.UCropContract
+import com.huanchengfly.tieba.post.arch.LoadStatus
+import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
@@ -69,124 +69,114 @@ import com.huanchengfly.tieba.post.ui.models.user.EditProfile
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
-import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
 import com.huanchengfly.tieba.post.ui.widgets.compose.OutlineCounterTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.yalantis.ucrop.UCrop
-import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import java.io.File
 
-@AndroidEntryPoint
-class EditProfileActivity : BaseComposeActivity() {
+private val Context.croppedPortrait: File
+    get() = File(cacheDir, "cropped_portrait")
 
-    private val portraitFile: File
-        get() = File(cacheDir, "cropped_portrait")
+/**
+ * @return UCrop to launch [UCropActivity]
+ * */
+private fun buildUCropOptions(
+    sourceUri: Uri,
+    destUri: Uri,
+    @ColorInt primaryColor: Int
+): UCrop {
+    return UCrop.of(sourceUri, destUri)
+        .withAspectRatio(1f, 1f)
+        .withOptions(UCrop.Options().apply {
+            setShowCropFrame(true)
+            setShowCropGrid(true)
+            setToolbarColor(primaryColor)
+            setLogoColor(primaryColor)
+            setCompressionFormat(Bitmap.CompressFormat.JPEG)
+        })
+}
+
+@Composable
+private fun rememberPortraitPicker(onPicked: (File) -> Unit): ManagedActivityResultLauncher<PickVisualMediaRequest, Uri?> {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     // Launch UCropActivity for result (cropped portrait)
-    private val uCropLauncher = registerUCropResult { result ->
+    val uCropLauncher = rememberLauncherForActivityResult(UCropContract()) { result ->
         result?.run { // null when RESULT_CANCELED, do nothing
             onSuccess {
-                viewModel.send(EditProfileIntent.UploadPortrait(portraitFile))
+                onPicked(context.croppedPortrait)
             }
             onFailure { e ->
-                toastShort(e.message ?: getString(R.string.error_unknown))
+                context.toastShort(e.message ?: context.getString(R.string.error_unknown))
             }
         }
     }
 
-    private val pickMediasLauncher = registerForActivityResult(PickVisualMedia()) { uri ->
-        if (uri == null) return@registerForActivityResult
-        lifecycleScope.launch {
+    return rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+
+        coroutineScope.launch {
             delay(240L) // Wait exit animation of MediaPicker Activity
 
             // Launch UCropActivity now
             val colorScheme = ThemeUtil.getRawTheme().colorScheme
             val primaryColor = colorScheme.primary.toArgb()
-            uCropLauncher.launch(buildUCropOptions(uri, primaryColor))
+            val out = Uri.fromFile(context.croppedPortrait)
+            uCropLauncher.launch(buildUCropOptions(uri, out, primaryColor))
         }
     }
+}
 
-    private val viewModel: EditProfileViewModel by viewModels()
+@Composable
+fun EditProfilePage(
+    onBackPressed: () -> Unit,
+    viewModel: EditProfileViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val portraitPickerLauncher = rememberPortraitPicker(
+        onPicked = { viewModel.onUploadPortrait(it) }
+    )
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.decorView.setBackgroundColor(0)
-        viewModel.uiEventFlow
-            .filterIsInstance<EditProfileEvent>()
-            .collectIn(lifecycleOwner = this, collector = ::handleEvent)
-    }
-
-    @Composable
-    override fun Content() {
-        LazyLoad(loaded = viewModel.initialized) {
-            viewModel.send(EditProfileIntent.Init)
-            viewModel.initialized = true
-        }
-
-        TiebaLiteTheme(colorSchemeExt = currentThemeNoTrans()) {
-            EditProfileScaffold(viewModel, onBackPressed = ::finish)
-
-            val colorScheme = MaterialTheme.colorScheme
-            LaunchedEffect(colorScheme) {
-                windowInsetsController.isAppearanceLightStatusBars = ThemeUtil.isStatusBarFontDark(colorScheme)
-                windowInsetsController.isAppearanceLightNavigationBars = ThemeUtil.isNavigationBarFontDark(colorScheme)
-            }
-        }
-    }
-
-    private fun handleEvent(event: EditProfileEvent) {
+    viewModel.uiEvent.collectUiEventWithLifecycle { event ->
         when (event) {
-            is EditProfileEvent.Submit.Result -> {
-                if (event.success) {
-                    if (event.changed) toastShort(R.string.toast_success)
-                    finish()
-                } else {
-                    toastShort(event.message)
-                }
+            is EditProfileEvent.SubmitSuccess -> {
+                toastShort(R.string.toast_success)
+                onBackPressed()
             }
 
-            EditProfileEvent.UploadPortrait.Pick -> {
-                pickMediasLauncher.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-            }
+            is EditProfileEvent.SubmitFail -> toastShort(event.message)
 
-            is EditProfileEvent.UploadPortrait.Fail -> toastShort(event.error)
-            is EditProfileEvent.UploadPortrait.Success -> toastShort(event.message)
+            is EditProfileEvent.UploadPortrait -> toastShort(event.message)
         }
     }
 
-    /**
-     * @return UCrop to launch [UCropActivity]
-     * */
-    private fun buildUCropOptions(sourceUri: Uri, @ColorInt primaryColor: Int): UCrop {
-        val destUri = Uri.fromFile(portraitFile)
-        return UCrop.of(sourceUri, destUri)
-            .withAspectRatio(1f, 1f)
-            .withOptions(UCrop.Options().apply {
-                setShowCropFrame(true)
-                setShowCropGrid(true)
-                setToolbarColor(primaryColor)
-                setLogoColor(primaryColor)
-                setCompressionFormat(Bitmap.CompressFormat.JPEG)
-            })
-    }
+    EditProfileScaffold(
+        uiState = uiState,
+        onBackPressed = onBackPressed,
+        onSubmitProfile = viewModel::onSubmitProfile,
+        onUploadPortrait = {
+            portraitPickerLauncher.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+        },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditProfileScaffold(
-    viewModel: EditProfileViewModel,
+    uiState: EditProfileState,
     onBackPressed: () -> Unit,
+    onSubmitProfile: (EditProfile) -> Unit,
+    onUploadPortrait: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val uiState by viewModel.uiState.collectAsState()
 
-    var editProfile: EditProfile? by remember { mutableStateOf(null) }
+    var editProfile: EditProfile? by remember(uiState) { mutableStateOf(null) }
     uiState.edit?.let {
         LaunchedEffect(editProfile == null) {
             editProfile = it // Copy this profile for edit
@@ -199,17 +189,14 @@ private fun EditProfileScaffold(
                 titleRes = R.string.title_activity_edit_profile,
                 navigationIcon = { BackNavigationIcon(onBackPressed = onBackPressed) },
                 actions = {
-                    val allowSubmit by remember {
-                        derivedStateOf {
-                           !uiState.isSubmitting && !editProfile?.nickName.isNullOrEmpty() && editProfile != uiState.edit
-                        }
-                    }
+                    val edit = editProfile ?: return@CenterAlignedTopAppBar
+                    val allowSubmit = !uiState.isSubmitting && !edit.nickName.isEmpty() && edit != uiState.edit
                     FadedVisibility(visible = allowSubmit) {
                         ActionItem(
                             icon = Icons.Rounded.Save,
                             contentDescription = R.string.button_save_profile,
                             enabled = allowSubmit,
-                            onClick = { viewModel.onSubmitProfile(newProfile = editProfile!!) }
+                            onClick = { onSubmitProfile(editProfile!!) }
                         )
                     }
                 },
@@ -219,8 +206,8 @@ private fun EditProfileScaffold(
         backgroundColor = MaterialTheme.colorScheme.background,
     ) { contentPadding ->
         StateScreen(
-            isLoading = uiState.isLoading,
-            error = uiState.error,
+            isLoading = uiState.load == LoadStatus.Loading,
+            error = (uiState.load as? LoadStatus.Error)?.error,
             screenPadding = contentPadding,
         ) {
             editProfile?.let { profile ->
@@ -248,7 +235,7 @@ private fun EditProfileScaffold(
                         onSexChange = {
                             editProfile = profile.copy(sex = it)
                         },
-                        onUploadPortrait = { viewModel.send(EditProfileIntent.UploadPortraitStart) },
+                        onUploadPortrait = onUploadPortrait,
                     )
                 }
             }

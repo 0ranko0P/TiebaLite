@@ -9,6 +9,8 @@ import com.huanchengfly.tieba.post.core.common.ktx.booleanToInt
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.database.dao.UserProfileDao
 import com.huanchengfly.tieba.post.core.database.model.UserProfile
+import com.huanchengfly.tieba.post.core.network.Error.ERROR_PORTRAIT_IN_REVIEW
+import com.huanchengfly.tieba.post.core.network.exception.TiebaServerException
 import com.huanchengfly.tieba.post.core.network.model.FanListBean
 import com.huanchengfly.tieba.post.core.network.model.FollowBean
 import com.huanchengfly.tieba.post.core.network.model.FollowListBean
@@ -187,9 +189,13 @@ class UserProfileRepository @Inject constructor(
         )
     }
 
-    suspend fun uploadPortrait(file: File): String {
+    suspend fun uploadPortrait(file: File): String? {
         credentialProvider.requireTbs()
-        return networkDataSource.uploadPortrait(file)
+        return try {
+            networkDataSource.uploadPortrait(file)
+        } catch (e: TiebaServerException) {
+            if (e.code == ERROR_PORTRAIT_IN_REVIEW) e.message else throw e
+        }
     }
 
     suspend fun getUserBlackInfo(uid: Long): PermissionList? {
