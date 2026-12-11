@@ -6,9 +6,6 @@
     <a href="https://github.com/0ranko0P/TiebaLite/actions/workflows/build.yml">
         <img alt="Build Status" src="https://github.com/0ranko0P/TiebaLite/actions/workflows/build.yml/badge.svg?branch=main">
     </a>
-    <a href="https://t.me/tblite_discuss">
-        <img alt="Status" src="https://img.shields.io/badge/-Telegram-blue?logo=telegram&style=flat">
-    </a>
     <br/>
     <br/>
     <p>极简的贴吧<strong>第三方</strong>客户端</p>
