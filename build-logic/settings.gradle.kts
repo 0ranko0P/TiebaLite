@@ -20,6 +20,9 @@ dependencyResolutionManagement {
         create("libs") {
             from(files("../gradle/libs.versions.toml"))
         }
+        create("sdks") {
+            from(files("../gradle/sdks.versions.toml"))
+        }
     }
 }
 

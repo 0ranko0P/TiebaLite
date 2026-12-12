@@ -30,7 +30,6 @@ abstract class AndroidApplicationConventionPlugin : Plugin<Project> {
             extensions.configure<ApplicationExtension> {
                 configureKotlinAndroid(this)
                 configureAndroidSigning(this)
-                defaultConfig.targetSdk = 35
                 testOptions.animationsDisabled = true
                 // configureGradleManagedDevices(this)
             }

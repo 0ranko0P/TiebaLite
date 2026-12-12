@@ -16,6 +16,7 @@
 
 package com.huanchengfly.tieba
 
+import com.android.build.api.dsl.ApplicationDefaultConfig
 import com.android.build.api.dsl.CommonExtension
 import org.gradle.api.JavaVersion
 import org.gradle.api.Project
@@ -34,10 +35,15 @@ internal fun Project.configureKotlinAndroid(
     commonExtension: CommonExtension,
 ) {
     commonExtension.apply {
-        compileSdk = 37
+        compileSdk {
+            version = release(sdks.findVersion("android.sdk.compile").get())
+        }
 
         defaultConfig.apply {
-            minSdk = 24
+            minSdk = sdks.findVersionInt("android.sdk.min")
+            if (this is ApplicationDefaultConfig) {
+                targetSdk = sdks.findVersionInt("android.sdk.target")
+            }
         }
 
         compileOptions.apply {
