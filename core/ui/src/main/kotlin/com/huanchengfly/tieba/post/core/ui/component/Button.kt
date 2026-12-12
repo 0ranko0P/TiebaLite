@@ -29,6 +29,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
@@ -38,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -263,3 +266,12 @@ fun DeleteIconButton(
         Text(text = stringResource(R.string.core_ui_btn_delete))
     }
 }
+
+@Suppress("UnusedReceiverParameter")
+@Stable
+@Composable
+fun ToggleButtonDefaults.shapes(
+    shape: Shape = ToggleButtonDefaults.shape,
+    pressedShape: Shape = ToggleButtonDefaults.pressedShape,
+    checkedShape: Shape = ToggleButtonDefaults.checkedShape,
+): ToggleButtonShapes = ToggleButtonShapes(shape, pressedShape, checkedShape)

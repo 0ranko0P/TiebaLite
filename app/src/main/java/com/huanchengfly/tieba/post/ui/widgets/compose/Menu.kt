@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.CheckableDropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MenuAnchorPosition
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,9 +111,9 @@ class MenuScope(
         pickedIndicator: @Composable (() -> Unit)? = null,
         onClick: () -> Unit
     ) =
-        DropdownMenuItem(
-            selected = picked,
-            onClick = {
+        CheckableDropdownMenuItem(
+            checked = picked,
+            onCheckedChange = {
                 if (!picked) {
                     onClick()
                 }
@@ -120,7 +122,7 @@ class MenuScope(
             text = { Text(text = text) },
             shapes = MenuDefaults.itemShapes(),
             modifier = modifier,
-            trailingIcon = pickedIndicator,
+            trailingContent = pickedIndicator,
             contentPadding = menuItemContentPadding,
         )
 
@@ -205,8 +207,11 @@ fun ClickMenu(
                     menuState.dismiss()
                     onDismiss?.invoke()
                 },
-                offset = menuState.offset.toDpOffset(),
                 modifier = modifier,
+                popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
+                    dropdownMenuAnchorPosition = MenuAnchorPosition.Below,
+                    offset = menuState.offset.toDpOffset()
+                ),
             ) {
                 DropdownMenuGroup(
                     shapes = MenuDefaults.groupShapes(),
@@ -252,12 +257,16 @@ fun LongClickMenu(
     ) {
         content()
 
+        if (!menuState.expanded) return@Box
         Box {
             DropdownMenuPopup(
                 expanded = menuState.expanded,
                 onDismissRequest = menuState::dismiss,
-                offset = menuState.offset.toDpOffset(),
                 modifier = modifier,
+                popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
+                    dropdownMenuAnchorPosition = MenuAnchorPosition.Below,
+                    offset = menuState.offset.toDpOffset()
+                ),
             ) {
                 val menuScope = MenuScope(menuState, menuItemContentPadding)
                 DropdownMenuGroup(
@@ -286,15 +295,7 @@ class MenuState internal constructor() {
     val expanded: Boolean
         get() = _expanded
 
-    private var _offset by mutableStateOf(Offset.Zero)
-    /** Current offset from the original position of the menu*/
-    var offset: Offset
-        get() = _offset
-        set(value) {
-            if (value != _offset) {
-                _offset = value
-            }
-        }
+    var offset by mutableStateOf(Offset.Zero)
 
     fun toggle() {
         _expanded = !expanded

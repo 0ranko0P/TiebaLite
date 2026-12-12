@@ -186,7 +186,6 @@ fun VoicePlayer(
             DropdownMenuPopup(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
-                offset = DpOffset.Zero,
             ) {
                 DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
                     DropdownMenuItem(

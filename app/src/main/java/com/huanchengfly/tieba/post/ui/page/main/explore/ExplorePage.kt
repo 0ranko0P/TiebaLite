@@ -25,9 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -52,10 +55,12 @@ import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.L
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isFloatingNavigationBar
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.TbNavigationSuiteType.Companion.isNavigationBar
+import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.core.network.model.protos.OriginThreadInfo
 import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
+import com.huanchengfly.tieba.post.core.ui.component.shapes
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
@@ -137,7 +142,7 @@ private fun ExploreTabRow(
     pages: List<ExploreType>
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val colors = ToggleButtonDefaults.toggleButtonColors(
+    val colors = ToggleButtonDefaults.colors(
         containerColor = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     )
@@ -333,11 +338,16 @@ fun Modifier.topAppBarBlurEffect(
     }
 }
 
+private val exploreFeedItemBackground: Color
+    @ReadOnlyComposable @Composable get() = with(MaterialTheme.colorScheme) {
+        if (!isTranslucent) surfaceContainerLowest else surfaceColorAtElevation(2.dp)
+    }
+
 @Composable
 fun Modifier.exploreFeedItemModifier(cardLayout: Boolean): Modifier {
     return this then if (cardLayout) {
         Modifier.clip(shape = MaterialTheme.shapes.medium)
-            .background(color = MaterialTheme.colorScheme.surfaceContainerLowest)
+            .background(color = exploreFeedItemBackground)
     } else {
         Modifier.cardBottomDivider(color = DividerDefaults.color)
     }

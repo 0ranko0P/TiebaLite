@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -122,10 +123,14 @@ fun ColorPickerDialog(
                 Row(
                     modifier = paddingModifier.height(24.dp)
                 ) {
+                    val sliderState = rememberSliderState(value = color.value)
                     Text(text = stringResource(R.string.brightness))
                     RoundedSlider(
-                        value = color.value,
-                        onValueChange = { color = color.copy(value = it) },
+                        state = sliderState,
+                        onValueChange = {
+                            color = color.copy(value = it)
+                            sliderState.value = it
+                        },
                         modifier = Modifier.padding(start = 12.dp),
                     )
                 }

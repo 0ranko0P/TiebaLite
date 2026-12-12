@@ -33,6 +33,7 @@ import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -96,13 +97,15 @@ internal fun LabeledProgressSlider(
       SeekTimeThumb(progressState, sliderState, interactionSource)
     },
 ) {
+  val sliderState = rememberSliderState(0f, 0, trackRange = 0f..1f)
   var sliderWidthPx by remember { mutableIntStateOf(0) }
   ProgressIndicator(player, totalTickCount = sliderWidthPx, scope) {
     var isDragging by remember { mutableStateOf(false) }
     var seekPosition by remember { mutableFloatStateOf(0f) }
+    sliderState.value = if (isDragging) seekPosition else currentPositionProgress
 
     Slider(
-      value = if (isDragging) seekPosition else currentPositionProgress,
+      state = sliderState,
       onValueChange = {
         isDragging = true
         seekPosition = it

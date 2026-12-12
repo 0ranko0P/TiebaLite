@@ -50,7 +50,6 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.UiMediaScope.Posture
 import androidx.compose.ui.derivedMediaQuery
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
@@ -251,7 +250,7 @@ fun VideoPlayer(
     val gridConfig by derivedMediaQuery {
         when {
             pipState.isInPictureInPictureMode -> PlayerGridConfig.defaultConfig
-            windowPosture == Posture.Tabletop -> PlayerGridConfig.tabletopConfig
+            windowPosture.isTabletop -> PlayerGridConfig.tabletopConfig
             else -> PlayerGridConfig.defaultConfig
         }
     }

@@ -68,13 +68,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -518,10 +518,10 @@ private fun SlidersWidgetRow(
             StrongBox(
                 modifier = Modifier.align(Alignment.BottomStart)
             ) {
-                var slider by remember { mutableFloatStateOf(0.3f) }
+                val sliderState = rememberSliderState(0.3f)
                 RoundedSlider(
-                    value = slider,
-                    onValueChange = { slider = it },
+                    state = sliderState,
+                    onValueChange = { sliderState.value = it },
                     modifier = Modifier.graphicsLayer {
                         translationX = ThemeItemMargin.toPx()
                         translationY = 12.dp.toPx()

@@ -70,7 +70,7 @@ fun Dislike(
                 pressedShape = MaterialTheme.shapes.medium,
                 checkedShape = CircleShape
             )
-            val toggleButtonColors = ToggleButtonDefaults.toggleButtonColors(
+            val toggleButtonColors = ToggleButtonDefaults.colors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             )

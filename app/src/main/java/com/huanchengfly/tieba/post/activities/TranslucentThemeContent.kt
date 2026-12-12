@@ -49,6 +49,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -393,19 +394,17 @@ private fun ImageFilterPanel(
         thumbColor = remember(color) { Color(ColorUtils.getDarkerColor(color.toArgb())) }
     )
 
-    // Delay blur progress changes until onValueChangeFinished
-    val blurState = rememberSliderState(value = blur, steps = 124, valueRange = 0f..125.0f)
-    LaunchedEffect(onBlurChanged, blurState) {
-        blurState.onValueChangeFinished = { onBlurChanged(blurState.value) }
-    }
-
     Row(verticalAlignment = Alignment.CenterVertically) {
+        val alphaState = rememberSliderState(alpha, 0, trackRange = 0f..1f)
         val interactionSource = remember { MutableInteractionSource() }
 
         Text(text = stringResource(R.string.title_translucent_theme_alpha), style = titleStyle)
         Slider(
-            value = alpha,
-            onValueChange = onAlphaChanged,
+            state = alphaState,
+            onValueChange = {
+                alphaState.value = it
+                onAlphaChanged(it)
+            },
             modifier = Modifier.weight(1.0f).padding(start = 8.dp),
             colors = sliderColors,
             interactionSource = interactionSource,
@@ -418,15 +417,21 @@ private fun ImageFilterPanel(
         )
         ColorSliderResetButton(tint = sliderColors.thumbColor) {
             onAlphaChanged(1.0f)
+            alphaState.value = 1.0f
         }
     }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
+        val blurState = rememberSliderState(value = blur, steps = 124, trackRange = 0f..125.0f)
         val interactionSource = remember { MutableInteractionSource() }
 
         Text(text = stringResource(R.string.title_translucent_theme_blur), style = titleStyle)
         Slider(
             state = blurState,
+            onValueChange = { blurState.value = it },
+            onValueChangeFinished = {
+                onBlurChanged(blurState.value)
+            },
             modifier = Modifier.weight(1.0f).padding(start = 8.dp),
             colors = sliderColors,
             interactionSource = interactionSource,
@@ -439,6 +444,7 @@ private fun ImageFilterPanel(
         )
         ColorSliderResetButton(tint = sliderColors.thumbColor) {
             onBlurChanged(0f)
+            blurState.value = 0f
         }
 
         // Sync after vm initialize saved blur value
