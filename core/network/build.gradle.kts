@@ -28,6 +28,7 @@ dependencies {
     api(project(":core:common"))
     api(libs.wire.runtime)
 
+    implementation(libs.androidx.collection)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.squareup.okhttp3)
     implementation(libs.squareup.retrofit2)

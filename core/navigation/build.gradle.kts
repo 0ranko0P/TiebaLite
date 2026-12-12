@@ -12,6 +12,7 @@ dependencies {
     api(project(":core:common"))
     api(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.collection)
     implementation(libs.androidx.savedstate.compose)
     implementation(libs.androidx.lifecycle.viewModel.navigation3)
 }
