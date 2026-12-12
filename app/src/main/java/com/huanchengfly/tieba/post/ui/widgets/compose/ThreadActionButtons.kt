@@ -2,10 +2,8 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import android.content.Context
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -17,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
+import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.core.ui.R as CoreUiR
@@ -44,10 +44,10 @@ private fun ActionBtn(
 ) {
     Row(
         modifier = modifier
-            .onNotNull(onClick) { clickable(onClick = it) }
+            .onNotNull(onClick) { clickableNoIndication(onClick = it) }
             .padding(vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
         Icon(
             imageVector = icon,
@@ -60,6 +60,7 @@ private fun ActionBtn(
     }
 }
 
+@Stable
 private fun Context.shortNumString(number: Long, @StringRes defaultRes: Int): String {
     return if (number <= 0) {
         getString(defaultRes)
@@ -83,10 +84,10 @@ fun ThreadActionButtonRow(
 ) {
     val context = LocalContext.current
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         ActionBtn(
-            modifier = Modifier.weight(1f),
             text = context.shortNumString(shares, CoreUiR.string.core_ui_title_share),
             icon = Icons.Rounded.SwapCalls,
             contentDescription = stringResource(id = CoreUiR.string.core_ui_title_share),
@@ -94,7 +95,6 @@ fun ThreadActionButtonRow(
         )
 
         ActionBtn(
-            modifier = Modifier.weight(1f),
             text = context.shortNumString(replies.toLong(), R.string.title_reply),
             icon = TbIcons.CommentNew,
             contentDescription = stringResource(id = R.string.desc_comment),
@@ -102,7 +102,6 @@ fun ThreadActionButtonRow(
         )
 
         ActionBtn(
-            modifier = Modifier.weight(1f),
             icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
             contentColor = if (liked) {
                 MaterialTheme.colorScheme.primary

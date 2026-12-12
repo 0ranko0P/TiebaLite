@@ -124,22 +124,20 @@ internal val CardHorizontalSpacing = 16.dp
 
 internal val DefaultCardPaddings = PaddingValues(horizontal = CardHorizontalSpacing)
 
-/** The default thickness of Feed Card divider. */
-internal val CardDividerThickness = 2.dp
-
 /** The default amount of time that [FeedVideoPreview] should be considered visible. */
 private const val VIDEO_MIN_VISIBLE_DURATION_MS = 500L
 
 fun Modifier.cardBottomDivider(
     color: Color,
     horizontalSpacing: Dp = CardHorizontalSpacing,
+    thickness: Dp = DividerDefaults.Thickness,
 ): Modifier = this.drawWithCache {
     onDrawBehind {
         drawLine(
             color = color,
-            strokeWidth = CardDividerThickness.toPx(),
+            strokeWidth = thickness.toPx(),
             start = Offset(horizontalSpacing.toPx(), size.height),
-            end = Offset(size.width - horizontalSpacing.toPx(), size.height - CardDividerThickness.toPx() / 2),
+            end = Offset(size.width - horizontalSpacing.toPx(), size.height - thickness.toPx() / 2),
         )
     }
 }
@@ -573,29 +571,35 @@ fun FeedCard(
                         .padding(16.dp)
                 )
             }
-
-            if (onClickForum != null) {
-                ForumInfoChip(
-                    forumName = forumName,
-                    avatarUrl = forumAvatar,
-                    onClick = { onClickForum(thread) }
-                )
-            }
         },
         action = {
-            ThreadActionButtonRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shares = thread.shareNum,
-                replies = thread.replyNum,
-                likes = thread.like.count,
-                liked = thread.like.liked,
-                onShareClicked = {
-                    val userName = thread.author.name
-                    TiebaUtil.shareThread(context, thread.title, thread.id, userName)
-                },
-                onReplyClicked = { onClickReply(thread) },
-                onAgreeClicked = { onLike(thread) }
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1.0f)) {
+                    if (onClickForum != null) {
+                        ForumInfoChip(
+                            forumName = forumName,
+                            avatarUrl = forumAvatar,
+                            onClick = { onClickForum(thread) }
+                        )
+                    }
+                }
+
+                ThreadActionButtonRow(
+                    shares = thread.shareNum,
+                    replies = thread.replyNum,
+                    likes = thread.like.count,
+                    liked = thread.like.liked,
+                    onShareClicked = {
+                        val userName = thread.author.name
+                        TiebaUtil.shareThread(context, thread.title, thread.id, userName)
+                    },
+                    onReplyClicked = { onClickReply(thread) },
+                    onAgreeClicked = { onLike(thread) }
+                )
+            }
         },
         onClick = { onClick(thread) },
         modifier = modifier
