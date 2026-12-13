@@ -7,6 +7,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
@@ -42,6 +43,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBarDefaults
@@ -74,6 +76,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.LookaheadScope
@@ -81,9 +86,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.times
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.compose.ui.util.fastMap
@@ -142,11 +149,13 @@ import com.huanchengfly.tieba.post.ui.page.settings.rememberSettingsSceneStrateg
 import com.huanchengfly.tieba.post.ui.page.settings.settingsEntry
 import com.huanchengfly.tieba.post.ui.scenes.rememberTbThemeSceneDecoratorStrategy
 import com.huanchengfly.tieba.post.ui.widgets.compose.AccountNavIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultBackToTopFAB
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TbHazeState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberTbHazeState
 import com.huanchengfly.tieba.post.utils.LocalAccount
+import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -209,7 +218,8 @@ fun MainPage(
     val coroutineScope = rememberCoroutineScope()
     val uiSettings = LocalUISettings.current
     val navigationState = navigator.state
-    val loggedIn = LocalAccount.current != null
+    val account = LocalAccount.current
+    val loggedIn = account != null
     val mainDestinations: List<MainDestination> = remember(loggedIn, uiSettings.hideExplore) {
         listOfNotNull(
             MainDestination.Home,
@@ -249,6 +259,9 @@ fun MainPage(
 
             MainNavigationItems(
                 items = mainDestinations,
+                userAvatar = account?.run {
+                    remember(portrait) { StringUtil.getAvatarUrl(portrait) }
+                },
                 isSelected = { it === navigationState.currentTopLevelKey },
                 onSelect = { dest ->
                     navigator.navigate(key = dest)
@@ -447,11 +460,59 @@ private fun NavigationLabel.visible(selected: Boolean): Boolean {
     }
 }
 
+private val AvatarBorderWidth: Dp = 1.5.dp
+
+/**
+ * YouTube-style user avatar icon for [NavigationSuiteItem
+ * ][androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem]
+ *
+ * A [UserNavigationItemIcon] renders a circular user avatar inside a NavigationSuiteItem.
+ * When [selected] is `true`, an animated selection border is drawn around the avatar.
+ *
+ * @param selected whether the navigation item is currently selected
+ * @param userAvatar URL of the user avatar
+ * @param modifier the [Modifier] to be applied to this icon
+ */
+@Composable
+private fun UserNavigationItemIcon(selected: Boolean, userAvatar: String, modifier: Modifier = Modifier) {
+    val progressAni = remember { Animatable(0f) }
+    val animationSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+    LaunchedEffect(selected) {
+        progressAni.animateTo(if (selected) 1.0f else 0f, animationSpec)
+    }
+
+    val contentColor = LocalContentColor.current
+    Box(
+        modifier = modifier
+            .drawWithContent {
+                if (progressAni.value > 0) {
+                    val bWidth = (progressAni.value * AvatarBorderWidth).toPx()
+                    drawCircle(contentColor, style = Stroke(bWidth, 0f, StrokeCap.Square))
+                }
+                drawContent()
+            },
+    ) {
+        Avatar(
+            data = userAvatar,
+            modifier = Modifier
+                .size(Sizes.Tiny)
+                .graphicsLayer {
+                    if (progressAni.value > 0) {
+                        val minScale = (Sizes.Tiny - AvatarBorderWidth * 2 - 0.4.dp) / Sizes.Tiny
+                        scaleX = lerp(1f, minScale, fraction = progressAni.value)
+                        scaleY = scaleX
+                    }
+                }
+        )
+    }
+}
+
 @Composable
 private fun MainNavigationItems(
     items: List<MainDestination>,
     isSelected: (MainDestination) -> Boolean,
     modifier: Modifier = Modifier,
+    userAvatar: String? = null,
     onSelect: (MainDestination) -> Unit = {},
     onReSelect: (MainDestination) -> Unit = {},
     mainNavigationSuiteType: TbNavigationSuiteType = calculateMainNavigationSuiteType(),
@@ -467,14 +528,18 @@ private fun MainNavigationItems(
                 if (selected) onReSelect(destination) else onSelect(destination)
             },
             icon = {
-                Icon(
-                    painter = rememberAnimatedVectorPainter(
-                        animatedImageVector = AnimatedImageVector.animatedVectorResource(destination.iconRes),
-                        atEnd = selected
-                    ),
-                    modifier = Modifier.size(Sizes.Tiny),
-                    contentDescription = stringResource(destination.titleRes),
-                )
+                if (destination !== MainDestination.User || userAvatar == null) {
+                    Icon(
+                        painter = rememberAnimatedVectorPainter(
+                            animatedImageVector = AnimatedImageVector.animatedVectorResource(destination.iconRes),
+                            atEnd = selected
+                        ),
+                        modifier = Modifier.size(Sizes.Tiny),
+                        contentDescription = stringResource(destination.titleRes),
+                    )
+                } else {
+                    UserNavigationItemIcon(selected, userAvatar)
+                }
             },
             label = if (bottomNavLabel.visible(selected)) {
                 { Text(stringResource(id = destination.titleRes)) }
