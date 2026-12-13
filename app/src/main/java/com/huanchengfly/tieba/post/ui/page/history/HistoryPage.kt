@@ -42,7 +42,6 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -60,9 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -107,6 +104,7 @@ import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.repository.UserHistory
 import com.huanchengfly.tieba.post.ui.ForumAvatarSharedBoundsKey
 import com.huanchengfly.tieba.post.ui.ForumTitleSharedBoundsKey
+import com.huanchengfly.tieba.post.ui.models.DESC_SEPARATOR
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadFrom
 import com.huanchengfly.tieba.post.ui.page.user.sharedUserAvatar
@@ -576,13 +574,13 @@ private fun ThreadItem(modifier: Modifier = Modifier, item: ThreadHistory, selec
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Avatar(modifier = Modifier.size(20.dp), data = item.avatar)
+                Avatar(modifier = Modifier.size(18.dp), data = item.avatar)
                 Text(
                     text = remember(item) {
                         buildAnnotatedString {
                             append(item.name)
                             if (!item.forum.isNullOrEmpty()) {
-                                append(" • ")
+                                append(DESC_SEPARATOR)
                                 withStyle(SpanStyle(fontWeight = FontWeight.Medium)) {
                                     append(context.getString(R.string.title_forum, item.forum))
                                 }
@@ -613,9 +611,7 @@ private fun ThreadItem(modifier: Modifier = Modifier, item: ThreadHistory, selec
         if (!item.thumbnail.isNullOrEmpty()) {
             Spacer(modifier = Modifier.size(8.dp))
             Avatar(
-                modifier = Modifier
-                    .align(Alignment.Top)
-                    .size(Sizes.Large),
+                modifier = Modifier.size(Sizes.Large),
                 data = item.thumbnail,
                 shape = MaterialTheme.shapes.medium,
             )
