@@ -22,6 +22,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.network.exception.TiebaMSignException
+import com.huanchengfly.tieba.post.core.network.exception.TiebaNotLoggedInException
 import com.huanchengfly.tieba.post.core.network.exception.getErrorCode
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.network.retrofit.interceptors.ConnectivityInterceptor
@@ -68,6 +69,8 @@ class OKSignWorker @AssistedInject constructor(
     } catch (e: CancellationException) {
         Log.e(TAG, "onDoWork: $id is canceled: ${e.message}.")
         throw e
+    } catch (_: TiebaNotLoggedInException) {
+        Result.success()
     } catch (e: Throwable) {
         Log.e(TAG, "onDoWork: ${e.getErrorMessage()}.", e)
         notificationUpdater.onError(ConnectivityInterceptor.wrapException(networkMonitor, e))

@@ -253,7 +253,7 @@ class OKSignRepositoryImp @Inject constructor(
     }
 
     private suspend fun scheduleWorkerInternal(signConfig: SignConfig) {
-        if (!signConfig.autoSign) {
+        if (!signConfig.autoSign || !sessionManager.isLoggedIn()) {
             workManager.cancelAllWorkByTag(OKSignWorker.TAG)
             return
         }
