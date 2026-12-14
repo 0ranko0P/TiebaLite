@@ -487,7 +487,6 @@ fun AnimatedContentScope.HomePage(
 
         val isEmpty = pinnedForums.itemCount == 0 && forums.itemCount == 0
         val isPinnedNotEmpty = pinnedForums.itemCount > 0
-        val isLoading = uiState.isLoading || historyForums == null
 
         val listSingle = LocalUISettings.current.homeForumList
         val gridCells = remember(listSingle) {
@@ -505,30 +504,31 @@ fun AnimatedContentScope.HomePage(
             scrollableState = { gridState },
         )
 
-        StateScreen(
-            modifier = Modifier
-                .onNotNull(hazeState) { hazeSource(state = it.state) },
-            isEmpty = isEmpty,
-            isError = uiState.error != null,
-            isLoading = uiState.isLoading,
-            onReload = viewModel::onRefresh.takeIf { loggedIn },
-            emptyScreen = {
-                if (loggedIn) {
-                    EmptyScreen(onExploreClicked = onExploreClicked)
-                } else {
-                    GuestScreen(onExploreClicked = onExploreClicked, onLoginClicked = onLoginClicked)
-                }
-            },
-            loadingScreen = {
-                HomePageSkeletonScreen(listSingle = listSingle, gridCells = gridCells)
-            },
-            errorScreen = { ErrorScreen(error = uiState.error) },
-            screenPadding = contentPaddings
+        PullToRefreshBox(
+            isRefreshing = historyForums != null && uiState.isLoading,
+            onRefresh = viewModel::onRefresh,
+            enabled = loggedIn,
+            contentPadding = contentPaddings
         ) {
-            PullToRefreshBox(
-                isRefreshing = isLoading,
-                onRefresh = viewModel::onRefresh,
-                contentPadding = contentPaddings
+            StateScreen(
+                modifier = Modifier
+                    .onNotNull(hazeState?.state) { hazeSource(state = it) },
+                isEmpty = isEmpty,
+                isError = uiState.error != null,
+                isLoading = historyForums == null || uiState.isLoading,
+                onReload = viewModel::onRefresh.takeIf { loggedIn },
+                emptyScreen = {
+                    if (loggedIn) {
+                        EmptyScreen(onExploreClicked = onExploreClicked)
+                    } else {
+                        GuestScreen(onExploreClicked = onExploreClicked, onLoginClicked = onLoginClicked)
+                    }
+                },
+                loadingScreen = {
+                    HomePageSkeletonScreen(listSingle = listSingle, gridCells = gridCells)
+                },
+                errorScreen = { ErrorScreen(error = uiState.error) },
+                screenPadding = contentPaddings
             ) {
                 MyLazyVerticalGrid(
                     columns = gridCells,
