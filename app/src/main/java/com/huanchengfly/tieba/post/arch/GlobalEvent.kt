@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import com.huanchengfly.tieba.post.core.data.model.PhotoViewData
 import com.huanchengfly.tieba.post.ui.models.Like
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -31,6 +32,19 @@ sealed interface GlobalEvent : UiEvent {
         val threadId: Long,
         val like: Like,
         val forumId: Long = -1,
+    ): GlobalEvent
+
+    data class ThreadPhotoViewForResult(val data: PhotoViewData): GlobalEvent
+
+    /**
+     * 全局事件: 跳转至楼层
+     *
+     * @param threadId 帖子 ID
+     * @param postId 楼层 ID
+     * */
+    data class ThreadFloor(
+        val threadId: Long,
+        val postId: Long
     ): GlobalEvent
 
     /**

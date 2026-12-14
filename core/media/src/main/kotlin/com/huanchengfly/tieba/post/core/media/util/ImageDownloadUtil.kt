@@ -165,12 +165,16 @@ object ImageDownloadUtil {
                     put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                     put(MediaStore.Images.Media.MIME_TYPE, mimeType)
                     put(MediaStore.Images.Media.DESCRIPTION, fileName)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
 
                 uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!
                 cr.openOutputStream(uri).use { out ->
                     Files.copy(coilCache.toPath(), out)
                 }
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                cr.update(uri, values, null, null)
                 withContext(Dispatchers.Main) {
                     context.toastShort(R.string.toast_photo_saved, relativePath)
                 }

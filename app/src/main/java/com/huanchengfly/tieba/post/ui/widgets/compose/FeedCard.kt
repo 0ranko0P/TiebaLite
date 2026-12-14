@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,7 +72,9 @@ import com.huanchengfly.tieba.post.api.models.protos.aspectRatio
 import com.huanchengfly.tieba.post.api.models.protos.buildRenders
 import com.huanchengfly.tieba.post.api.models.protos.getPicUrl
 import com.huanchengfly.tieba.post.api.models.protos.isExpired
+import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.ImmutableHolder
+import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
@@ -93,7 +96,6 @@ import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
 import com.huanchengfly.tieba.post.ui.models.Author
 import com.huanchengfly.tieba.post.ui.models.SimpleForum
 import com.huanchengfly.tieba.post.ui.models.ThreadItem
-import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.utils.getPhotoViewData
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.EmoticonUtil.emoticonString
@@ -388,6 +390,7 @@ fun ThreadMedia(
             }
         } else {
             if (habitSettings.hideMedia) {
+                val coroutineScope = rememberCoroutineScope()
                 MediaPlaceholder(
                     icon = {
                         Icon(
@@ -401,7 +404,7 @@ fun ThreadMedia(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         val data = getPhotoViewData(medias, forumId, forumName, threadId, index = 0)
-                        PhotoViewActivity.launch(context, data)
+                        coroutineScope.emitGlobalEvent(GlobalEvent.ThreadPhotoViewForResult(data))
                     }
                 )
             } else if (medias.first().isExpired) {

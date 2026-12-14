@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -43,6 +44,9 @@ import androidx.navigation3.runtime.NavKey
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant.EXTRA_REDUCE_EFFECT
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant.EXTRA_WELCOME_SETUP
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity
+import com.huanchengfly.tieba.post.arch.GlobalEvent
+import com.huanchengfly.tieba.post.arch.emitGlobalEvent
+import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.components.ClipBoardLinkDetector
 import com.huanchengfly.tieba.post.components.ClipBoardLinkDetector.isHttp
 import com.huanchengfly.tieba.post.components.ShortcutInitializer
@@ -68,6 +72,7 @@ import com.huanchengfly.tieba.post.ui.common.PbInlineContentCache.Companion.reme
 import com.huanchengfly.tieba.post.ui.page.Destination
 import com.huanchengfly.tieba.post.ui.page.main.MainDestination
 import com.huanchengfly.tieba.post.ui.page.main.MainPage
+import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity.Companion.ThreadPhotoViewContract
 import com.huanchengfly.tieba.post.ui.page.settings.theme.TranslucentThemeBackground
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
@@ -191,6 +196,8 @@ class MainActivityV2 : BaseComposeActivity() {
                         if (uiState.autoSignRestricted) {
                             BatteryOpDialog(onOpenSettings = ::requestIgnoreBatteryOptimizations)
                         }
+
+                        ThreadPhotoViewEventListener(navigator)
                     }
                 }
             }
@@ -247,6 +254,24 @@ class MainActivityV2 : BaseComposeActivity() {
                 launchDeepLink = null
                 navigator.navigate(key = it)
             }
+        }
+    }
+
+    @Composable
+    private fun ThreadPhotoViewEventListener(navigator: Navigator) {
+        val threadPhotoViewLauncher = rememberLauncherForActivityResult(ThreadPhotoViewContract()) {
+            val (threadId, postId) = it ?: return@rememberLauncherForActivityResult
+            val currentKey = navigator.state.currentKey
+            // Thread is visible, scroll to floor
+            if (currentKey is Destination.Thread && currentKey.threadId == threadId) {
+                lifecycleScope.emitGlobalEvent(GlobalEvent.ThreadFloor(threadId, postId))
+            } else {
+                navigator.navigate(Destination.Thread(threadId, postId = postId, scrollToReply = true))
+            }
+        }
+
+        onGlobalEvent<GlobalEvent.ThreadPhotoViewForResult> {
+            threadPhotoViewLauncher.launch(it.data)
         }
     }
 

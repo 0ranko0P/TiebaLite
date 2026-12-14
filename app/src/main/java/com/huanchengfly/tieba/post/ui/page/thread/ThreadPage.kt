@@ -106,6 +106,7 @@ import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.arch.isFullyCollapsed
 import com.huanchengfly.tieba.post.arch.isOverlapping
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
+import com.huanchengfly.tieba.post.core.common.ktx.fastIndexOf
 import com.huanchengfly.tieba.post.core.designsystem.layout.NoWindowInsets
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.designsystem.util.isTranslucent
@@ -160,13 +161,16 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.isHazeBlurEnabled
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberTbHazeState
+import com.huanchengfly.tieba.post.ui.widgets.compose.scrollToTop
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.useStickyHeaderWorkaround
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.trace
 import dev.chrisbanes.haze.HazeTint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.huanchengfly.tieba.post.core.ui.R as CoreUiR
 
 private val ThreadToolbarContainerHeight = 48.dp
@@ -321,8 +325,21 @@ fun ThreadPage(
         }
     }
 
-    onGlobalEvent<GlobalEvent.ReplySuccess>(filter = { it.threadId == threadId }) { event ->
+    onGlobalEvent<GlobalEvent.ReplySuccess>(coroutineScope, filter = { it.threadId == threadId }) { event ->
         viewModel.requestLoadMyLatestReply(event.newPostId)
+    }
+
+    onGlobalEvent<GlobalEvent.ThreadFloor>(coroutineScope, filter = { it.threadId == threadId }) { (_, postId) ->
+        if (postId == state.firstPost?.id) {
+            lazyListState.scrollToTop(scrollBehavior = topAppBarScrollBehavior)
+        } else {
+            val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == postId } }
+            if (index != -1) {
+                lazyListState.animateScrollToItem(index + 1/* First post */)
+            } else {
+                viewModel.requestLoad(0, postId)
+            }
+        }
     }
 
     if (extra != null && extra is ThreadFrom.Store && extra.maxPid != postId) {

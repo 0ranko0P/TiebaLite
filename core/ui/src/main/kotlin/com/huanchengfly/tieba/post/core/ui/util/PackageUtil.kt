@@ -1,11 +1,14 @@
 package com.huanchengfly.tieba.post.core.ui.util
 
+import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import com.huanchengfly.tieba.post.core.ui.R
@@ -28,6 +31,28 @@ fun buildAppSettingsIntent(packageName: String): Intent {
     return Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
         addCategory(Intent.CATEGORY_DEFAULT)
         data = Uri.fromParts("package", packageName, null)
+    }
+}
+
+@SuppressLint("QueryPermissionsNeeded")
+fun Context.queryPhotoEditors(): List<ComponentName> {
+    val pm = this.packageManager
+    val editIntent = Intent(Intent.ACTION_EDIT).apply {
+        setType("image/*")
+    }
+    val resolvedActivities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.queryIntentActivities(
+            editIntent,
+            PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+        )
+    } else {
+        pm.queryIntentActivities(editIntent, PackageManager.MATCH_DEFAULT_ONLY)
+    }
+
+    return resolvedActivities.mapNotNull { resolveInfo ->
+        val pkg = resolveInfo.activityInfo?.packageName ?: return@mapNotNull null
+        val cls = resolveInfo.activityInfo?.name ?: return@mapNotNull null
+        ComponentName(pkg, cls)
     }
 }
 

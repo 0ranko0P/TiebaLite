@@ -1,21 +1,17 @@
 package com.huanchengfly.tieba.post.ui.page.photoview
 
 import android.content.Context
-import android.graphics.Color
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
-import androidx.core.view.ViewCompat
+import androidx.compose.ui.util.fastAny
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.core.view.updatePadding
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MimeTypes
@@ -30,12 +26,14 @@ import com.github.iielse.imageviewer.utils.Config
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectIn
 import com.huanchengfly.tieba.post.components.viewer.SimpleImageLoader
+import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
 import com.huanchengfly.tieba.post.core.data.model.PhotoViewData
 import com.huanchengfly.tieba.post.core.data.model.PicItem
 import com.huanchengfly.tieba.post.core.media.util.ImageDownloadUtil
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.ui.util.getParcelableExtraCompat
 import com.huanchengfly.tieba.post.core.ui.util.goToActivityDebounced
+import com.huanchengfly.tieba.post.core.ui.util.queryPhotoEditors
 import com.huanchengfly.tieba.post.core.ui.util.toShareIntent
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.utils.ImageUtil
@@ -49,14 +47,18 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
 
     private val fragmentManager: FragmentManager by lazy { supportFragmentManager }
 
-    private val windowInsetsController: WindowInsetsControllerCompat by lazy {
-        WindowCompat.getInsetsController(window, window.decorView)
+    private val overlayCustomizer: PhotoViewOverlayCustomizer by lazy {
+        PhotoViewOverlayCustomizer(
+            uiStateFlow = viewModel.state,
+            onEdit = ::onEditImage.takeIf { isPhotoEditorInstalled() },
+            onDownload = viewModel::onDownloadImage,
+            onShare = ::onShareImage,
+            onOpenThread = ::onOpenThread,
+            onBackPressed = onBackPressedDispatcher::onBackPressed
+        )
     }
 
-    private var currentPage: Int = 0
-
-    private lateinit var appbar: LinearLayout
-    private var toolbar: Toolbar? = null
+    private var threadId: Long = -1L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +66,7 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val data: PhotoViewData = intent.getParcelableExtraCompat(EXTRA_PHOTO_VIEW_DATA)!!
+        threadId = data.data?.threadId ?: -1L
 
         viewModel.initData(data)
         viewModel.state.collectIn(this) { uiState ->
@@ -80,7 +83,7 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
             }
 
             // Use window background
-            Config.VIEWER_BACKGROUND_COLOR = Color.TRANSPARENT
+            Config.VIEWER_BACKGROUND_COLOR = android.graphics.Color.TRANSPARENT
             Config.SWIPE_DISMISS = false
 
             if (Components.working) finish()
@@ -88,7 +91,7 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
                 imageLoader = SimpleImageLoader(
                     lifecycle = lifecycle,
                     loader = imageLoader,
-                    onClick = this::onImageClicked,
+                    onClick = { overlayCustomizer.toggleOverlayVisibility() },
                 ),
                 dataProvider = viewModel,
                 transformer = object : Transformer { /*** NO-OP ***/ }
@@ -105,75 +108,44 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
         }
     }
 
-    /**
-     * Setup appbar in overlay, it's a workaround
-     * */
-    private val overlayCustomizer: OverlayCustomizer = object : OverlayCustomizer {
-        override fun provideView(parent: ViewGroup): View? {
-            val view = layoutInflater.inflate(R.layout.overlay_photo_view, parent, false)
-            appbar = view.findViewById(R.id.appbar)
-            appbar.doOnApplyWindowInsets { insets ->
-                val sysBar = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-                if (sysBar.top != 0) {
-                    updatePadding(left = sysBar.left, top = sysBar.top, right = sysBar.right)
-                }
-                return@doOnApplyWindowInsets true
-            }
-
-            toolbar = appbar.findViewById<Toolbar>(R.id.toolbar).apply {
-                inflateMenu(R.menu.menu_photo_view)
-                setNavigationIcon(R.drawable.ic_round_arrow_back)
-                setNavigationOnClickListener { this@PhotoViewActivity.finish() }
-                navigationIcon?.setTint(Color.WHITE)
-                setOnMenuItemClickListener(this@PhotoViewActivity::onOptionsItemSelected)
-            }
-            return view
+    private fun onOpenThread(photo: PhotoViewItem) {
+        if (threadId > 0 && photo.postId > 0) {
+            setResult(RESULT_OK, Intent().apply {
+                putExtra(EXTRA_RESULT_THREAD_ID, threadId)
+                putExtra(EXTRA_RESULT_POST_ID, photo.postId)
+            })
         }
+        finish()
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_share -> onShareImage()
-
-            R.id.menu_download -> {
-                ImageDownloadUtil.download(this, url = getCurrentItem()?.originUrl)
-            }
-
-            else -> return super.onOptionsItemSelected(item)
-        }
-        return true
-    }
-
-    /**
-     * Hide or show system bar on image clicked
-     * */
-    @Suppress("unused")
-    private fun onImageClicked(v: View) {
-        if (appbar.isVisible) {
-            windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
-            appbar.animate().alpha(0f).withEndAction {
-                appbar.visibility = View.GONE
-            }
-        } else {
-            windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
-            appbar.visibility = View.VISIBLE
-            appbar.animate().alphaBy(1f)
-        }
-    }
-
-    private fun onShareImage() {
-        val currentImg = getCurrentItem() ?: return
-        toastShort(R.string.toast_preparing_share_pic)
+    private fun onEditImage(photo: PhotoViewItem) {
         lifecycleScope.launch {
-            ImageDownloadUtil.downloadForShare(application, currentImg.originUrl)
+            ImageDownloadUtil.downloadForShare(application, photo.originUrl)
                 .onSuccess { uri ->
+                    val title = getString(R.string.title_edit_pic)
                     runCatching {
-                        startActivity(uri.toShareIntent(
-                            context = this@PhotoViewActivity,
-                            type = MimeTypes.IMAGE_JPEG,
-                            message = getString(R.string.title_share_pic)
-                        ))
+                        val chooser = uri.toPhotoEditIntent(application, title)
+                        startActivity(chooser)
                     }
+                    .onFailure { toastShort(it.getErrorMessage()) }
+                }
+                .onFailure {
+                    toastShort(it.getErrorMessage())
+                }
+        }
+    }
+
+    private fun onShareImage(photo: PhotoViewItem) {
+        lifecycleScope.launch {
+            toastShort(R.string.toast_preparing_share_pic)
+            ImageDownloadUtil.downloadForShare(application, photo.originUrl)
+                .onSuccess { uri ->
+                    val message = getString(R.string.title_share_pic)
+                    runCatching {
+                        val intent = uri.toShareIntent(application, MimeTypes.IMAGE_JPEG, message)
+                        startActivity(intent)
+                    }
+                    .onFailure { toastShort(it.getErrorMessage()) }
                 }
                 .onFailure {
                     toastShort(it.getErrorMessage())
@@ -182,15 +154,8 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
     }
 
     override fun onPageSelected(position: Int, viewHolder: RecyclerView.ViewHolder) {
-        currentPage = position
-        toolbar?.let {
-            val state = viewModel.state.value
-            val currentItem = state.data[position]
-            it.title = "${currentItem.overallIndex} / ${state.totalAmount}"
-        }
+        overlayCustomizer.onPageSelected(position)
     }
-
-    private fun getCurrentItem(): PhotoViewItem? = viewModel.state.value.data.getOrNull(currentPage)
 
     companion object {
 
@@ -201,19 +166,66 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
          * */
         const val EXTRA_PHOTO_VIEW_DATA = "photo_view_data"
 
-        fun launch(context: Context, data: PhotoViewData) {
-            context.goToActivityDebounced<PhotoViewActivity> {
-                putExtra(EXTRA_PHOTO_VIEW_DATA, data)
+        private const val EXTRA_RESULT_THREAD_ID = "photo_view_tid"
+        private const val EXTRA_RESULT_POST_ID = "photo_view_pid"
+
+        data class ThreadDestination(
+            val threadId: Long,
+            val postId: Long,
+        )
+
+        class ThreadPhotoViewContract: ActivityResultContract<PhotoViewData, ThreadDestination?>() {
+            override fun createIntent(context: Context, input: PhotoViewData): Intent {
+                return Intent(context, PhotoViewActivity::class.java).apply {
+                    putExtra(EXTRA_PHOTO_VIEW_DATA, input)
+                }
+            }
+
+            override fun parseResult(resultCode: Int, intent: Intent?): ThreadDestination? {
+                return if (resultCode == RESULT_OK) {
+                    val threadId = intent!!.getLongExtra(EXTRA_RESULT_THREAD_ID, 0)
+                    val postId = intent.getLongExtra(EXTRA_RESULT_POST_ID, 0)
+                    ThreadDestination(threadId, postId)
+                } else {
+                    null
+                }
             }
         }
 
         fun launchSinglePhoto(context: Context, url: String) {
             if (url.isNotEmpty() && url.isNotBlank()) {
                 val picItem = PicItem(picId = ImageUtil.getPicId(url), picIndex = 1, url)
-                launch(context, data = PhotoViewData(data = null, picItems = listOf(picItem)))
+                val data = PhotoViewData(data = null, picItems = listOf(picItem))
+                context.goToActivityDebounced<PhotoViewActivity> {
+                    putExtra(EXTRA_PHOTO_VIEW_DATA, data)
+                }
             } else {
                 context.toastShort(R.string.desc_image_empty_url)
             }
+        }
+
+        private val ExcludedPhotoEditors: List<String> by unsafeLazy {
+            listOf(
+                "com.google.android.apps.photos", // Google Photos editor
+                "com.google.android.markup" // Google Pixel Photo editor
+            )
+        }
+
+        private fun Context.isPhotoEditorInstalled(): Boolean {
+            return queryPhotoEditors().fastAny { it.packageName !in ExcludedPhotoEditors }
+        }
+
+        private fun Uri.toPhotoEditIntent(context: Context, title: String): Intent {
+            val editIntent = Intent(Intent.ACTION_EDIT).apply {
+                setDataAndType(this@toPhotoEditIntent, "image/*")
+                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            }
+            val chooserIntent = Intent.createChooser(editIntent, title)
+            val excludedEditors = context.queryPhotoEditors().filter { it.packageName in ExcludedPhotoEditors }
+            if (excludedEditors.isNotEmpty()) {
+                chooserIntent.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, excludedEditors.toTypedArray())
+            }
+            return chooserIntent
         }
 
         class ImageViewerFragment : ImageViewerDialogFragment() {
@@ -224,23 +236,6 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
             override fun onBackPressed() {
                 requireActivity().finish()
                 Components.release() // Do not wait onDestroyView, release it now
-            }
-        }
-
-        inline var View.isVisible: Boolean
-            get() = visibility == View.VISIBLE
-            set(value) {
-                if (isVisible xor value) {
-                    visibility = if (value) View.VISIBLE else View.GONE
-                }
-            }
-
-        /**
-         * @see View.setOnApplyWindowInsetsListener
-         * */
-        private fun View.doOnApplyWindowInsets(onApply: View.(insets: WindowInsetsCompat) -> Boolean) {
-            ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-                if (onApply(insets)) WindowInsetsCompat.CONSUMED else insets
             }
         }
     }

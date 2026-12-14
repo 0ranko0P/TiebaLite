@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.photoview
 
+import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +15,7 @@ import com.huanchengfly.tieba.post.core.data.model.LoadPicPageData
 import com.huanchengfly.tieba.post.core.data.model.PhotoViewData
 import com.huanchengfly.tieba.post.core.data.model.PicItem
 import com.huanchengfly.tieba.post.core.data.repository.PhotoRepository
+import com.huanchengfly.tieba.post.core.media.util.ImageDownloadUtil
 import com.huanchengfly.tieba.post.core.network.exception.TiebaException
 import com.huanchengfly.tieba.post.core.network.model.PicPageBean
 import com.huanchengfly.tieba.post.core.network.model.bestQualitySrc
@@ -20,6 +23,7 @@ import com.huanchengfly.tieba.post.core.network.model.isGif
 import com.huanchengfly.tieba.post.core.network.model.isLongPic
 import com.huanchengfly.tieba.post.utils.JobQueue
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
@@ -35,6 +39,7 @@ import javax.inject.Inject
 @Stable
 @HiltViewModel
 class PhotoViewViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     @param:Dispatcher(TbDispatchers.Default) private val dispatcher: CoroutineDispatcher,
     private val repo: PhotoRepository,
 ): ViewModel(), DataProvider {
@@ -173,6 +178,12 @@ class PhotoViewViewModel @Inject constructor(
         }
     }
 
+    fun onDownloadImage(photoViewItem: PhotoViewItem) {
+        viewModelScope.launch {
+            ImageDownloadUtil.download(context, url = photoViewItem.originUrl)
+        }
+    }
+
     override fun onCleared() {
         queue.cancel()
     }
@@ -187,7 +198,9 @@ class PhotoViewViewModel @Inject constructor(
                 picId = img.original.id,
                 originUrl = img.bestQualitySrc,
                 overallIndex = overAllIndex.toInt(),
-                postId = postId?.toLongOrNull(),
+                postId = postId?.toLongOrNull() ?: 0,
+                author = userName.takeUnless { it.isNullOrEmpty() },
+                text = descr.joinToString("") { part -> part.text }.trim().takeIf(String::isNotEmpty),
                 type = when {
                     img.isGif -> ItemType.PHOTO
 
@@ -200,6 +213,7 @@ class PhotoViewViewModel @Inject constructor(
     }
 }
 
+@Immutable
 data class PhotoViewUiState(
     val data: List<PhotoViewItem> = persistentListOf(),
     val totalAmount: Int = 0,
@@ -213,16 +227,18 @@ data class PhotoViewItem(
     val picId: String,
     val originUrl: String,
     val overallIndex: Int,
-    val postId: Long? = null,
-    val type: Int
+    val postId: Long = 0,
+    val author: String? = null,
+    val text: String? = null,
+    val type: Int,
 ): Photo {
 
     constructor(item: PicItem, overallIndex: Int): this(
         picId = item.picId,
         originUrl = item.originUrl,
         overallIndex = overallIndex,
-        postId = item.postId,
-        type = ItemType.PHOTO
+        postId = item.postId ?: 0,
+        type = ItemType.PHOTO,
     )
 
     override fun id(): Long = picId.hashCode().toLong()

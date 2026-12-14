@@ -31,6 +31,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,8 @@ import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.arch.GlobalEvent
+import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.core.data.model.PhotoViewData
 import com.huanchengfly.tieba.post.core.designsystem.theme.LocalExtendedColorScheme
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
@@ -63,7 +66,6 @@ import com.huanchengfly.tieba.post.core.ui.modifier.onNotNull
 import com.huanchengfly.tieba.post.core.ui.util.CoilUtil
 import com.huanchengfly.tieba.post.core.ui.util.DisplayUtil.aspectRatio
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
-import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.utils.EmoticonManager
 import com.huanchengfly.tieba.post.core.ui.R as CoreUiR
 
@@ -215,6 +217,7 @@ fun NetworkImage(
         return
     }
 
+    val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val darkenImage = LocalUISettings.current.darkenImage && LocalExtendedColorScheme.current.darkTheme
     var isLongPressing by remember { mutableStateOf(false) }
@@ -251,7 +254,7 @@ fun NetworkImage(
                             if (photos.data?.forumName.isNullOrEmpty()) {
                                 context.toastShort(R.string.desc_image_failed)
                             } else {
-                                PhotoViewActivity.launch(context, photos)
+                                coroutineScope.emitGlobalEvent(GlobalEvent.ThreadPhotoViewForResult(photos))
                             }
                         }
                     )
