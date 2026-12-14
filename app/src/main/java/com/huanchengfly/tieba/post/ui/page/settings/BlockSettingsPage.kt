@@ -37,7 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -334,7 +334,7 @@ private fun BlockRuleRestoreDialog(
 
                     if (uiState.error == null && uiState.pendingRestore != null) {
                         val enabled by remember {
-                            derivedStateOf { restoreForum.value || restoreKeyword.value || restoreUser.value }
+                            computedStateOf { restoreForum.value || restoreKeyword.value || restoreUser.value }
                         }
                         Button(
                             onClick = {

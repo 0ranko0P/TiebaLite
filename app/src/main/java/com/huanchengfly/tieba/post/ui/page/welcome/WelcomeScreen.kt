@@ -41,7 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
@@ -144,7 +144,7 @@ fun WelcomeScreen(
     }
 
     val proceedBtnEnabled by remember {
-        derivedStateOf {
+        computedStateOf {
             when (pages[pagerState.currentPage]) {
                 R.string.welcome_intro -> true
                 R.string.title_disclaimer -> state.uaAccepted
@@ -154,7 +154,7 @@ fun WelcomeScreen(
     }
 
     val backBtnEnabled by remember {
-        derivedStateOf { !pagerState.isFirstPage && !pagerState.isLastPage }
+        computedStateOf { !pagerState.isFirstPage && !pagerState.isLastPage }
     }
 
     // Setup nullable button click listeners

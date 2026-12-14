@@ -18,6 +18,7 @@ import androidx.compose.material3.TopAppBarColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +75,7 @@ private val topAppBarColorsHighContrast: TopAppBarColors
 @Composable
 fun WebViewProgressIndicator(modifier: Modifier =  Modifier, webViewState: WebViewState) {
     val isLoading by remember {
-        derivedStateOf { webViewState.loadingState is LoadingState.Loading }
+        computedStateOf { webViewState.loadingState is LoadingState.Loading }
     }
 
     if (isLoading) {

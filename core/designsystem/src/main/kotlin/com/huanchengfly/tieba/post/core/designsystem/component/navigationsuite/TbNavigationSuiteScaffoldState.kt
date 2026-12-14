@@ -10,7 +10,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +39,7 @@ class TbNavigationSuiteScaffoldState(
     override val isAnimating: Boolean
         get() = internalState.isRunning
 
-    private val _currentVal = derivedStateOf {
+    private val _currentVal = computedStateOf {
         if (internalState.value == Visible) {
             NavigationSuiteScaffoldValue.Visible
         } else {

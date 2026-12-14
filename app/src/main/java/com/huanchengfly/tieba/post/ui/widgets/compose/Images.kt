@@ -27,7 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -287,7 +287,7 @@ fun NetworkImage(
                         targetValue = if (isLongPressing) 1.0f else 0f,
                         animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
                     )
-                    val previewVisible by remember { derivedStateOf { previewAlpha > 0.01f } }
+                    val previewVisible by remember { computedStateOf { previewAlpha > 0.01f } }
                     if (previewVisible) {
                         PreviewImage(
                             modifier = Modifier.graphicsLayer {

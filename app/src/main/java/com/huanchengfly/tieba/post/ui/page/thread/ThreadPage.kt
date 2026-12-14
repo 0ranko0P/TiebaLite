@@ -67,6 +67,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -243,7 +244,7 @@ fun ThreadPage(
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isEmpty by remember {
-        derivedStateOf { state.data.isEmpty() && state.firstPost == null }
+        computedStateOf { state.data.isEmpty() && state.firstPost == null }
     }
 
     val lazyListState = rememberLazyListState()
@@ -458,7 +459,7 @@ fun ThreadPage(
                     },
                     actions = {
                         val scrollToTopVisible by remember { // Not on top or Toolbar is collapsed
-                            derivedStateOf { lazyListState.canScrollBackward || toolbarScrollBehavior.state.collapsedFraction >= 0.9f }
+                            computedStateOf { lazyListState.canScrollBackward || toolbarScrollBehavior.state.collapsedFraction >= 0.9f }
                         }
                         FadedVisibility(visible = scrollToTopVisible) {
                             ActionItem(

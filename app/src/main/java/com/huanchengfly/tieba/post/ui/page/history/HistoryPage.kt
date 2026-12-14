@@ -50,7 +50,7 @@ import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.NonRestartableComposable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -232,7 +232,7 @@ fun HistoryPage(
                     }
                 },
                 actions = {
-                    val deleteVisible by remember { derivedStateOf { isUpdating || selectMode } }
+                    val deleteVisible by remember { computedStateOf { isUpdating || selectMode } }
                     if (!deleteVisible) {
                         ActionItem(
                             icon = TbIcons.Search,
@@ -286,7 +286,7 @@ fun HistoryPage(
         snackbarHostState = snackbarHostState,
         floatingActionButton = {
             val visible by remember {
-                derivedStateOf { !pagerState.isScrolling && listStates[pagerState.currentPage].canScrollBackward }
+                computedStateOf { !pagerState.isScrolling && listStates[pagerState.currentPage].canScrollBackward }
             }
             DefaultBackToTopFAB(visible = visible) {
                 coroutineScope.launch {

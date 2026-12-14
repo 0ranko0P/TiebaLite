@@ -73,7 +73,7 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.NonRestartableComposable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -313,7 +313,7 @@ fun AppThemePage(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             val defaultTheme = remember { BuiltInTheme(Theme.BLUE, BlueColorScheme) }
-            val initialized by remember { derivedStateOf { uiState.builtInThemes.isNotEmpty() } }
+            val initialized by remember { computedStateOf { uiState.builtInThemes.isNotEmpty() } }
             var isDarkMode by remember { mutableStateOf(currentScheme.isDarkScheme) }
 
             Box(

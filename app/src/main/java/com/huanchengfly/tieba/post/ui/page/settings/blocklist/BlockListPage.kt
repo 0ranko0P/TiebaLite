@@ -45,7 +45,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -73,12 +73,12 @@ import com.huanchengfly.tieba.post.core.database.model.BlockUser
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.ui.animation.FadedVisibility
+import com.huanchengfly.tieba.post.core.ui.component.DeleteIconButton
 import com.huanchengfly.tieba.post.core.ui.component.PlainTooltipBox
 import com.huanchengfly.tieba.post.core.ui.util.isListDetail
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.CenterAlignedTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.DefaultToggleFloatingActionButton
-import com.huanchengfly.tieba.post.core.ui.component.DeleteIconButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ExtendedFabHeight
 import com.huanchengfly.tieba.post.ui.widgets.compose.FancyAnimatedIndicatorWithModifier
@@ -350,7 +350,7 @@ private fun <T> BlockListScaffold(
             if (floatingActionButton == null) return@MyScaffold
 
             val fabVisibleState by remember {
-                derivedStateOf { !isUpdating() && !selectMode && !pagerState.isScrolling }
+                computedStateOf { !isUpdating() && !selectMode && !pagerState.isScrolling }
             }
             floatingActionButton(fabVisibleState, pages[pagerState.currentPage])
         },

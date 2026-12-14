@@ -46,6 +46,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
@@ -364,7 +365,7 @@ fun ForumPage(
                     if (forumData == null) return@CollapsingAvatarTopAppBar // Loading
 
                     val forumSignFollowVisibility by remember {
-                        derivedStateOf { scrollBehavior.state.collapsedFraction < SignActionVisibilityThreshold }
+                        computedStateOf { scrollBehavior.state.collapsedFraction < SignActionVisibilityThreshold }
                     }
                     if (loggedIn && forumSignFollowVisibility) {
                         ForumSignFollowActionButton(
@@ -420,7 +421,9 @@ fun ForumPage(
                     },
                 )
 
-                val classifyVisible by remember { derivedStateOf { pagerState.currentPage == TAB_FORUM_GOOD } }
+                val classifyVisible by remember {
+                    computedStateOf { pagerState.currentPage == TAB_FORUM_GOOD }
+                }
                 val goodClassifies = uiState.forum?.goodClassifies ?: return@CollapsingAvatarTopAppBar
                 // Compose ClassifyTabs inside the TopAppBar for background blurring
                 AnimatedVisibility(visible = classifyVisible) {
@@ -438,7 +441,7 @@ fun ForumPage(
             if (forumData == null) return@BlurScaffold
             // FAB visibility: no error, scrolling forward, pager is not scrolling
             val fabVisible by remember {
-                derivedStateOf {
+                computedStateOf {
                     uiState.error == null && scrollOrientationConnection.isScrollingForward &&
                             navigator.state.currentKey is Destination.Forum && // No FAB on list pane
                             !pagerState.isScrolling

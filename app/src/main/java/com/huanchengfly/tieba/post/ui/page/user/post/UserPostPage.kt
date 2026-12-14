@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -153,10 +152,7 @@ fun UserPostPage(
         },
         bottomBarAtop = true,
         floatingActionButton = {
-            val visible by remember {
-                derivedStateOf { listState.canScrollBackward }
-            }
-            DefaultBackToTopFAB(visible = visible, onClick = onBackToTopClicked)
+            DefaultBackToTopFAB(visible = listState.canScrollBackward, onClick = onBackToTopClicked)
         }
     ) { paddingValues ->
         UserPostList(

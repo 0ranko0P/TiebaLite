@@ -64,7 +64,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -417,7 +417,7 @@ private fun ReplyPageContent(
         StrongBox {
             val imeMaxHeight by keyboardMaxHeight()
             val imeCurrentHeight by keyboardAnimationHeight()
-            val isFloatingIme by remember { derivedStateOf { imeMaxHeight == Dp.Hairline } }
+            val isFloatingIme by remember { computedStateOf { imeMaxHeight == Dp.Hairline } }
             val panelMaxHeight = if (isFloatingIme) 250.dp else imeMaxHeight
             val panelHeightAni by animateDpAsState(if (curKeyboardType == NONE) imeCurrentHeight else panelMaxHeight)
 

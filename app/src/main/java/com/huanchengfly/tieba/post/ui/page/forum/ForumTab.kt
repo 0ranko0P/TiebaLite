@@ -18,7 +18,7 @@ import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -127,7 +127,7 @@ fun ForumTab(
                 sortTypes.getOrDefault(currentTabId, defaultSortType)
             },
             onSortTypeChanged = onSortTypeChanged,
-            enabled = remember { derivedStateOf { pagerState.currentPage != TAB_FORUM_GOOD } }.value
+            enabled = remember { computedStateOf { pagerState.currentPage != TAB_FORUM_GOOD } }.value
         )
 
         if (tabs.size > 2) {

@@ -34,7 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -261,7 +261,7 @@ fun SubPostsPage(
             floatingActionButton = {
                 if (forumName.isNullOrEmpty()) return@BlurScaffold
                 val fabVisible by remember {
-                    derivedStateOf {
+                    computedStateOf {
                         if (canReply) {
                             !lazyListState.canScrollBackward || scrollOrientationConnection.isScrollingForward
                         } else {

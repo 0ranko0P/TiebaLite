@@ -41,7 +41,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.NonRestartableComposable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
@@ -245,7 +245,7 @@ private fun ThreadPoll(modifier: Modifier = Modifier, info: ThreadPollInfo, onPu
 
             if (pollEnabled) {
                 AnimatedVisibility(
-                    visible = remember { derivedStateOf { polledIds.isNotEmpty() } }.value,
+                    visible = remember { computedStateOf { polledIds.isNotEmpty() } }.value,
                     modifier = Modifier.align(Alignment.End),
                 ) {
                     OutlinedIconTextButton(

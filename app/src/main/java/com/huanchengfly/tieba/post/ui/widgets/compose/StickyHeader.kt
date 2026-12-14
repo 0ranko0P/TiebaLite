@@ -13,7 +13,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -40,7 +40,7 @@ fun useStickyHeaderWorkaround(): Boolean {
  * */
 @Composable
 fun StickyHeaderOverlay(state: LazyListState, header: @Composable () -> Unit) {
-    val shouldPinOnTopBar by remember { derivedStateOf { state.firstVisibleItemIndex > 0 } }
+    val shouldPinOnTopBar by remember { computedStateOf { state.firstVisibleItemIndex > 0 } }
     if (shouldPinOnTopBar) {
         header()
     }

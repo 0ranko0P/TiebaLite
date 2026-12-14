@@ -19,7 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -172,7 +172,7 @@ private fun HotTopicList(
             },
             floatingActionButton = {
                 val fabVisible by remember {
-                    derivedStateOf { lazyListState.canScrollBackward && scrollOrientationConnection.isScrollingForward }
+                    computedStateOf { lazyListState.canScrollBackward && scrollOrientationConnection.isScrollingForward }
                 }
                 DefaultBackToTopFAB(visible = fabVisible) {
                     coroutineScope.launch {

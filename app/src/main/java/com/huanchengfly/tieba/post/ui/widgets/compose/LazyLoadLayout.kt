@@ -23,7 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -138,7 +138,7 @@ fun SwipeUpLazyLoadColumn(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                val onThreshold by remember { derivedStateOf { refreshState.progress >= 1.0f } }
+                val onThreshold by remember { computedStateOf { refreshState.progress >= 1.0f } }
                 if (!isLoading) {
                     bottomIndicator(onThreshold)
                 }
@@ -163,7 +163,7 @@ private class SwipeUpRefreshScrollConnection(
     private var _threshold by mutableFloatStateOf(threshold)
 
     private var _position by mutableFloatStateOf(0f)
-    private val adjustedDistancePulled by derivedStateOf { _offset * 0.5f }
+    private val adjustedDistancePulled by computedStateOf { _offset * 0.5f }
 
     val threshold: Float get() = _threshold
     val position: Float get() = _position
@@ -278,11 +278,7 @@ private fun rememberSwipeUpRefreshConnection(
     require(refreshThreshold > 0.dp) { "The refresh trigger must be greater than zero!" }
 
     val scope = rememberCoroutineScope()
-    val thresholdPx: Float
-
-    with(LocalDensity.current) {
-        thresholdPx = refreshThreshold.toPx()
-    }
+    val thresholdPx: Float = with(LocalDensity.current) { refreshThreshold.toPx() }
     val state = remember(scope) {
         SwipeUpRefreshScrollConnection(scope, thresholdPx, onRefresh)
     }

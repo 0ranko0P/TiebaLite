@@ -33,7 +33,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -373,7 +373,7 @@ private fun UserMenu(
             val isDarkMode = colorScheme.isDarkScheme
 
             val switchEnabled by remember {
-                derivedStateOf { snackbarHostState.currentSnackbarData == null }
+                computedStateOf { snackbarHostState.currentSnackbarData == null }
             }
 
             Text(text = stringResource(id = R.string.my_info_night), fontSize = 12.sp)

@@ -24,7 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -117,7 +117,7 @@ fun ForumSearchPostPage(
 
     // Input search keyword
     val isInputKeywordNotEmpty by remember {
-        derivedStateOf { inputKeyword.isNotEmpty() && inputKeyword.isNotBlank() }
+        computedStateOf { inputKeyword.isNotEmpty() && inputKeyword.isNotBlank() }
     }
 
     val onKeywordSubmit: (String) -> Unit = {

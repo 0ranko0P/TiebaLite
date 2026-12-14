@@ -31,7 +31,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 fun SwipeToDismissSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
     val coroutineScope = rememberCoroutineScope()
     val dismissState = rememberSwipeToDismissBoxState()
-    val isVisible by remember(hostState) { derivedStateOf { hostState.currentSnackbarData != null } }
+    val isVisible by remember(hostState) { computedStateOf { hostState.currentSnackbarData != null } }
 
     LaunchedEffect(isVisible) {
         if (isVisible && dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
