@@ -8,10 +8,13 @@ import com.huanchengfly.tieba.post.components.SessionManager
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.network.session.ClientConfigProvider
 import com.huanchengfly.tieba.post.core.network.source.SofireDataSource
+import com.huanchengfly.tieba.post.core.ui.util.toastShort
+import com.huanchengfly.tieba.post.repository.HomeRepository
 import com.huanchengfly.tieba.post.utils.extension.set
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * UI State of Login Page
@@ -42,7 +46,8 @@ sealed interface LoginUiEvent : UiEvent {
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
-    @ApplicationContext val context: Context,
+    @param:ApplicationContext val context: Context,
+    private val homeRepo: dagger.Lazy<HomeRepository>,
     private val networkDataSource: SofireDataSource,
     private val clientConfig: ClientConfigProvider,
     private val sessionManager: SessionManager,
@@ -96,6 +101,13 @@ class LoginViewModel @Inject constructor(
             }
             .onSuccess {
                 _uiEvent.emit(LoginUiEvent.Success)
+                viewModelScope.launch {
+                    delay(1.seconds)
+                    runCatching { homeRepo.get().refresh(cached = false) }
+                        .onFailure { e ->
+                            context.toastShort(e.getErrorMessage())
+                        }
+                }
             }
             loginJob = null
         }
