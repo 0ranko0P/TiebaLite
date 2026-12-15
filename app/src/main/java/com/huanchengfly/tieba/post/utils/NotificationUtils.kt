@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
 import com.huanchengfly.tieba.post.App
@@ -30,7 +29,6 @@ object NotificationUtils {
     /**
      * Create the required notification channel for O+ devices.
      */
-    @RequiresApi(Build.VERSION_CODES.O)
     fun createChannel(
         channelId: String,
         name: String,

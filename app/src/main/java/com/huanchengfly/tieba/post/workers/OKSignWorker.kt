@@ -159,7 +159,6 @@ class OKSignWorker @AssistedInject constructor(
         }
 
         private fun createNotificationChannel(context: Context) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             NotificationChannelCompat.Builder(NOTIFICATION_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
                 .setName(context.getString(R.string.title_oksign))
                 .setLightsEnabled(false)

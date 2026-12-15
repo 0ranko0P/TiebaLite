@@ -4,11 +4,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.webkit.WebBackForwardList
 import android.webkit.WebView
-import androidx.annotation.RequiresApi
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import com.huanchengfly.tieba.post.components.ClipBoardLinkDetector.isBaidu
@@ -62,7 +60,6 @@ class TiebaWebView(context: Context): WebView(context) {
 
         private const val KEY_LAST_NAV_ROUTE = "WEB_ROUTE"
 
-        @RequiresApi(Build.VERSION_CODES.O)
         @SuppressLint("WebViewApiAvailability")
         fun dumpWebViewVersion(context: Context): String? {
             return getCurrentWebViewPackage()?.let {

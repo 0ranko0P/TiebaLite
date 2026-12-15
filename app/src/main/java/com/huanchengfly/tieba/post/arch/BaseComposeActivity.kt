@@ -14,7 +14,6 @@ import com.huanchengfly.tieba.post.core.network.exception.getErrorCode
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
 import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
-import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil.setAppearanceLightNavigationBars
 
 abstract class BaseComposeActivity : BaseActivity() {
 
@@ -34,7 +33,6 @@ abstract class BaseComposeActivity : BaseActivity() {
 
                 LaunchedEffect(colorScheme) {
                     windowInsetsController.setAppearanceLightStatusBars(ThemeUtil.isStatusBarFontDark(colorScheme))
-                    windowInsetsController.setAppearanceLightNavigationBars(window, colorScheme)
                 }
             }
             Content()

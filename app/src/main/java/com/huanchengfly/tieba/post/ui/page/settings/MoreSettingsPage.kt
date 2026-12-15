@@ -1,7 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
-import android.annotation.SuppressLint
-import android.os.Build
 import android.text.format.Formatter
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
@@ -37,7 +35,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@SuppressLint("WebViewApiAvailability")
 @Composable
 fun MoreSettingsPage(
     onBack: () -> Unit = {},
@@ -50,24 +47,22 @@ fun MoreSettingsPage(
         onBack = onBack,
     ) {
         group(title = R.string.summary_settings_more) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                preference(
-                    title = { Text(text = stringResource(R.string.title_use_webview)) },
-                    summary = {
-                        val version = remember { dumpWebViewVersion(context) }
-                        Text(text = version ?: stringResource(id = R.string.toast_load_failed))
-                    },
-                    onClick = {
-                        runCatching {
-                            val pkg = WebView.getCurrentWebViewPackage() ?: return@runCatching
-                            context.startActivity(buildAppSettingsIntent(pkg.packageName))
-                        }
-                    },
-                    icon = {
-                        Icon(ImageVector.vectorResource(id = R.drawable.ic_chrome), contentDescription = null)
-                    },
-                )
-            }
+            preference(
+                title = { Text(text = stringResource(R.string.title_use_webview)) },
+                summary = {
+                    val version = remember { dumpWebViewVersion(context) }
+                    Text(text = version ?: stringResource(id = R.string.toast_load_failed))
+                },
+                onClick = {
+                    runCatching {
+                        val pkg = WebView.getCurrentWebViewPackage() ?: return@runCatching
+                        context.startActivity(buildAppSettingsIntent(pkg.packageName))
+                    }
+                },
+                icon = {
+                    Icon(ImageVector.vectorResource(id = R.drawable.ic_chrome), contentDescription = null)
+                },
+            )
 
             preference(
                 title = R.string.title_settings_worker,

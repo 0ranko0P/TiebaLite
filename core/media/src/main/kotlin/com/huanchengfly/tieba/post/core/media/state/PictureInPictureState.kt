@@ -33,7 +33,6 @@ import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.DisposableEffectResult
@@ -127,15 +126,12 @@ class PictureInPictureState(
     private var lastAppliedAutoEnterEnabled: Boolean? = null
     private var lastAppliedActionsPlaybackState: Boolean? = null
 
-    private val pictureInPictureParamsBuilder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    private val pictureInPictureParamsBuilder =
         PictureInPictureParams.Builder().apply {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 setSeamlessResizeEnabled(true)
             }
         }
-    } else {
-        null
-    }
 
     private val playerStateObserver: PlayerStateObserver =
         player.observeState(
@@ -146,8 +142,6 @@ class PictureInPictureState(
         }
 
     fun setVideoViewRect(rect: Rect, videoSize: IntSize) {
-        if (pictureInPictureParamsBuilder == null) return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         if (rect.width() <= 0 || rect.height() <= 0) return
 
         val sourceRectHint = Rect(rect)
@@ -173,8 +167,6 @@ class PictureInPictureState(
     }
 
     fun enterPictureInPictureMode(): Boolean {
-        if (pictureInPictureParamsBuilder == null) return false
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         if (isInPictureInPictureMode) return false
 
         return activity.enterPictureInPictureMode(pictureInPictureParamsBuilder.build())
@@ -226,8 +218,6 @@ class PictureInPictureState(
     }
 
     private fun updateIsInPictureInPictureMode(pipBroadcastReceiver: BroadcastReceiver) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         isInPictureInPictureMode = activity.isInPictureInPictureMode
         if (isInPictureInPictureMode) {
             ContextCompat.registerReceiver(
@@ -242,7 +232,6 @@ class PictureInPictureState(
     }
 
     private fun updateAutoEnterEnabled() {
-        if (pictureInPictureParamsBuilder == null) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
 
         val autoEnterEnabled = autoEnter && player.isPlaying
@@ -254,9 +243,6 @@ class PictureInPictureState(
     }
 
     private fun updatePictureInPictureActions() {
-        if (pictureInPictureParamsBuilder == null) return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         val isPlaying = player.isPlaying
         if (isPlaying == lastAppliedActionsPlaybackState) return
 
@@ -296,9 +282,6 @@ class PictureInPictureState(
     }
 
     private fun applyPictureInPictureParams() {
-        if (pictureInPictureParamsBuilder == null) return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         try {
             activity.setPictureInPictureParams(pictureInPictureParamsBuilder.build())
         } catch (e: IllegalStateException) {
@@ -306,7 +289,6 @@ class PictureInPictureState(
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     private fun createPipAction(
         context: Context,
         title: String,
@@ -331,8 +313,7 @@ class PictureInPictureState(
 }
 
 private val Context.isPipFeatureSupported: Boolean
-    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    get() = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
 /** Note: Keep sync with [androidx.media3.ui.compose.material3.buttons.defaultSeekBackPainterIcon] */
 private val Player.defaultSeekBackIcon: Int

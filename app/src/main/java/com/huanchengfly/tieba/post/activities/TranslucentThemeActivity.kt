@@ -74,7 +74,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProper
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
-import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil.setAppearanceLightNavigationBars
 import com.yalantis.ucrop.UCrop
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
@@ -130,11 +129,8 @@ class TranslucentThemeActivity : AppCompatActivity() {
             val savingDialogState = rememberDialogState()
 
             LaunchedEffect(colorSchemeExt) {
-                windowInsetsController.run {
-                    val colorScheme = colorSchemeExt.colorScheme
-                    windowInsetsController.setAppearanceLightStatusBars(ThemeUtil.isStatusBarFontDark(colorScheme))
-                    windowInsetsController.setAppearanceLightNavigationBars(window, colorScheme)
-                }
+                windowInsetsController.isAppearanceLightStatusBars =
+                    ThemeUtil.isStatusBarFontDark(colorSchemeExt.colorScheme)
             }
 
             TiebaLiteTheme(colorSchemeExt = colorSchemeExt) {

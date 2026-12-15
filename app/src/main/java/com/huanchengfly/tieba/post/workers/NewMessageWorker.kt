@@ -79,8 +79,6 @@ class NewMessageWorker @AssistedInject constructor(
     }
 
     private fun setupNotification() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         val channelGroupName = context.getString(R.string.channel_group_msg)
         NotificationChannelGroup(CHANNEL_GROUP_ID, channelGroupName).let {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

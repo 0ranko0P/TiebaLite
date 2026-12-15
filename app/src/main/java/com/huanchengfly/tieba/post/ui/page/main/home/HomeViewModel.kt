@@ -2,7 +2,6 @@ package com.huanchengfly.tieba.post.ui.page.main.home
 
 import android.Manifest
 import android.content.Context
-import android.os.Build
 import androidx.annotation.RequiresPermission
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -157,13 +156,11 @@ class HomeViewModel @Inject constructor(
 
     @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
     private fun notifyLoginExpire(msg: String, account: Account?) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationUtils.createChannel(
-                channelId = NotificationUtils.CHANNEL_ID_ACCOUNT,
-                name = context.getString(R.string.title_account_manage),
-                importance = NotificationManagerCompat.IMPORTANCE_HIGH
-            )
-        }
+        NotificationUtils.createChannel(
+            channelId = NotificationUtils.CHANNEL_ID_ACCOUNT,
+            name = context.getString(R.string.title_account_manage),
+            importance = NotificationManagerCompat.IMPORTANCE_HIGH
+        )
 
         NotificationUtils.notificationManager.notify(
             NotificationUtils.ID_LOGIN_EXPIRE,
@@ -171,7 +168,7 @@ class HomeViewModel @Inject constructor(
                 .setContentTitle(msg)
                 .setTicker(msg)
                 .setContentText(StringUtil.getUserNameString(false, account?.name ?: "", account?.nickname))
-                .setSmallIcon(R.drawable.ic_launcher_new_monochrome)
+                .setSmallIcon(R.drawable.ic_round_warning)
                 .setOnlyAlertOnce(true)
                 .build()
         )
