@@ -1,12 +1,17 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
 import android.net.Uri
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
@@ -17,11 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -29,20 +35,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.components.TiebaWebView
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
 import com.huanchengfly.tieba.post.core.designsystem.layout.LocalWindowAdaptiveInfo
+import com.huanchengfly.tieba.post.core.designsystem.shape.SquircleShape
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.ui.component.NegativeButton
-import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
+import com.huanchengfly.tieba.post.getColorCompat
 import com.huanchengfly.tieba.post.ui.page.welcome.UaWebView
 import com.huanchengfly.tieba.post.ui.widgets.compose.AlertDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
-import com.huanchengfly.tieba.post.ui.widgets.compose.StrongBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -63,12 +67,14 @@ fun AboutPage(
     val isWindowHeightExpanded = windowSizeClass.isHeightAtLeastBreakpoint(
         heightDpBreakpoint = WindowSizeClass.HEIGHT_DP_EXPANDED_LOWER_BOUND
     )
-    val icons = remember {
+    val adaptiveIcons: List<Pair<Color, Int>> = remember {
         listOf(
-            R.mipmap.ic_launcher_new_round,
-            R.mipmap.ic_launcher_new_invert_round,
-            R.mipmap.ic_launcher_round,
-        )
+            R.color.ic_launcher_new_background to R.drawable.ic_launcher_new_foreground,                // R.mipmap.ic_launcher_new_round
+            R.color.ic_launcher_new_invert_background to R.drawable.ic_launcher_new_invert_foreground,  // R.mipmap.ic_launcher_new_invert_round
+            R.color.ic_launcher_background to R.mipmap.ic_launcher_foreground,                          // R.mipmap.ic_launcher_round
+        ).map {
+            Color(context.getColorCompat(it.first)) to it.second
+        }
     }
 
     val buildTime = remember {
@@ -94,19 +100,25 @@ fun AboutPage(
                     Spacer(modifier = Modifier.height(36.dp))
                 }
 
-                StrongBox {
-                    var iconIndex by rememberSaveable { mutableIntStateOf(0) }
+                var iconIndex by remember { mutableIntStateOf(0) }
+                val (backgroundColor, @DrawableRes foreground: Int) = adaptiveIcons[iconIndex]
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .graphicsLayer {
+                            clip = true
+                            shape = SquircleShape.Classic
+                            shadowElevation = 1.dp.toPx()
+                        }
+                        .background(color = backgroundColor)
+                        .clickable {
+                            iconIndex = (iconIndex + 1).takeIf { it in adaptiveIcons.indices } ?: 0 // Loop icons
+                        }
+                ) {
                     AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(icons[iconIndex])
-                            .crossfade(false) // Coil alpha bug in API 28
-                            .build(),
+                        model = foreground,
                         contentDescription = null,
-                        modifier = Modifier
-                            .size(96.dp)
-                            .clickableNoIndication {
-                                iconIndex = (iconIndex + 1).takeIf { it in icons.indices } ?: 0 // Loop icons
-                            }
+                        modifier = Modifier.requiredSize(126.dp)
                     )
                 }
 
