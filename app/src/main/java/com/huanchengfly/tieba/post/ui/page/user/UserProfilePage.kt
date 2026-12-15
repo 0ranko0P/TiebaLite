@@ -894,6 +894,7 @@ private fun UserIntro(
         )
 
         FlowRow (
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = flowArrangement,
             verticalArrangement = flowArrangement
         ) {
@@ -911,6 +912,7 @@ private fun UserIntro(
         }
 
         FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = flowArrangement,
             verticalArrangement = flowArrangement
         ) {

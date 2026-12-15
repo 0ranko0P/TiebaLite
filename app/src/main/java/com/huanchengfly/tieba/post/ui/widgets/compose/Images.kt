@@ -55,6 +55,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.core.data.model.PhotoViewData
+import com.huanchengfly.tieba.post.core.data.model.PicItem
 import com.huanchengfly.tieba.post.core.designsystem.theme.LocalExtendedColorScheme
 import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.ui.component.Chip
@@ -67,6 +68,7 @@ import com.huanchengfly.tieba.post.core.ui.util.CoilUtil
 import com.huanchengfly.tieba.post.core.ui.util.DisplayUtil.aspectRatio
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.utils.EmoticonManager
+import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.core.ui.R as CoreUiR
 
 @DrawableRes
@@ -249,13 +251,16 @@ fun NetworkImage(
                             isLongPressing = false
                         },
                         onTap = {
-                            val photos = dataProvider() ?: return@detectTapGestures
-                            // bug from caller
-                            if (photos.data?.forumName.isNullOrEmpty()) {
-                                context.toastShort(R.string.desc_image_failed)
-                            } else {
-                                coroutineScope.emitGlobalEvent(GlobalEvent.ThreadPhotoViewForResult(photos))
+                            val photoViewData = dataProvider().let {
+                                if (it?.data?.forumName.isNullOrEmpty()) {
+                                    // Subpost photo without forum info
+                                    val picId = ImageUtil.getPicId(imageUrl)
+                                    PhotoViewData(null, listOf(PicItem(picId, originUrl = imageUrl)))
+                                } else {
+                                    it
+                                }
                             }
+                            coroutineScope.emitGlobalEvent(GlobalEvent.ThreadPhotoViewForResult(photoViewData))
                         }
                     )
                 }

@@ -6,8 +6,11 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavMetadataKey
 import androidx.navigation3.runtime.get
 import androidx.navigation3.runtime.metadata
@@ -53,6 +57,7 @@ data class SettingsSceneDecorator<T : Any>(
                     }
             ) {
                 CenterAlignedTopAppBar(
+                    modifier = Modifier.padding(horizontal = 8.dp),
                     title = {
                         Text(
                             text = stringResource(title),
@@ -67,7 +72,8 @@ data class SettingsSceneDecorator<T : Any>(
                     },
                 )
             }
-            Box(Modifier.weight(1f).consumeWindowInsets(TopAppBarDefaults.windowInsets)) {
+            val topOnlyWindowInsets = TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top)
+            Box(Modifier.weight(1f).consumeWindowInsets(topOnlyWindowInsets)) {
                 scene.content()
             }
         }

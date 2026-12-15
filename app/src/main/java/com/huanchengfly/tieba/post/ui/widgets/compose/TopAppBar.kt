@@ -720,7 +720,7 @@ fun CollapsingTopAppBar(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     CollapsingAvatarTopAppBar(
-        modifier = Modifier,
+        modifier = modifier,
         avatar = null,
         avatarMax = Dp.Hairline,
         title = title,

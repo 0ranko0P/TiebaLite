@@ -55,6 +55,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -63,7 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -258,18 +259,13 @@ fun ThreadPage(
     }
     val toolbarScrollBehavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = Bottom)
 
-    var showBottomSheet by rememberSaveable { mutableStateOf(false) }
-    val bottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val openBottomSheet: () -> Unit = {
-        coroutineScope.launch {
-            showBottomSheet = true
-            bottomSheetState.show()
-        }
-    }
-    val closeBottomSheet: () -> Unit = {
-        coroutineScope
-            .launch { bottomSheetState.hide() }
-            .invokeOnCompletion { showBottomSheet = false }
+    var showBottomSheet by remember { mutableStateOf(false) }
+    val bottomSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded), // skipPartiallyExpanded
+    )
+    LaunchedEffect(showBottomSheet) {
+        if (showBottomSheet) bottomSheetState.show() else bottomSheetState.hide()
     }
 
     viewModel.uiEvent.collectUiEventWithLifecycle {
@@ -391,7 +387,7 @@ fun ThreadPage(
 
     val onBackPressedCallback: () -> Unit = {
         if (bottomSheetState.isVisible) {
-            closeBottomSheet()
+            showBottomSheet = false
         } else {
             val lastVisiblePost = lazyListState.middleVisiblePost(state)
             // 更新收藏楼层
@@ -508,7 +504,7 @@ fun ThreadPage(
                             },
                         user = state.user,
                         onClickReply = viewModel::onReplyThread.takeUnless { viewModel.hideReply },
-                        onClickMore =  openBottomSheet,
+                        onClickMore =  { showBottomSheet = true },
                         onJumpPage = jumpToPageDialogState::show,
                         like = state.thread?.like ?: LikeZero,
                         onLiked = viewModel::onThreadLikeClicked,
@@ -591,7 +587,7 @@ fun ThreadPage(
                             navigator.navigate(Destination.Report(postId))
                         },
                         onDeleteClick = viewModel::onDeleteThread.takeIf { isMyThread },
-                        requestCloseMenu = closeBottomSheet,
+                        requestCloseMenu = { showBottomSheet = false },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(

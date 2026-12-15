@@ -57,6 +57,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.FilledTonalBackNavigation
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeToDismissSnackbarHost
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarHorizontalPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.PreferenceItemPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPrefsScope
@@ -240,11 +241,14 @@ private fun SettingsTopAppBar(
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
     CollapsingTopAppBar(
-        modifier = modifier,
+        modifier = modifier.padding(horizontal = 8.dp),
         title = {
             Text(
                 text = stringResource(id = titleRes),
-                modifier = Modifier.padding(start = 4.dp),
+                modifier = Modifier
+                    .onCase(titleHorizontalAlignment == Alignment.Start) {
+                        padding(start = TopAppBarHorizontalPadding)
+                    },
                 fontWeight = FontWeight.Medium,
                 style = MaterialTheme.typography.headlineSmall,
             )

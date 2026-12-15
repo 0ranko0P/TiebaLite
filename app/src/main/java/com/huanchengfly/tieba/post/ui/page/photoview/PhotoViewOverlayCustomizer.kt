@@ -64,6 +64,8 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.component.navigationsuite.HeightSizeClasses
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.ui.component.ActionItem
+import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthExpanded
+import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
 import com.huanchengfly.tieba.post.core.ui.util.findActivity
 import com.huanchengfly.tieba.post.ui.widgets.compose.FilledTonalBackNavigation
@@ -84,7 +86,7 @@ class PhotoViewOverlayCustomizer(
     private val onEdit: ((PhotoViewItem) -> Unit)?,
     private val onDownload: (PhotoViewItem) -> Unit,
     private val onShare: (PhotoViewItem) -> Unit,
-    private val onOpenThread: (PhotoViewItem) -> Unit,
+    private val onOpenThread: ((PhotoViewItem) -> Unit)?,
     private val onBackPressed: () -> Unit,
 ): OverlayCustomizer {
 
@@ -114,7 +116,7 @@ class PhotoViewOverlayCustomizer(
                     val photoItem = state.data.getOrNull(currentPage)
                     val actions = remember(photoItem) { buildButtonActions(photoItem) }
                     val useTopAppBarActions by derivedMediaQuery {
-                        windowHeight <= WindowSizeClass.HeightSizeClasses.Medium
+                        windowHeight <= WindowSizeClass.HeightSizeClasses.Medium || actions.size < 3
                     }
 
                     Box(
@@ -166,7 +168,9 @@ class PhotoViewOverlayCustomizer(
                     ButtonAction(Icons.Rounded.Edit, R.string.btn_edit, { onEdit(item) })
                 },
                 ButtonAction(Icons.Rounded.FileDownload, CoreUiR.string.core_ui_btn_download, { onDownload(item) }),
-                ButtonAction(Icons.AutoMirrored.Rounded.OpenInNew, R.string.btn_go_to_floor, { onOpenThread(item) }),
+                onOpenThread?.let {
+                    ButtonAction(Icons.AutoMirrored.Rounded.OpenInNew, R.string.btn_go_to_floor, { onOpenThread(item) })
+                },
                 ButtonAction(Icons.Rounded.Share, R.string.title_share_pic, { onShare }),
             )
         } else {
@@ -184,7 +188,8 @@ private fun PhotoViewTopAppBar(
 ) {
     val actionColors = IconButtonDefaults.filledIconButtonColors()
     TopAppBar(
-        modifier = modifier,
+        modifier = modifier
+            .onCase(isWindowWidthExpanded()) { padding(horizontal = 16.dp) },
         title = {
             Box(
                 modifier = Modifier

@@ -281,6 +281,7 @@ fun AppThemePage(
     MyScaffold(
         topBar = {
             TitleCentredToolbar(
+                modifier = Modifier.padding(horizontal = 8.dp),
                 title = stringResource(id = R.string.title_theme),
                 navigationIcon = { FilledTonalBackNavigation(onBackPressed = onBack) },
                 actions = {

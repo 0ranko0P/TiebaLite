@@ -16,7 +16,7 @@ data class PhotoViewData(
 @Parcelize
 data class PicItem(
     val picId: String,
-    val picIndex: Int,
+    val picIndex: Int = 1,
     val originUrl: String,
     val postId: Long? = null,
 ) : Parcelable

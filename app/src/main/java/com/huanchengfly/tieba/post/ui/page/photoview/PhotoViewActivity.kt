@@ -47,18 +47,18 @@ class PhotoViewActivity : AppCompatActivity(), OverlayCustomizer, ViewerCallback
 
     private val fragmentManager: FragmentManager by lazy { supportFragmentManager }
 
+    private var threadId: Long = -1L
+
     private val overlayCustomizer: PhotoViewOverlayCustomizer by lazy {
         PhotoViewOverlayCustomizer(
             uiStateFlow = viewModel.state,
             onEdit = ::onEditImage.takeIf { isPhotoEditorInstalled() },
             onDownload = viewModel::onDownloadImage,
             onShare = ::onShareImage,
-            onOpenThread = ::onOpenThread,
+            onOpenThread = ::onOpenThread.takeIf { threadId > 0 },
             onBackPressed = onBackPressedDispatcher::onBackPressed
         )
     }
-
-    private var threadId: Long = -1L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
