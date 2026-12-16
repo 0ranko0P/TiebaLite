@@ -76,9 +76,7 @@
     public void *(android.webkit.WebView, java.lang.String);
 }
 
--keep class com.huanchengfly.tieba.post.core.network.model.protos.** { *; }
-
--keepclassmembers class com.huanchengfly.tieba.post.core.network.model.** { *; }
+-keep,allowobfuscation,allowoptimization class com.huanchengfly.tieba.post.core.network.model.** { *; }
 
 # uCrop
 -dontwarn com.yalantis.ucrop**
