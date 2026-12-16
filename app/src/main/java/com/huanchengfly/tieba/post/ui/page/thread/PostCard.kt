@@ -39,14 +39,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.theme.BebasFamily
-import com.huanchengfly.tieba.post.core.ui.animation.LocalSharedTransitionScope
 import com.huanchengfly.tieba.post.core.ui.component.Chip
 import com.huanchengfly.tieba.post.core.ui.modifier.clickableNoIndication
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
 import com.huanchengfly.tieba.post.ui.models.PostData
 import com.huanchengfly.tieba.post.ui.models.SubPostItemData
 import com.huanchengfly.tieba.post.ui.page.subposts.PostLikeButton
-import com.huanchengfly.tieba.post.ui.page.user.sharedUserAvatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
@@ -214,15 +212,13 @@ internal fun PostCard(
  */
 @Composable
 private fun FloorBadge(modifier: Modifier = Modifier, post: PostData, floorHeight: Int, onClick: () -> Unit) {
-    val sharedTransitionScope = LocalSharedTransitionScope.current
     val threadStickyAvatarState = if (post.floor > 1) LocalThreadStickyAvatarState.current else null
 
     Box(
         modifier = modifier
             .withNonNull(threadStickyAvatarState) {
                 Modifier.offsetAvatar(key = post.id, floorHeight)
-            }
-            .sharedUserAvatar(uid = post.author.id, extraKey = post.id),
+            },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Avatar(
@@ -238,9 +234,6 @@ private fun FloorBadge(modifier: Modifier = Modifier, post: PostData, floorHeigh
         Box(
             modifier = Modifier
                 .graphicsLayer {
-                    sharedTransitionScope?.run {
-                        alpha = if (isTransitionActive) 0f else 1f // Hide on avatar transition
-                    }
                     translationY = FloorBadgePaddingTop.toPx()
                 }
                 .widthIn(max = Gutter)
