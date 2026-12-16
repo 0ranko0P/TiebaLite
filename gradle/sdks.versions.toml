@@ -1,4 +1,4 @@
 [versions]
 android-sdk-min = "26"
 android-sdk-compile = "37.2"
-android-sdk-target = "36"
+android-sdk-target = "37"
