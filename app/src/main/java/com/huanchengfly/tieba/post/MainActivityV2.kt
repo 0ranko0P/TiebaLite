@@ -3,12 +3,15 @@ package com.huanchengfly.tieba.post
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,12 +41,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.util.Consumer
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation3.runtime.NavKey
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant.EXTRA_REDUCE_EFFECT
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant.EXTRA_WELCOME_SETUP
-import com.huanchengfly.tieba.post.arch.BaseComposeActivity
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
@@ -52,6 +56,7 @@ import com.huanchengfly.tieba.post.components.ClipBoardLinkDetector.isHttp
 import com.huanchengfly.tieba.post.components.ShortcutInitializer
 import com.huanchengfly.tieba.post.components.TbDeepLinkMatcher
 import com.huanchengfly.tieba.post.components.TbDeepLinkMatcher.isTbLiteDeepLink
+import com.huanchengfly.tieba.post.core.data.di.settingRepository
 import com.huanchengfly.tieba.post.core.data.session.ClientConfigManager
 import com.huanchengfly.tieba.post.core.designsystem.layout.LocalWindowAdaptiveInfo
 import com.huanchengfly.tieba.post.core.designsystem.theme.ExtendedColorScheme
@@ -66,6 +71,7 @@ import com.huanchengfly.tieba.post.core.network.exception.getErrorMessage
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.core.ui.context.LocalUISettings
 import com.huanchengfly.tieba.post.core.ui.util.PermissionUtils.askPermission
+import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.common.LocalPbInlineContentCache
 import com.huanchengfly.tieba.post.ui.common.PbInlineContentCache.Companion.rememberPbInlineContentCache
@@ -95,14 +101,20 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
+import kotlin.math.abs
 
 @AndroidEntryPoint
-class MainActivityV2 : BaseComposeActivity() {
+class MainActivityV2 : AppCompatActivity() {
 
     private var launchDeepLink: NavKey? = null
 
     private val viewModel: MainViewModel by viewModels()
+
+    private val windowInsetsController: WindowInsetsControllerCompat by lazy {
+        WindowCompat.getInsetsController(window, window.decorView)
+    }
 
     @Inject lateinit var clientConfig: ClientConfigManager
 
@@ -117,9 +129,19 @@ class MainActivityV2 : BaseComposeActivity() {
         }
     }
 
+    override fun attachBaseContext(newBase: Context?) {
+        super.attachBaseContext(newBase)
+        if (newBase != null) {
+            overrideFontScaleOneShot(newBase)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeUtil.onUpdateSystemUiMode(this)
         installSplashScreen()
         super.onCreate(savedInstanceState)
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         lifecycleScope.launch {
             delay(2000L)
             runCatching {
@@ -133,6 +155,9 @@ class MainActivityV2 : BaseComposeActivity() {
                 welcomeScreen = extras?.getBoolean(EXTRA_WELCOME_SETUP, false)
             }
             launchDeepLink = handleIntentAction(intent = this)
+        }
+        setContent {
+            Content()
         }
     }
 
@@ -148,13 +173,19 @@ class MainActivityV2 : BaseComposeActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        ThemeUtil.onUpdateSystemUiMode(this)
+    }
+
     @Composable
-    override fun Content() {
+    private fun Content() {
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         TiebaBackground(uiState.themeColor)
 
         val habitSettings = uiState.habitSettings ?: return // Initializing ...
         val uiSettings = uiState.uiSettings ?: return
+        val colorScheme = uiState.themeColor.colorScheme
         val videoPreviewState = if (!habitSettings.hideMedia && habitSettings.videoAutoplay) {
             rememberVideoPreviewState(viewModel.playerPool)
         } else {
@@ -179,7 +210,7 @@ class MainActivityV2 : BaseComposeActivity() {
             LocalVoicePlaybackStateState provides viewModel.voicePlaybackState,
         ) {
             MaterialExpressiveTheme(
-                colorScheme = uiState.themeColor.colorScheme,
+                colorScheme = colorScheme,
                 motionScheme = if (!uiSettings.reduceMotion) MotionScheme.expressive() else MotionScheme.standard(),
             ) {
                 MainPage(navigator, settingsRepo = viewModel.settingsRepository)
@@ -201,6 +232,10 @@ class MainActivityV2 : BaseComposeActivity() {
                     }
                 }
             }
+        }
+
+        LaunchedEffect(colorScheme) {
+            windowInsetsController.isAppearanceLightStatusBars = ThemeUtil.isStatusBarFontDark(colorScheme)
         }
     }
 
@@ -273,6 +308,20 @@ class MainActivityV2 : BaseComposeActivity() {
         onGlobalEvent<GlobalEvent.ThreadPhotoViewForResult> {
             threadPhotoViewLauncher.launch(it.data)
         }
+    }
+
+    private fun overrideFontScaleOneShot(baseContext: Context) = runCatching {
+        val settingsRepo = baseContext.settingRepository
+        // Block the Main thread to avoid IllegalStateException in ContextThemeWrapper
+        val fontScale = runBlocking { settingsRepo.fontScale.snapshot() }
+        val currentFontScale = baseContext.resources.configuration.fontScale
+        if (abs(currentFontScale - fontScale) > 0.01f) {
+            val fontConfig = Configuration()
+            fontConfig.fontScale = fontScale
+            applyOverrideConfiguration(fontConfig)
+        }
+    }.onFailure {
+        Log.e(TAG, "onOverrideFontScaleOneShot", it)
     }
 
     companion object {

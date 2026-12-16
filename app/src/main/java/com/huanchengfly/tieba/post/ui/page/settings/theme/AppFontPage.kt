@@ -31,14 +31,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.ui.FloatProducer
 import com.huanchengfly.tieba.post.core.ui.component.NegativeButton
 import com.huanchengfly.tieba.post.core.ui.component.PositiveButton
+import com.huanchengfly.tieba.post.core.ui.util.findActivity
 import com.huanchengfly.tieba.post.core.ui.util.isListDetail
-import com.huanchengfly.tieba.post.core.ui.util.toastShort
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
@@ -90,8 +89,8 @@ fun AppFontPage(onBack: () -> Unit, vm: AppFontViewModel = hiltViewModel()) {
                 onCancel = onBack,
                 onSave = {
                     vm.onSave()
-                    context.toastShort(R.string.toast_after_change_will_restart)
-                    (context.applicationContext as App).removeAllActivity()
+                    context.findActivity()!!.recreate()
+                    onBack()
                 }
             )
         }

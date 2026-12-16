@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post
 
-import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
@@ -22,6 +21,7 @@ import coil3.SingletonImageLoader
 import com.huanchengfly.tieba.post.activities.CrashActivity
 import com.huanchengfly.tieba.post.components.coil.TbImageLoaderFactory
 import com.huanchengfly.tieba.post.core.data.session.DefaultOAIDProvider
+import com.huanchengfly.tieba.post.core.ui.util.ThemeUtil
 import com.huanchengfly.tieba.post.core.ui.util.goToActivity
 import com.huanchengfly.tieba.post.utils.EmoticonManager
 import com.huanchengfly.tieba.post.utils.ImageCacheUtil
@@ -36,8 +36,6 @@ import javax.inject.Inject
 
 @HiltAndroidApp
 class App : Application(), Configuration.Provider {
-
-    private val mActivityList: MutableList<Activity> = mutableListOf()
 
     val powerManager: PowerManager by lazy {
         getSystemService(POWER_SERVICE) as PowerManager
@@ -89,42 +87,11 @@ class App : Application(), Configuration.Provider {
             Composer.setDiagnosticStackTraceMode(ComposeStackTraceMode.Auto)
         }
         ComposeUiFlags.isMediaQueryIntegrationEnabled = true
+        ThemeUtil.onUpdateSystemUiMode(this)
 
         AppBackgroundScope.launch {
             delay(3000)
             ImageCacheUtil.clearGlideDiskCache(this@App)
-        }
-    }
-
-    /**
-     * 添加Activity
-     */
-    fun addActivity(activity: Activity) {
-        // 判断当前集合中不存在该Activity
-        if (!mActivityList.contains(activity)) {
-            mActivityList.add(activity) //把当前Activity添加到集合中
-        }
-    }
-
-    /**
-     * 销毁单个Activity
-     */
-    @JvmOverloads
-    fun removeActivity(activity: Activity, finish: Boolean = false) {
-        //判断当前集合中存在该Activity
-        if (mActivityList.contains(activity)) {
-            mActivityList.remove(activity) //从集合中移除
-            if (finish) activity.finish() //销毁当前Activity
-        }
-    }
-
-    /**
-     * 销毁所有的Activity
-     */
-    fun removeAllActivity() {
-        //通过循环，把集合中的所有Activity销毁
-        for (activity in mActivityList) {
-            activity.finish()
         }
     }
 

@@ -282,7 +282,6 @@
     <string name="text_size_little_large">较大</string>
     <string name="text_size_large">大</string>
     <string name="text_size_very_large">极大</string>
-    <string name="toast_after_change_will_restart">修改已保存，即将重启 App 以应用设置</string>
     <string name="title_dialog_reply_warning">建议使用官方途径回贴</string>
     <string name="message_dialog_reply_warning">使用本 App 回贴可能会遇到回贴失败、需验证码等问题，甚至导致账户永久封禁等严重后果。\n建议你通过官方途径回贴。</string>
     <string name="btn_cancel_reply">放弃回贴</string>
