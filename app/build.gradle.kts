@@ -144,7 +144,6 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
 
     // Compose Accompanist
-    implementation(libs.accompanist.drawablepainter)
     implementation(project(":placeholder"))
 
     implementation(libs.androidx.compose.animation)

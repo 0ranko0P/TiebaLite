@@ -1,5 +1,4 @@
 [versions]
-accompanist = "0.37.3"
 agp = "9.2.1"
 hilt = "2.61"
 kotlin = "2.4.21"
@@ -30,8 +29,6 @@ lottie = "6.7.1"
 retrofit2 = "3.0.0"
 
 [libraries]
-accompanist-drawablepainter = { module = "com.google.accompanist:accompanist-drawablepainter", version.ref = "accompanist" }
-
 androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity-compose" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity-compose" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidx-appcompat" }

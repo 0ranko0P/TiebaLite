@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
-import android.graphics.drawable.Drawable
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.error
-import com.google.accompanist.drawablepainter.rememberDrawablePainter
 
 object Sizes {
     val Tiny = 24.dp
@@ -94,20 +92,3 @@ fun Avatar(
         .clip(shape = shape),
     contentScale = ContentScale.Crop
 )
-
-@Composable
-@NonRestartableComposable
-fun Avatar(
-    data: Drawable,
-    size: Dp,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-) {
-    Image(
-        painter = rememberDrawablePainter(drawable = data),
-        contentDescription = contentDescription,
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape),
-    )
-}
