@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.core.ui.component.FeedGridItemSpacing
 import com.huanchengfly.tieba.post.core.ui.component.FeedLazyVerticalStaggeredGrid
 import com.huanchengfly.tieba.post.core.ui.component.defaultGridCells
@@ -35,18 +34,10 @@ fun ConcernPage(
     onHideFab: (Boolean) -> Unit,
     viewModel: ConcernViewModel = hiltViewModel(),
 ) {
-    val isRefreshing by viewModel.uiState.collectPartialAsState(
-        prop1 = ConcernUiState::isRefreshing,
-        initial = true
-    )
-    val isEmpty by viewModel.uiState.collectPartialAsState(
-        prop1 = ConcernUiState::isEmpty,
-        initial = true
-    )
-    val error by viewModel.uiState.collectPartialAsState(
-        prop1 = ConcernUiState::error,
-        initial = null
-    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isRefreshing = uiState.isRefreshing
+    val isEmpty = uiState.isEmpty
+    val error = uiState.error
 
     viewModel.uiEvent.collectCommonUiEventWithLifecycle()
 
@@ -70,8 +61,6 @@ fun ConcernPage(
             onRefresh = viewModel::onRefresh,
             contentPadding = contentPadding
         ) {
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
             FeedLazyVerticalStaggeredGrid(
                 columns = gridColumns,
                 state = gridState,

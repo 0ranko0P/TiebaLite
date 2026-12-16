@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.ui.util.toastShort
@@ -57,44 +56,27 @@ fun UserThreadPage(
 ) {
     val context = LocalContext.current
     val threadClickListeners = remember { createThreadClickListeners(onNavigate) }
-
-    val isRefreshing by viewModel.uiState.collectPartialAsState(
-        prop1 = UserThreadUiState::isRefreshing,
-        initial = true
-    )
-    val isLoadingMore by viewModel.uiState.collectPartialAsState(
-        prop1 = UserThreadUiState::isLoadingMore,
-        initial = false
-    )
-    val isEmpty by viewModel.uiState.collectPartialAsState(
-        prop1 = UserThreadUiState::isEmpty,
-        initial = false
-    )
-    val error by viewModel.uiState.collectPartialAsState(
-        prop1 = UserThreadUiState::error,
-        initial = null
-    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     onGlobalEvent<ThreadLikeUiEvent> {
         context.toastShort(it.toMessage(context))
     }
 
     StateScreen(
-        isEmpty = isEmpty,
-        isLoading = isRefreshing,
-        error = error,
+        isEmpty = uiState.isEmpty,
+        isLoading = uiState.isRefreshing,
+        error = uiState.error,
         onReload = viewModel::onRefresh,
         screenPadding = PaddingValues.Zero,
     ) {
         Container(fluid = fluid) {
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val data = uiState.data
             val hasMore = uiState.hasMore
 
             SwipeUpLazyLoadColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
-                isLoading = isLoadingMore,
+                isLoading = uiState.isLoadingMore,
                 onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
                 bottomIndicator = defaultBottomIndicator,
             ) {

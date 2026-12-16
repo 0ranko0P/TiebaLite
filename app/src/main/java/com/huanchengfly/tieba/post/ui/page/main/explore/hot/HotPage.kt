@@ -38,7 +38,6 @@ import com.huanchengfly.tieba.post.MacrobenchmarkConstant
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant.testColumn
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
 import com.huanchengfly.tieba.post.core.designsystem.theme.BebasFamily
 import com.huanchengfly.tieba.post.core.designsystem.theme.OrangeA700
@@ -84,20 +83,13 @@ fun HotPage(
     onNavigateHotTopic: (Destination.HotTopicDetail) -> Unit,
     viewModel: HotViewModel = hiltViewModel()
 ) {
-    val isRefreshing by viewModel.uiState.collectPartialAsState(
-        prop1 = HotUiState::isRefreshing,
-        initial = true
-    )
-
-    val error by viewModel.uiState.collectPartialAsState(
-        prop1 = HotUiState::error,
-        initial = null
-    )
-    val isError = error != null
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isRefreshing = uiState.isRefreshing
+    val error = uiState.error
 
     viewModel.uiEvent.collectCommonUiEventWithLifecycle()
 
-    LaunchedFabStateEffect(gridState, onHideFab, isRefreshing, isError)
+    LaunchedFabStateEffect(gridState, onHideFab, isRefreshing, isError = error != null)
 
     StateScreen(
         isLoading = isRefreshing,
@@ -116,7 +108,6 @@ fun HotPage(
             contentPadding = contentPadding
         ) {
             val colorScheme = MaterialTheme.colorScheme
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val topicList = uiState.topics
             val threadList = uiState.threads
             val itemPlacementSpec = if (useCardLayout) {

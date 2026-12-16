@@ -47,7 +47,6 @@ import androidx.compose.ui.util.fastForEachIndexed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.arch.isOverlapping
 import com.huanchengfly.tieba.post.core.navigation.Navigator
@@ -98,22 +97,10 @@ fun ForumSearchPostPage(
         }
     }
 
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isKeywordNotEmpty = uiState.isKeywordNotEmpty
+
     var inputKeyword by rememberSaveable { mutableStateOf("") }
-
-    val currentSortType by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumSearchPostUiState::sortType,
-        initial = ForumSearchPostSortType.NEWEST
-    )
-    val currentFilterType by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumSearchPostUiState::filterType,
-        initial = ForumSearchPostFilterType.ALL
-    )
-
-    // Submitted search keyword
-    val isKeywordNotEmpty by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumSearchPostUiState::isKeywordNotEmpty,
-        initial = false
-    )
 
     // Input search keyword
     val isInputKeywordNotEmpty by remember {
@@ -174,8 +161,8 @@ fun ForumSearchPostPage(
                 AnimatedVisibility(visible = isInputKeywordNotEmpty && isKeywordNotEmpty) {
                     SortToolBar(
                         modifier = Modifier.fillMaxWidth(),
-                        sortType = { currentSortType },
-                        filterType = { currentFilterType },
+                        sortType = { uiState.sortType },
+                        filterType = { uiState.filterType },
                         onSortTypeChanged = viewModel::onSortTypeChanged,
                         onFilterTypeChanged = viewModel::onFilterTypeChanged
                     )
@@ -185,8 +172,6 @@ fun ForumSearchPostPage(
         snackbarHostState = snackbarHostState
     ) { contentPadding ->
         var isSearchHistoryExpanded by rememberSaveable { mutableStateOf(false) }
-
-        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         val error = uiState.error
         val isLoadingMore = uiState.isLoadingMore
         val hasMore = uiState.hasMore

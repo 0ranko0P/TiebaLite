@@ -18,10 +18,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.core.ui.context.LocalHabitSettings
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.core.navigation.Navigator
 import com.huanchengfly.tieba.post.ui.models.Author
@@ -59,19 +59,7 @@ fun ThreadStorePage(
         val context = LocalContext.current
         val snackbarHostState = LocalSnackbarHostState.current
 
-        val isRefreshing by viewModel.uiState.collectPartialAsState(
-            prop1 = ThreadStoreUiState::isRefreshing,
-            initial = false
-        )
-        val isEmpty by viewModel.uiState.collectPartialAsState(
-            prop1 = ThreadStoreUiState::isEmpty,
-            initial = true
-        )
-
-        val error by viewModel.uiState.collectPartialAsState(
-            prop1 = ThreadStoreUiState::error,
-            initial = null
-        )
+        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
         viewModel.uiEvent.collectUiEventWithLifecycle { event ->
             val message = when(event) {
@@ -88,25 +76,12 @@ fun ThreadStorePage(
         }
 
         StateScreen(
-            isEmpty = isEmpty,
-            isLoading = isRefreshing,
-            error = error,
+            isEmpty = uiState.isEmpty,
+            isLoading = uiState.isRefreshing,
+            error = uiState.error,
             onReload = viewModel::onRefresh,
             screenPadding = contentPadding,
         ) {
-            val isLoadingMore by viewModel.uiState.collectPartialAsState(
-                prop1 = ThreadStoreUiState::isLoadingMore,
-                initial = false
-            )
-            val hasMore by viewModel.uiState.collectPartialAsState(
-                prop1 = ThreadStoreUiState::hasMore,
-                initial = true
-            )
-            val data by viewModel.uiState.collectPartialAsState(
-                prop1 = ThreadStoreUiState::data,
-                initial = emptyList()
-            )
-
             val habit = LocalHabitSettings.current
 
             // Initialize click listeners now
@@ -128,7 +103,7 @@ fun ThreadStorePage(
             }
 
             PullToRefreshBox(
-                isRefreshing = isRefreshing,
+                isRefreshing = uiState.isRefreshing,
                 onRefresh = viewModel::onRefresh,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
@@ -136,14 +111,14 @@ fun ThreadStorePage(
                 SwipeUpLazyLoadColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = contentPadding,
-                    isLoading = isLoadingMore,
+                    isLoading = uiState.isLoadingMore,
                     onLoad = viewModel::onLoadMore,
-                    onLazyLoad = viewModel::onLoadMore.takeIf { hasMore },
+                    onLazyLoad = viewModel::onLoadMore.takeIf { uiState.hasMore },
                     bottomIndicator = {
-                        LoadMoreIndicator(noMore = !hasMore, onThreshold = it)
+                        LoadMoreIndicator(noMore = !uiState.hasMore, onThreshold = it)
                     }
                 ) {
-                    items(items = data, key = { it.id }) { info ->
+                    items(items = uiState.data, key = { it.id }) { info ->
                         StoreItem(
                             info = info,
                             onUserClick = onUserClicked,

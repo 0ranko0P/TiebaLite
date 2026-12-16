@@ -27,7 +27,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectCommonUiEventWithLifecycle
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
@@ -125,27 +124,15 @@ fun ForumThreadList(
         }
     }
 
-    val threadList by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumThreadListUiState::threads,
-        initial = emptyList()
-    )
-    val isLoading by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumThreadListUiState::isRefreshing,
-        initial = true
-    )
-    val error by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumThreadListUiState::error,
-        initial = null
-    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     StateScreen(
-        isEmpty = threadList.isEmpty(),
-        isLoading = isLoading,
-        error = error,
+        isEmpty = uiState.threads.isEmpty(),
+        isLoading = uiState.isRefreshing,
+        error = uiState.error,
         screenPadding = contentPadding,
     ) {
         val hideBlocked by viewModel.hideBlocked.collectAsStateWithLifecycle()
-        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
         Container(fluid = !LocalBackButtonState.current) {
             SwipeUpLazyLoadColumn(
@@ -172,7 +159,7 @@ fun ForumThreadList(
                 }
 
                 forumThreadList(
-                    threads = threadList,
+                    threads = uiState.threads,
                     threadClickListeners = threadClickListeners,
                     onLikeClicked = viewModel::onThreadLikeClicked,
                     hideBlocked = hideBlocked,

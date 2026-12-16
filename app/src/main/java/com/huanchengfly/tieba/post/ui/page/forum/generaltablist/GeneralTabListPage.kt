@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.core.navigation.LocalBackButtonState
 import com.huanchengfly.tieba.post.core.network.model.protos.FrsTabInfo
@@ -26,7 +25,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeUpLazyLoadColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
-import kotlinx.collections.immutable.persistentListOf
 import java.util.Objects
 
 @Composable
@@ -45,18 +43,7 @@ fun GeneralTabListPage(
         it.create(forumName, forumId, navTabInfo, initialSortType)
     },
 ) {
-    val isRefreshing by viewModel.uiState.collectPartialAsState(
-        prop1 = GeneralTabListUiState::isRefreshing,
-        initial = false
-    )
-    val threadList by viewModel.uiState.collectPartialAsState(
-        prop1 = GeneralTabListUiState::threads,
-        initial = persistentListOf()
-    )
-    val error by viewModel.uiState.collectPartialAsState(
-        prop1 = GeneralTabListUiState::error,
-        initial = null
-    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     onGlobalEvent<GeneralTabListUiEvent.SortTypeChanged>(filter = { it.tabId == navTabInfo.tabId }) {
         viewModel.onSortTypeChanged(sortType = it.sortType)
@@ -67,14 +54,12 @@ fun GeneralTabListPage(
     }
 
     StateScreen(
-        isEmpty = threadList.isEmpty(),
-        isLoading = isRefreshing,
-        error = error,
+        isEmpty = uiState.threads.isEmpty(),
+        isLoading = uiState.isRefreshing,
+        error = uiState.error,
         screenPadding = contentPadding,
     ) {
         val hideBlocked by viewModel.hideBlocked.collectAsStateWithLifecycle()
-        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
         Container(fluid = !LocalBackButtonState.current) {
             SwipeUpLazyLoadColumn(
                 modifier = modifier.fillMaxSize(),
@@ -101,7 +86,7 @@ fun GeneralTabListPage(
                 }
 
                 forumThreadList(
-                    threads = threadList,
+                    threads = uiState.threads,
                     threadClickListeners = threadClickListeners,
                     onLikeClicked = viewModel::onThreadLikeClicked,
                     hideBlocked = hideBlocked,

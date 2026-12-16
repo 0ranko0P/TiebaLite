@@ -36,7 +36,6 @@ import com.huanchengfly.tieba.post.MacrobenchmarkConstant
 import com.huanchengfly.tieba.post.MacrobenchmarkConstant.testColumn
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.collectUiEventWithLifecycle
 import com.huanchengfly.tieba.post.core.designsystem.theme.TiebaLiteTheme
 import com.huanchengfly.tieba.post.core.network.exception.TiebaNotLoggedInException
@@ -101,26 +100,16 @@ fun PersonalizedPage(
         }
     }
 
-    val isRefreshing by viewModel.uiState.collectPartialAsState(
-        prop1 = PersonalizedUiState::isRefreshing,
-        initial = true
-    )
-    val isEmpty by viewModel.uiState.collectPartialAsState(
-        prop1 = PersonalizedUiState::isEmpty,
-        initial = true
-    )
-    val error by viewModel.uiState.collectPartialAsState(
-        prop1 = PersonalizedUiState::error,
-        initial = null
-    )
-    val isError = error != null
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isRefreshing = uiState.isRefreshing
+    val isEmpty = uiState.isEmpty
 
-    LaunchedFabStateEffect(gridState, onHideFab, isRefreshing, isError)
+    LaunchedFabStateEffect(gridState, onHideFab, isRefreshing, isError = uiState.error != null)
 
     StateScreen(
         isEmpty = isEmpty,
         isLoading = isRefreshing && isEmpty, // Only initial load, allow browse existing content on refresh
-        error = error,
+        error = uiState.error,
         onReload = viewModel::onRefresh,
         screenPadding = contentPadding,
     ) {
@@ -134,8 +123,6 @@ fun PersonalizedPage(
             contentPadding = contentPadding
         ) {
             val hideBlockedContent by viewModel.hideBlockedContent.collectAsStateWithLifecycle()
-
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val data = uiState.data
             val dislikeReasons = remember { mutableStateSetOf<Dislike>() }
             val itemPlacementSpec = MaterialTheme.motionScheme.slowSpatialSpec<IntOffset>()

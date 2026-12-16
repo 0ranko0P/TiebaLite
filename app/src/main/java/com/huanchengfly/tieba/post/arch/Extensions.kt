@@ -7,8 +7,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -26,12 +24,9 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.reflect.KProperty1
 
 fun <T> Flow<T>.collectIn(
     lifecycleOwner: LifecycleOwner,
@@ -39,28 +34,6 @@ fun <T> Flow<T>.collectIn(
     collector: FlowCollector<T>
 ): Job = lifecycleOwner.lifecycleScope.launch {
     flowWithLifecycle(lifecycleOwner.lifecycle, minActiveState).collect(collector)
-}
-
-@Composable
-inline fun <reified T : UiState, A> Flow<T>.collectPartialAsState(
-    prop1: KProperty1<T, A>,
-    initial: A,
-): State<A> {
-    return produceState(
-        initialValue = initial,
-        key1 = this,
-        key2 = prop1,
-        key3 = initial
-    ) {
-        this@collectPartialAsState
-            .map {
-                prop1.get(it)
-            }
-            .distinctUntilChanged()
-            .collect {
-                value = it
-            }
-    }
 }
 
 fun <T> Flow<T>.shareInBackground(

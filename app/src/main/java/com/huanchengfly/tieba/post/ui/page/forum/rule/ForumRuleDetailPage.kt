@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.ui.models.Author
 import com.huanchengfly.tieba.post.ui.page.forum.rule.ForumRuleDetailViewModel.Companion.Factory
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
@@ -33,18 +32,11 @@ fun ForumRuleDetailPage(
         it.create(forumId)
     },
 ) {
-    val isLoading by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumRuleDetailUiState::isLoading,
-        initial = true
-    )
-    val error by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumRuleDetailUiState::error,
-        initial = null
-    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     StateScreen(
-        isLoading = isLoading,
-        error = error,
+        isLoading = uiState.isLoading,
+        error = uiState.error,
         onReload = viewModel::reload,
     ) {
         Scaffold(
@@ -57,8 +49,7 @@ fun ForumRuleDetailPage(
                 )
             }
         ) { contentPadding ->
-            val state by viewModel.uiState.collectAsStateWithLifecycle()
-            val forumRule = state.data ?: return@Scaffold
+            val forumRule = uiState.data ?: return@Scaffold
 
             val ruleTitleStyle = MaterialTheme.typography.titleMedium
             val ruleContentStyle = MaterialTheme.typography.bodyLarge
