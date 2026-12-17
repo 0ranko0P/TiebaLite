@@ -510,6 +510,7 @@
     <string name="settings_group_forum">吧偏好</string>
     <string name="settings_group_thread">帖子偏好</string>
     <string name="settings_group_reply">@string/title_reply</string>
+    <string name="settings_keep_history">保存本地浏览记录</string>
     <string name="settings_nav_floating">悬浮底部导航栏</string>
     <string name="settings_nav_label">底部导航栏标签</string>
     <string name="settings_sticky_header_off">跟随帖子滚动</string>

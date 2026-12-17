@@ -113,14 +113,15 @@ class UserProfileRepository @Inject constructor(
     suspend fun refreshUserProfile(uid: Long, forceRefresh: Boolean, recordHistory: Boolean = true) {
         val start = System.currentTimeMillis()
         scope.async {
+            val lastVisitTime = if (recordHistory) start else userProfileDao.getLastVisit(uid) ?: 0
             // Force refresh or cache expired, load latest user profile from network
             if (forceRefresh || checkUserCacheExpired(uid)) {
                 val (data: User, anti: Anti?) = networkDataSource.loadUserProfile(uid)
                 val blockDays = anti?.days_tofree?.takeIf { anti.block_stat == 1 } ?: 0
-                userProfileDao.upsert(profile = mapToEntity(data, blockDays))
+                userProfileDao.upsert(profile = mapToEntity(data, blockDays, lastVisitTime))
                 localDataSource.purgeByUid(uid)
             } else if (recordHistory) {
-                userProfileDao.updateLastVisit(uid, timestamp = System.currentTimeMillis())
+                userProfileDao.updateLastVisit(uid, timestamp = lastVisitTime)
             }
             val cost = System.currentTimeMillis() - start
             Log.i(TAG, "onRefreshUserProfile: Done, cost ${cost}ms on $uid")
@@ -295,7 +296,7 @@ class UserProfileRepository @Inject constructor(
             }
         }
 
-        private fun mapToEntity(user: User, blockDays: Int): UserProfile {
+        private fun mapToEntity(user: User, blockDays: Int, lastVisit: Long): UserProfile {
             val nickname = user.nameShow.trim().normalized().takeUnless { it.isEmpty() || it.isBlank() }
             val name = user.name.trim()
                 .normalized()
@@ -327,6 +328,7 @@ class UserProfileRepository @Inject constructor(
                 newGod = user.new_god_data?.takeUnless { it.status <= 0 }?.field_name,
                 privateForum = user.privSets?.like != 1,
                 isOfficial = user.is_guanfang == 1,
+                lastVisit = lastVisit,
                 blockDays = blockDays,
             )
         }

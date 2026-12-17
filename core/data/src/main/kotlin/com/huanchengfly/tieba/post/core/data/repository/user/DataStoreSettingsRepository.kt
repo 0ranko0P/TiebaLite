@@ -168,15 +168,18 @@ private object PrivacySettingsTransformer : PreferenceTransformer<PrivacySetting
 
     override val get: (Preferences) -> PrivacySettings = {
         PrivacySettings(
+            keepHistory = it[booleanPreferencesKey(KEY_PRIVACY_HISTORY)] ?: true,
             readClipBoardLink = it[booleanPreferencesKey(KEY_PRIVACY_CLIPBOARD)] ?: true
         )
     }
 
     override val set: (MutablePreferences, PrivacySettings) -> Unit = { it, settings ->
+        it[booleanPreferencesKey(KEY_PRIVACY_HISTORY)] = settings.keepHistory
         it[booleanPreferencesKey(KEY_PRIVACY_CLIPBOARD)] = settings.readClipBoardLink
     }
 
     private const val KEY_PRIVACY_CLIPBOARD = "clipboard_link"
+    private const val KEY_PRIVACY_HISTORY = "privacy_history"
 }
 
 private object ThemeSettingsTransformer : PreferenceTransformer<ThemeSettings> {

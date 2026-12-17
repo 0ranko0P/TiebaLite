@@ -646,7 +646,11 @@ private fun UserItem(modifier: Modifier = Modifier, item: UserHistory, selected:
                 modifier = Modifier.sharedUsername(username = it, extraKey)
             )
         } },
-        time = { TimeText(time = item.timestamp) }
+        time = {
+            if (item.timestamp > 0) {
+                TimeText(time = item.timestamp)
+            }
+        }
     )
 }
 

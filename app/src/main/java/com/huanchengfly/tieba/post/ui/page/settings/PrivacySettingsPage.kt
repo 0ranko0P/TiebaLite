@@ -11,6 +11,7 @@ import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.core.data.model.settings.PrivacySettings
 import com.huanchengfly.tieba.post.core.data.model.settings.Settings
+import com.huanchengfly.tieba.post.core.designsystem.icon.TbIcons
 import com.huanchengfly.tieba.post.core.ui.util.buildAppSettingsIntent
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.preference.SegmentedPreference
@@ -29,6 +30,12 @@ fun PrivacySettingsPage(settings: Settings<PrivacySettings>, onBack: () -> Unit)
         appLinkPreference()
 
         clipboardPreference()
+
+        toggleablePreference(
+            property = PrivacySettings::keepHistory,
+            title = R.string.settings_keep_history,
+            leadingIcon = TbIcons.Incognito
+        )
     }
 }
 

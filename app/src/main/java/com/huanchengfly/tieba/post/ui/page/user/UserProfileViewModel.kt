@@ -13,6 +13,7 @@ import com.huanchengfly.tieba.post.arch.stateInViewModel
 import com.huanchengfly.tieba.post.components.imageProcessor.ImageProcessor
 import com.huanchengfly.tieba.post.components.imageProcessor.RenderEffectImageProcessor
 import com.huanchengfly.tieba.post.components.imageProcessor.RenderScriptImageProcessor
+import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.database.model.BlockUser
 import com.huanchengfly.tieba.post.core.database.model.UserProfile
 import com.huanchengfly.tieba.post.core.network.exception.TiebaNotLoggedInException
@@ -74,9 +75,12 @@ class UserProfileViewModel @AssistedInject constructor(
     @Assisted private val params: Destination.UserProfile,
     private val userProfileRepo: UserProfileRepository,
     private val blockRepo: BlockRepository,
+    val settingsRepo: SettingsRepository,
 ) : BaseStateViewModel<UserProfileUiState>() {
 
     val uid: Long = params.uid
+
+    private val privacySettings = settingsRepo.privacySettings
 
     val blockState: StateFlow<UserBlockState> = blockRepo.observeUser(uid)
         .map {
@@ -135,7 +139,8 @@ class UserProfileViewModel @AssistedInject constructor(
 
     private fun refreshInternal(forceRefresh: Boolean): Unit = launchInVM {
         _uiState.update { it.copy(isRefreshing = true, isLoadingPermList = true, error = null) }
-        userProfileRepo.refreshUserProfile(uid, forceRefresh, params.recordHistory)
+        val recordHistory = privacySettings.snapshot().keepHistory && params.recordHistory
+        userProfileRepo.refreshUserProfile(uid, forceRefresh, recordHistory)
         val permList = getUserBlackInfoSafe()
         _uiState.update { it.copy(isRefreshing = false, isLoadingPermList = false, permList = permList, error = null) }
     }

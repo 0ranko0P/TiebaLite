@@ -51,7 +51,11 @@ interface UserProfileDao {
     /**
      * Get user profile paging source.
      * */
-    @Query("SELECT * FROM user ORDER BY last_visit DESC")
+    @Query("""
+        SELECT * FROM user
+        WHERE last_visit > 0
+        ORDER BY last_visit DESC 
+    """)
     fun pagingSourceSorted(): PagingSource<Int, UserProfile>
 
     @Query("""
@@ -71,6 +75,12 @@ interface UserProfileDao {
     /**
      * Select last update time by given [uid] from the user table.
      */
-    @Query("SELECT last_update FROM user WHERE uid = :uid")
+    @Query("SELECT last_update FROM user WHERE uid = :uid LIMIT 1")
     suspend fun getLastUpdate(uid: Long): Long?
+
+    /**
+     * Select last visit time by given [uid] from the user table.
+     */
+    @Query("SELECT last_visit FROM user WHERE uid = :uid LIMIT 1")
+    suspend fun getLastVisit(uid: Long): Long?
 }

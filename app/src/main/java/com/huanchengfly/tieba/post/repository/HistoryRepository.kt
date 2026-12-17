@@ -6,6 +6,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
 import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
+import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
 import com.huanchengfly.tieba.post.core.database.dao.ForumHistoryDao
 import com.huanchengfly.tieba.post.core.database.dao.ThreadFloorHistoryPojo
 import com.huanchengfly.tieba.post.core.database.dao.ThreadHistoryDao
@@ -34,7 +35,10 @@ class HistoryRepository @Inject constructor(
     private val forumHistoryDao: ForumHistoryDao,
     private val userProfileDao: UserProfileDao,
     private val transactionRunner: TransactionRunner,
+    settingsRepository: SettingsRepository,
 ) {
+
+    private val privacySettings = settingsRepository.privacySettings
 
     private val defaultConfig by unsafeLazy {
         PagingConfig(pageSize = 20, prefetchDistance = 4, maxSize = 80)
@@ -95,6 +99,8 @@ class HistoryRepository @Inject constructor(
     }
 
     suspend fun saveHistory(history: History) {
+        if (!privacySettings.snapshot().keepHistory) return
+
         withContext(NonCancellable) {
             when (history) {
                 is ThreadHistory -> threadHistoryDao.upsert(history)

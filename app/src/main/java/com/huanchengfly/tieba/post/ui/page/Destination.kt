@@ -122,20 +122,18 @@ sealed interface Destination: NavKey {
         val recordHistory: Boolean = true,
     ): Destination {
 
-        constructor(user: Author, transitionKey: String? = null, recordHistory: Boolean = true): this(
+        constructor(user: Author, transitionKey: String? = null): this(
             uid = user.id,
             avatar = user.avatarUrl,
             nickname = user.name,
             transitionKey = transitionKey,
-            recordHistory = recordHistory
         )
 
-        constructor(user: UserData, transitionKey: String? = null, recordHistory: Boolean = true): this(
+        constructor(user: UserData, transitionKey: String? = null): this(
             uid = user.id,
             avatar = user.avatarUrl,
             nickname = user.nameShow,
             transitionKey = transitionKey,
-            recordHistory = recordHistory
         )
     }
 

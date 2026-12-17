@@ -12,6 +12,7 @@ object TbIcons {
     val FitPageHeight = Icons.Outlined.FitPageHeight
     val FitPageWidth = Icons.Outlined.FitPageWidth
     val GitHub = GitHubInvertocat
+    val Incognito = Icons.Rounded.Incognito
     val KeyboardArrowRight = Icons.AutoMirrored.Rounded.KeyboardArrowRight
     val License = Icons.Rounded.License
     val Notes = Icons.AutoMirrored.Rounded.Notes
