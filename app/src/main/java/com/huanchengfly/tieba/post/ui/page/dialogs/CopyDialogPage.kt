@@ -104,9 +104,7 @@ fun CopyTextDialogPage(
                     .align(Alignment.BottomCenter)
                     .offset(y = -FloatingToolbarDefaults.ScreenOffset / 2)
                     .zIndex(1f)
-                    .onNotNull(toolbarScrollBehavior) {
-                        with(it) { floatingScrollBehavior() }
-                    },
+                    .onNotNull(toolbarScrollBehavior) { this then it.floatingScrollBehaviorModifier },
                 horizontalArrangement = Arrangement.spacedBy(ToolbarToFabGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

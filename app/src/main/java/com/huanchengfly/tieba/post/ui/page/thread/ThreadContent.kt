@@ -458,7 +458,9 @@ private fun createPostClickListeners(
 ): PostClickListeners {
     val loggedIn = localUid != null
     val onUserClickedListener: (PostData) -> Unit = {
-        navigator.navigate(UserProfile(user = it.author, transitionKey = it.id.toString()))
+        if (it.author.id > 0) {
+            navigator.navigate(UserProfile(user = it.author, transitionKey = it.id.toString()))
+        }
     }
 
     return if (loggedIn) {

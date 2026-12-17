@@ -74,7 +74,7 @@ fun ReceivedLikesListPage(
             if (like.inPost) {
                 onNavigate(Destination.SubPosts(threadId = like.threadId, subPostId = like.postId, isSheet = true))
             } else {
-                onNavigate(Destination.Thread(threadId = like.threadId, postId = like.postId))
+                onNavigate(Destination.Thread(threadId = like.threadId, postId = like.postId, scrollToReply = true))
             }
         },
         onOpenUser = { onNavigate(Destination.UserProfile(uid = it)) },

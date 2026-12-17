@@ -18,6 +18,7 @@ package com.huanchengfly.tieba.post.core.navigation
 
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -59,6 +60,7 @@ fun rememberNavigationState(
  * @param topLevelStack - the top level back stack. It holds only top level keys.
  * @param subStacks - the back stacks for each top level key
  */
+@Stable
 class NavigationState(
     val startKey: NavKey,
     val topLevelStack: NavBackStack<NavKey>,

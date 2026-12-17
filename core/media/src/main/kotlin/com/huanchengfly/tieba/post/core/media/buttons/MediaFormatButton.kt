@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -238,6 +239,7 @@ internal fun rememberMediaFormatButtonState(player: Player?): MediaFormatState {
     return state
 }
 
+@Stable
 internal class MediaFormatState(
     private val player: Player?,
 ) {

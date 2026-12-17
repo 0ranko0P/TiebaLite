@@ -597,7 +597,7 @@ fun ThreadPage(
                             .withNonNull(hazeState) { Modifier.defaultHazeEffect() }
                             .background(TiebaLiteTheme.extendedColorScheme.sheetContainerColor)
                             .padding(top = 16.dp)
-                            .windowInsetsPadding(BottomSheetDefaults.windowInsets)
+                            .windowInsetsPadding(BottomSheetDefaults.modalWindowInsets)
                     )
                 }
             }
@@ -916,9 +916,7 @@ private fun ThreadFloatingToolbar(
     ProvideContentColor(colorScheme.onPrimaryContainer) {
         Row(
             modifier = modifier
-                .onNotNull(scrollBehavior) {
-                    with(it) { floatingScrollBehavior() }
-                }
+                .onNotNull(scrollBehavior) { this then it.floatingScrollBehaviorModifier }
                 .height(ThreadToolbarContainerHeight)
                 .graphicsLayer {
                     this.shadowElevation = shadowElevation.toPx()
