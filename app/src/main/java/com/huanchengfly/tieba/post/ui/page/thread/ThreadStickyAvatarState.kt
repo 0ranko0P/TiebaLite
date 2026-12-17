@@ -34,7 +34,7 @@ internal class ThreadStickyAvatarState(
 
         val info = listState.layoutInfo.visibleItemsInfo.fastFirstOrNull { it.key == key }
         if (info != null) {
-            val room = floorHeight - size.height - FloorBadgePaddingTop.toPx()
+            val room = floorHeight - size.height - FloorBadgePaddingTop.toPx().coerceAtLeast(0f)
             translationY = (stickyHeaderHeight - info.offset.toFloat()).coerceIn(0f, room)
         }
     }
@@ -47,7 +47,7 @@ internal class ThreadStickyAvatarState(
 
         val info = listState.layoutInfo.visibleItemsInfo.fastFirstOrNull { it.key == key }
         if (info != null) {
-            val room = floorHeight - size.height
+            val room = floorHeight - size.height.coerceAtLeast(0f)
             translationY = (-info.offset).toFloat().coerceIn(0f, room)
         }
     }

@@ -76,6 +76,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.derivedMediaQuery
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -137,6 +138,7 @@ import com.huanchengfly.tieba.post.core.navigation.defaultContentKey
 import com.huanchengfly.tieba.post.core.navigation.toEntries
 import com.huanchengfly.tieba.post.core.ui.component.PaneExpansionDragHandle
 import com.huanchengfly.tieba.post.core.ui.context.LocalUISettings
+import com.huanchengfly.tieba.post.core.ui.layout.isWindowHeightCompact
 import com.huanchengfly.tieba.post.core.ui.layout.isWindowWidthExpanded
 import com.huanchengfly.tieba.post.core.ui.modifier.onCase
 import com.huanchengfly.tieba.post.core.ui.modifier.withNonNull
@@ -520,6 +522,7 @@ private fun MainNavigationItems(
     bottomNavLabel: NavigationLabel = NavigationLabel.ALWAYS,
     messageCount: () -> String? = { null },
 ) {
+    val isWindowHeightCompact = isWindowHeightCompact()
     items.fastForEach { destination ->
         val selected = isSelected(destination)
         TbNavigationSuiteItem(
@@ -541,7 +544,7 @@ private fun MainNavigationItems(
                     UserNavigationItemIcon(selected, userAvatar)
                 }
             },
-            label = if (bottomNavLabel.visible(selected)) {
+            label = if (!isWindowHeightCompact && bottomNavLabel.visible(selected)) {
                 { Text(stringResource(id = destination.titleRes)) }
             } else {
                 null
