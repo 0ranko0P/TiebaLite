@@ -7,6 +7,7 @@ import androidx.paging.PagingData
 import androidx.paging.map
 import com.huanchengfly.tieba.post.core.common.ktx.unsafeLazy
 import com.huanchengfly.tieba.post.core.database.dao.ForumHistoryDao
+import com.huanchengfly.tieba.post.core.database.dao.ThreadFloorHistoryPojo
 import com.huanchengfly.tieba.post.core.database.dao.ThreadHistoryDao
 import com.huanchengfly.tieba.post.core.database.dao.TransactionRunner
 import com.huanchengfly.tieba.post.core.database.dao.UserProfileDao
@@ -87,6 +88,10 @@ class HistoryRepository @Inject constructor(
         .flow
         .map { it.map(transform = ::mapUiModel) }
         .flowOn(Dispatchers.Default)
+    }
+
+    suspend fun getThreadReadingHistory(threadId: Long): ThreadFloorHistoryPojo? {
+        return threadHistoryDao.getFloorHistoryByThreadId(threadId)?.takeIf { it.floor > 0 }
     }
 
     suspend fun saveHistory(history: History) {

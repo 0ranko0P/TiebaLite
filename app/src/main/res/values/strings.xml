@@ -285,6 +285,7 @@
     <string name="title_dialog_reply_warning">建议使用官方途径回贴</string>
     <string name="message_dialog_reply_warning">使用本 App 回贴可能会遇到回贴失败、需验证码等问题，甚至导致账户永久封禁等严重后果。\n建议你通过官方途径回贴。</string>
     <string name="btn_cancel_reply">放弃回贴</string>
+    <string name="btn_continue">继续</string>
     <string name="btn_continue_reply">无视风险，继续回贴</string>
     <string name="button_official_client_reply">使用官方客户端回贴</string>
     <string name="toast_official_client_not_install">未安装官方版客户端</string>
@@ -552,6 +553,7 @@
     <string name="toast_block_rule_updated">本地屏蔽规则已更新</string>
     <string name="toast_preparing_share_pic">下载图片中…</string>
     <string name="toast_preview_image_too_large">无法预览超大图</string>
+    <string name="toast_thread_read_progress">上次看到%d楼</string>
     <string name="toast_video_downloaded">视频保存至 %1$s</string>
     <string name="toast_video_link_expired">视频链接已过期</string>
     <string name="welcome_intro">欢迎使用贴吧 Lite</string>

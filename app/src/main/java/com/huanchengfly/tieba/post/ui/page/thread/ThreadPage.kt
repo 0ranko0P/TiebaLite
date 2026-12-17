@@ -601,6 +601,27 @@ fun ThreadPage(
                     )
                 }
             }
+
+            viewModel.readingProgressHistory?.takeIf { it.floor > 0 }?.let { (floor, postId) ->
+                LaunchedEffect(Unit) {
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.toast_thread_read_progress, floor),
+                        actionLabel = context.getString(R.string.btn_continue),
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        coroutineScope.launch {
+                            val index = withContext(Dispatchers.Default) { state.data.fastIndexOf { it.id == postId } }
+                            if (index != -1) {
+                                lazyListState.animateScrollToItem(index + 1/* First Post */)
+                            } else {
+                                viewModel.requestLoad(0, postId)
+                            }
+                        }
+                    }
+                    viewModel.readingProgressHistory = null
+                }
+            }
         }
     }
 }

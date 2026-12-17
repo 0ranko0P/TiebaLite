@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post.core.database.dao
 
-import androidx.annotation.VisibleForTesting
 import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Query
@@ -47,6 +46,9 @@ interface ThreadHistoryDao {
     @Query("SELECT * FROM thread_history ORDER BY timestamp DESC")
     suspend fun getAllSorted(): List<ThreadHistory>
 
+    @Query("SELECT floor,pid FROM thread_history WHERE id = :threadId LIMIT 1")
+    suspend fun getFloorHistoryByThreadId(threadId: Long): ThreadFloorHistoryPojo?
+
     @Query("""
         SELECT * FROM thread_history
         WHERE name  LIKE '%' || :keyword || '%' ESCAPE '\'
@@ -56,3 +58,8 @@ interface ThreadHistoryDao {
     """)
     fun pagingSourceSearch(keyword: String): PagingSource<Int, ThreadHistory>
 }
+
+data class ThreadFloorHistoryPojo(
+    val floor: Int,
+    val pid: Long,
+)

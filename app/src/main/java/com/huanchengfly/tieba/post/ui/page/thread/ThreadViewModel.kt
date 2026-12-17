@@ -21,6 +21,7 @@ import com.huanchengfly.tieba.post.components.ClipBoardLinkDetector
 import com.huanchengfly.tieba.post.core.common.di.ApplicationScope
 import com.huanchengfly.tieba.post.core.common.ktx.booleanToString
 import com.huanchengfly.tieba.post.core.data.repository.user.SettingsRepository
+import com.huanchengfly.tieba.post.core.database.dao.ThreadFloorHistoryPojo
 import com.huanchengfly.tieba.post.core.database.model.ThreadHistory
 import com.huanchengfly.tieba.post.core.network.Error
 import com.huanchengfly.tieba.post.core.network.exception.getErrorCode
@@ -97,6 +98,8 @@ class ThreadViewModel @AssistedInject constructor(
     var hideReply by mutableStateOf(false)
         private set
 
+    var readingProgressHistory by mutableStateOf<ThreadFloorHistoryPojo?>(null)
+
     private val isRefreshing: Boolean
         get() = currentState.isRefreshing
 
@@ -149,6 +152,9 @@ class ThreadViewModel @AssistedInject constructor(
         requestLoad(page = 0, postId = navKey.postId, scrollToReply = navKey.scrollToReply)
         viewModelScope.launch {
             hideReply = settingsRepository.habitSettings.snapshot().hideReply
+            if (navKey.postId <= 0 && !navKey.seeLz && from.isEmpty()) {
+                readingProgressHistory = historyRepo.getThreadReadingHistory(threadId)
+            }
         }
     }
 
