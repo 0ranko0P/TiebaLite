@@ -18,6 +18,7 @@ import androidx.compose.ui.ComposeUiFlags
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import coil3.SingletonImageLoader
+import com.airbnb.lottie.LottieCompositionFactory
 import com.huanchengfly.tieba.post.activities.CrashActivity
 import com.huanchengfly.tieba.post.components.coil.TbImageLoaderFactory
 import com.huanchengfly.tieba.post.core.data.session.DefaultOAIDProvider
@@ -92,6 +93,14 @@ class App : Application(), Configuration.Provider {
         AppBackgroundScope.launch {
             delay(3000)
             ImageCacheUtil.clearGlideDiskCache(this@App)
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level == TRIM_MEMORY_UI_HIDDEN) {
+            // clear only the in-memory cache without synchronous disk-cache deletion
+            LottieCompositionFactory.clearCache(this, false)
         }
     }
 
