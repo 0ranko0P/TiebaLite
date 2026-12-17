@@ -20,9 +20,6 @@ android {
 
         // Configure custom runner to set up the Hilt test application
         testInstrumentationRunner = "$applicationId.TbLiteTestRunner"
-        vectorDrawables {
-            useSupportLibrary = true
-        }
         resourceConfigurations.addAll(listOf("en", "zh-rCN"))
     }
 
